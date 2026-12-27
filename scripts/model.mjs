@@ -22,9 +22,7 @@ function run() {
     }
   }
   if (!existsSync(local))
-    throw Error(
-      'Missing local model. See assets/models/README.md and run npm run assets:import -- <path>.',
-    )
+    throw Error('Model missing. Restore assets/models/CatIdle/CatIdle.p2lrt from the repository.')
   validate(local)
   console.log('CatIdle v3 model verified.')
 }

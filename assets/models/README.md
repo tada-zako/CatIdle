@@ -1,14 +1,17 @@
-# CatIdle v3 · 本地模型
+# CatIdle v3 · 素材署名与使用范围
 
-本项目的 MIT 许可仅覆盖 CatIdle 原创代码。角色形象、纹理、模型、原插画及衍生画面不随代码授权。原插画相关的公开展示、再分发和署名条件仍待确认。当前仓库不提供下载链接，构建出的桌宠和录屏仅供本地验证。
+原作插画由 **SHINO** 创作。[X · @shino_ojisan](https://x.com/shino_ojisan) · [原帖](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub · shino369](https://github.com/shino369)
 
-使用已获准使用的 CatIdle v3 Web 导出文件。在项目根目录运行下列命令，参数可以是模型文件或包含它的目录。
+CatIdle 基于上述插画重新绘制、分层并绑定了互动角色。SHINO 同意在这个非商用桌宠项目的公开 GitHub 仓库中收录二创模型，并要求注明出处。请保留作者署名与原帖链接。
 
-```powershell
-npm run assets:import -- "X:\export_web\CatIdle.p2lrt"
-npm run assets:check
-```
+仓库内的 [CatIdle.p2lrt](CatIdle/CatIdle.p2lrt) 是供 CatIdle 桌面端与网页演示共用的 PSD2Live 运行模型。原始插画、角色美术、模型、纹理及其衍生画面均不适用 CatIdle 程序代码的 MIT 许可。
 
-也可以先设置环境变量 `CATIDLE_WEB`，然后执行 `npm run assets:import`。导入器只读取指定的模型文件，不导入额外 JS、WASM 或网页。模型放在 `assets/models/CatIdle/CatIdle.p2lrt`。如果已存在不同的文件，请先另行备份，本命令不会覆盖。
+本项目没有代原作者授予他人商用、独立分发模型或在其他项目中复用美术的许可。另作他用前，请联系相关权利人确认。
 
-本版锁定 CatIdle v3 的参数、动作和点击区域。替换角色需要同时适配动作、坐标、校验值与集成测试。
+## Artwork and model credits
+
+Original illustration by **SHINO**. [X · @shino_ojisan](https://x.com/shino_ojisan) · [Original post](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub · shino369](https://github.com/shino369)
+
+CatIdle uses a redrawn, layered and rigged adaptation. SHINO gave permission to include the adapted model in the public GitHub repository of this non-commercial desktop pet project with attribution. Please keep the artist credit and original post link.
+
+CatIdle’s MIT license covers the code. It excludes the illustration, character artwork, textures, model and rendered images. This project grants no permission on the artist’s behalf for commercial use, standalone model redistribution or use in unrelated projects. Contact the relevant rights holders for other uses.

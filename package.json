@@ -13,7 +13,10 @@
     "test:model": "npm run assets:check && npm test",
     "smoke": "npm run assets:check && electron . --pet-smoke",
     "build": "npm run assets:check && node scripts/pack.mjs",
-    "pack": "npm run build"
+    "pack": "npm run build",
+    "dev:web": "node scripts/web.mjs",
+    "build:web": "npm run assets:check && node scripts/web.mjs --build",
+    "verify:release": "node scripts/verify-release.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

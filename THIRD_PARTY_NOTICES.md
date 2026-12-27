@@ -30,4 +30,6 @@ The PSD2Live application is GPL-3.0. CatIdle ships neither the editor nor the he
 
 ## Artwork
 
-The CatIdle source license does not grant rights to the character, illustrations, textures, model or rendered media. See [model status](assets/models/README.md). Local test bundles contain the model and are not cleared for public distribution.
+Original illustration by SHINO · [@shino_ojisan](https://x.com/shino_ojisan) · [Original post](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub](https://github.com/shino369).
+
+SHINO gave permission to include the adapted model in the public repository for this non-commercial CatIdle project with attribution. The MIT license covers CatIdle code only. See [artwork and model credits](assets/models/README.md).

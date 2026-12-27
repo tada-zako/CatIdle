@@ -165,6 +165,17 @@ function refresh() {
     },
     { label: '恢复默认大小和位置', click: reset },
     divider,
+    {
+      label: '原作 · SHINO',
+      submenu: [
+        { label: 'X · @shino_ojisan', click: () => shell.openExternal('https://x.com/shino_ojisan') },
+        {
+          label: '查看原帖',
+          click: () => shell.openExternal('https://x.com/shino_ojisan/status/2135037455304982661'),
+        },
+        { label: 'GitHub · shino369', click: () => shell.openExternal('https://github.com/shino369') },
+      ],
+    },
     { label: '退出 CatIdle', click: () => app.quit() },
   ])
   tray.setContextMenu(menu)

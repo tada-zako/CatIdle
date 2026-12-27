@@ -6,7 +6,7 @@ import { createScene } from '../packages/core/player.mjs'
 import { createInteraction, pointerMotion, targetAt } from '../packages/core/interaction.mjs'
 import files from '../desktop/files.cjs'
 
-test('core loads without Electron, the DOM or private art', () => {
+test('core loads without Electron, the DOM or loading the model', () => {
   assert.equal(typeof createScene, 'function')
   for (const file of ['motion', 'interaction', 'effects', 'player']) {
     const source = readFileSync(new URL('../packages/core/' + file + '.mjs', import.meta.url), 'utf8')

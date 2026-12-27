@@ -18,5 +18,10 @@ coverage/
 *.gif
 /assets/models/*
 !/assets/models/README.md
+!/assets/models/CatIdle/
+/assets/models/CatIdle/*
+!/assets/models/CatIdle/CatIdle.p2lrt
+!/docs/preview.png
+/local-archive/
 .DS_Store
 Thumbs.db

@@ -1,0 +1,35 @@
+name: Draft Windows release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Match tag to package version
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag must match package.json' }
+      - run: npm ci
+      - run: npm run test:model
+      - run: npm run build
+      - run: npm run verify:release
+      - name: Attach verified ZIP and checksum to a draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-Item dist/CatIdle-Pet-*-win-x64.zip).FullName
+          gh release create "$env:GITHUB_REF_NAME" $zip dist/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --verify-tag --draft --title "CatIdle $env:GITHUB_REF_NAME" --notes-file docs/release.md

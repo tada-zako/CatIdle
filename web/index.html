@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#111636" />
+    <title>CatIdle · 猫娘桌宠</title>
+    <link rel="icon" href="./cat.svg" />
+    <link rel="stylesheet" href="./night.css" />
+    <script type="module" src="./main.mjs"></script>
+  </head>
+  <body>
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="paw" viewBox="0 0 24 24">
+        <g fill="currentColor" stroke="none">
+          <ellipse cx="4.15" cy="10" rx="2.32" ry="3.22" transform="rotate(-26 4.15 10)" />
+          <ellipse cx="19.85" cy="10" rx="2.32" ry="3.22" transform="rotate(26 19.85 10)" />
+          <ellipse cx="9" cy="5.4" rx="2.32" ry="3.22" transform="rotate(-9 9 5.4)" />
+          <ellipse cx="15" cy="5.4" rx="2.32" ry="3.22" transform="rotate(9 15 5.4)" />
+          <path
+            d="M12 10.1C8.7 10.1 4.7 15.9 4.7 18.4c0 2.5 2.3 3.9 4.8 3 1.8-.7 3.2-.7 5 0 2.5.9 4.8-.5 4.8-3 0-2.5-4-8.3-7.3-8.3Z"
+          />
+        </g>
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4" /></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor" /></symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15" />
+      </symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="win" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" d="M2 2h9v9H2zM13 2h9v9h-9zM2 13h9v9H2zM13 13h9v9h-9z" />
+      </symbol>
+    </svg>
+    <div class="night">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="glints" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="mobile" aria-hidden="true">
+        <div class="strand first"><i></i></div>
+        <div class="strand second"><i></i></div>
+        <div class="strand moon">
+          <svg viewBox="0 0 100 100">
+            <path d="M65 5A46 46 0 1 0 96 65A38 38 0 0 1 65 5" fill="#ffe4a2" />
+            <path d="M65 5A46 46 0 0 0 17 81Q-2 41 34 25Z" fill="#fff5c9" />
+            <path d="m73 19 4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#fff4c5" />
+          </svg>
+        </div>
+        <div class="strand last"><i></i></div>
+      </div>
+      <header>
+        <div class="brand"><img src="./cat.svg" alt="" width="44" height="44" />CatIdle</div>
+        <nav>
+          <a id="repo" hidden rel="noreferrer" target="_blank">GitHub ↗</a>
+          <button id="guide">
+            <svg><use href="#book" /></svg><span data-t="guide">互动指南</span>
+          </button>
+          <span class="sep"></span>
+          <button id="lang" aria-label="Switch to English">
+            <span>中</span><b>/</b><span>EN</span>
+          </button>
+          <button id="motion" class="circle" aria-label="暂停动画">
+            <svg><use href="#pause" /></svg>
+          </button>
+        </nav>
+      </header>
+      <main>
+        <section class="intro">
+          <h1><img src="./lettering.svg" alt="CatIdle" width="547" height="157" /></h1>
+          <p data-t="tag">一只住在你桌面上的猫娘。</p>
+          <div class="actions">
+            <a class="primary" id="download" hidden download
+              ><svg><use href="#win" /></svg><span data-t="download">下载桌宠</span></a
+            >
+            <button id="tease" disabled>
+              <svg><use href="#paw" /></svg><span data-t="tease">逗逗她</span>
+            </button>
+          </div>
+          <small id="meta"></small>
+        </section>
+        <section class="stage">
+          <canvas id="pet" tabindex="0" role="button" aria-label="摸摸猫猫"></canvas>
+          <canvas id="sparkles" aria-hidden="true"></canvas>
+          <div id="message" role="status" hidden></div>
+          <div id="hint" hidden>
+            <span data-t="hint">摸摸我的头呀</span
+            ><svg viewBox="0 0 82 47">
+              <path d="M74 4Q54 46 28 24C12 8 56 8 37 27Q26 37 6 34M15 26 5 34 14 43" />
+            </svg>
+          </div>
+          <div id="loading" role="status">
+            <span data-t="loading">猫猫正在醒来…</span
+            ><button id="reload" hidden data-t="reload">重新加载</button>
+          </div>
+        </section>
+      </main>
+      <footer class="byline">
+        <span data-t="original">原作</span>
+        <a href="https://x.com/shino_ojisan" rel="noreferrer" target="_blank">SHINO</a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://x.com/shino_ojisan/status/2135037455304982661"
+          rel="noreferrer"
+          target="_blank"
+          data-t="post"
+          >原帖 ↗</a
+        >
+      </footer>
+      <canvas id="clouds" aria-hidden="true"></canvas>
+    </div>
+    <dialog aria-labelledby="heading">
+      <button class="circle" id="close" aria-label="关闭">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h2 id="heading">
+        <svg><use href="#paw" /></svg><span data-t="guide">互动指南</span>
+      </h2>
+      <dl id="tips"></dl>
+      <div class="artist">
+        <span data-t="original">原作</span>
+        <a href="https://x.com/shino_ojisan" rel="noreferrer" target="_blank">@shino_ojisan</a>
+        <a href="https://github.com/shino369" rel="noreferrer" target="_blank">GitHub ↗</a>
+      </div>
+      <a class="credits" href="./licenses.txt" target="_blank" rel="noopener" data-t="credits"
+        >开源许可 ↗</a
+      >
+    </dialog>
+  </body>
+</html>

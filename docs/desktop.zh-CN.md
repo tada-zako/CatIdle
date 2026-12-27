@@ -1,8 +1,10 @@
 # CatIdle · Windows 桌宠 v0.3.0
 
+原作插画由 **SHINO** 创作，感谢作者同意 CatIdle 非商用项目署名收录二创模型。[X · @shino_ojisan](https://x.com/shino_ojisan) · [原帖](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub · shino369](https://github.com/shino369)。模型与美术不适用代码的 MIT 许可。详见 [素材说明](../assets/models/README.md)。
+
 这一版增加了点击回弹、分层视线跟随和新的待机小动作。升级前请从托盘退出旧版。大小、位置、语录和偏好会沿用。如果之前选了「完整 v3 循环」，在「播放模式」中切换到「互动待机」即可体验新动作。
 
-解压整个文件夹，双击 `CatIdle.exe`。首次启动时，猫猫会出现在主屏幕右下角。保留程序旁边的 resources、locales 和其他运行文件。个人本地构建未签名。桌宠使用 Electron、WebGL 和 PSD2Live 的 v3 实时模型，运行时无需安装 Node、连接服务器或配置 API。
+解压整个文件夹，双击 `CatIdle.exe`。首次启动时，猫猫会出现在主屏幕右下角。保留程序旁边的 resources、locales 和其他运行文件。此便携版未签名。桌宠使用 Electron、WebGL 和 PSD2Live 的 v3 实时模型，运行时无需安装 Node、连接服务器或配置 API。
 
 ## 和猫猫互动
 

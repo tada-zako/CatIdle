@@ -1,37 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { settings, fit, pick } from '../desktop/window.cjs'
 import { startDrag } from '../desktop/drag.cjs'
-import { Pet, zone, parameterNames } from '../packages/core/motion.mjs'
+import { Pet, zone } from '../packages/core/motion.mjs'
 import { springScale, rigPoint } from '../packages/core/effects.mjs'
 import { P2LPlayer } from '../vendor/psd2live/p2l.js'
 
 const modelURL = new URL('../assets/models/CatIdle/CatIdle.p2lrt', import.meta.url)
-const hasModel = existsSync(modelURL)
 function model() {
-  // Exercise the controls without artwork on a source-only checkout.
-  if (!hasModel) {
-    const values = new Float32Array(parameterNames.length)
-    return new Pet(
-      {
-        parameters: parameterNames.map((k) => 'Param' + k),
-        parameterValues: () => values,
-        play() {},
-        update() {},
-        rt: {
-          p2l_behaviors() {},
-          p2l_clear_parameter_overrides() {
-            values.fill(0)
-          },
-          p2l_set_parameter(_, i, v) {
-            values[i] = v
-          },
-        },
-      },
-      () => 0.5,
-    )
-  }
   class OfflinePlayer extends P2LPlayer {
     setupGl() {}
   }
@@ -47,49 +24,45 @@ const tick = (pet, n, opts) => {
 const param = (pet, name) =>
   Number(pet.p.parameterValues()[pet.p.parameters.indexOf('Param' + name)].toFixed(5))
 
-test(
-  'v3 live runtime, interactive overrides and release',
-  { skip: !hasModel && 'Local v3 model not installed' },
-  () => {
-    const pet = model()
-    assert.equal(pet.p.parameters.length, 49)
-    pet.setMode(true)
-    tick(pet, 264)
-    assert.equal(param(pet, 'Grin'), 1)
-    tick(pet, 57)
-    assert.equal(param(pet, 'Look'), 1)
-    tick(pet, 54)
-    assert.equal(param(pet, 'Look'), 2)
-    pet.setMode(false)
-    tick(pet, 1)
-    assert.equal(param(pet, 'Look'), 0)
-    assert.equal(param(pet, 'Grin'), 0)
-    pet.tap('cheek')
-    tick(pet, 16, { gx: 0.85 })
-    assert.ok(param(pet, 'EyeBallX') > 0.28 && param(pet, 'Flush') > 0.6)
-    pet.tap('cheek')
-    tick(pet, 8)
-    assert.equal(param(pet, 'Look'), 1)
-    assert.equal(param(pet, 'EyeROpen'), 0)
-    assert.ok(param(pet, 'EyeLOpen') > 0.9)
-    pet.tap('cheek')
-    pet.tap('cheek')
-    tick(pet, 10)
-    assert.equal(param(pet, 'Look'), 2)
-    assert.equal(param(pet, 'EyeLOpen'), 0)
-    tick(pet, 128, { idle: true })
-    assert.equal(param(pet, 'Look'), 0)
-    assert.equal(param(pet, 'EyeROpen'), 0)
-    tick(pet, 15)
-    assert.ok(param(pet, 'EyeROpen') > 0.9)
-    pet.stroke()
-    tick(pet, 10)
-    assert.equal(param(pet, 'EyeLOpen'), 0)
-    assert.ok(param(pet, 'Flush') > 0.5)
-    tick(pet, 120)
-    assert.equal(param(pet, 'Flush'), 0)
-  },
-)
+test('v3 live runtime, interactive overrides and release', () => {
+  const pet = model()
+  assert.equal(pet.p.parameters.length, 49)
+  pet.setMode(true)
+  tick(pet, 264)
+  assert.equal(param(pet, 'Grin'), 1)
+  tick(pet, 57)
+  assert.equal(param(pet, 'Look'), 1)
+  tick(pet, 54)
+  assert.equal(param(pet, 'Look'), 2)
+  pet.setMode(false)
+  tick(pet, 1)
+  assert.equal(param(pet, 'Look'), 0)
+  assert.equal(param(pet, 'Grin'), 0)
+  pet.tap('cheek')
+  tick(pet, 16, { gx: 0.85 })
+  assert.ok(param(pet, 'EyeBallX') > 0.28 && param(pet, 'Flush') > 0.6)
+  pet.tap('cheek')
+  tick(pet, 8)
+  assert.equal(param(pet, 'Look'), 1)
+  assert.equal(param(pet, 'EyeROpen'), 0)
+  assert.ok(param(pet, 'EyeLOpen') > 0.9)
+  pet.tap('cheek')
+  pet.tap('cheek')
+  tick(pet, 10)
+  assert.equal(param(pet, 'Look'), 2)
+  assert.equal(param(pet, 'EyeLOpen'), 0)
+  tick(pet, 128, { idle: true })
+  assert.equal(param(pet, 'Look'), 0)
+  assert.equal(param(pet, 'EyeROpen'), 0)
+  tick(pet, 15)
+  assert.ok(param(pet, 'EyeROpen') > 0.9)
+  pet.stroke()
+  tick(pet, 10)
+  assert.equal(param(pet, 'EyeLOpen'), 0)
+  assert.ok(param(pet, 'Flush') > 0.5)
+  tick(pet, 120)
+  assert.equal(param(pet, 'Flush'), 0)
+})
 test('tilted model hit zones', () => {
   for (const [x, y, name] of [
     [219, 475, 'earR'],

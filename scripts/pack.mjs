@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
@@ -61,7 +62,12 @@ fs.writeFileSync(
   path.join(bundle, 'package.json'),
   JSON.stringify({ version, name, productName, main, type }),
 )
-fs.copyFileSync('docs/desktop.zh-CN.md', path.join(dest, 'README.md'))
+fs.writeFileSync(
+  path.join(dest, 'README.md'),
+  fs
+    .readFileSync('docs/desktop.zh-CN.md', 'utf8')
+    .replace('../assets/models/README.md', 'notices/assets/models/README.md'),
+)
 function icon(size) {
   const pixels = bitmap(size),
     row = Math.ceil(size / 32) * 4
@@ -111,6 +117,7 @@ for (const file of [
   '/CatIdle.exe',
   ...Object.keys(files).map((name) => '/resources/app/' + name),
   '/notices/THIRD_PARTY_NOTICES.md',
+  '/notices/assets/models/README.md',
   '/notices/vendor/psd2live/LICENSE',
   '/LICENSES.chromium.html',
   '/koffi/LICENSE.txt',
@@ -118,4 +125,7 @@ for (const file of [
   '/koffi.node',
 ])
   if (!list.includes(file)) throw Error(file + ' not packaged')
-console.log('Local archive (includes private model):', path.join(output, label + '.zip'))
+const digest = createHash('sha256')
+for await (const chunk of fs.createReadStream(path.join(output, label + '.zip'))) digest.update(chunk)
+fs.writeFileSync(path.join(output, 'SHA256SUMS.txt'), digest.digest('hex') + '  ' + label + '.zip\n')
+console.log('Archive and SHA256SUMS.txt ready in', output)
