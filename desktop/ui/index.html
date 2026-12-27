@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; img-src 'self' blob:; base-uri 'none'; object-src 'none'">
+  <title>CatIdle</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="speech" role="status"><span id="line"></span></div>
+  <canvas aria-label="托腮猫娘，单击互动，右键设置"></canvas>
+  <canvas id="effects" aria-hidden="true"></canvas>
+  <script type="module" src="./pet.mjs"></script>
+</body>
+</html>

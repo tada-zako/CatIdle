@@ -1,0 +1,28 @@
+{
+  "name": "catidle-desktop",
+  "productName": "CatIdle",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "assets:import": "node scripts/model.mjs import",
+    "assets:check": "node scripts/model.mjs check",
+    "start": "npm run assets:check && electron .",
+    "test": "node --test tests/*.test.mjs",
+    "test:model": "npm run assets:check && npm test",
+    "smoke": "npm run assets:check && electron . --pet-smoke",
+    "build": "npm run assets:check && node scripts/pack.mjs",
+    "pack": "npm run build"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "prettier": "3.10.3",
+    "resedit": "3.1.1"
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
+  },
+  "description": "CatIdle desktop companion and shared PSD2Live animation core",
+  "license": "MIT"
+}
