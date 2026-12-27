@@ -15,7 +15,6 @@ for (const file of [
   'THIRD_PARTY_NOTICES.md',
   'docs/desktop.zh-CN.md',
   'docs/release.md',
-  'web/index.html',
   'desktop/main.cjs',
 ]) {
   test('Gemini-chan design and reference credit and source links in ' + file, () => {
@@ -30,6 +29,15 @@ for (const file of [
     }
   })
 }
+
+test('the guide keeps two short credits and links to full notices', () => {
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8')
+  const guide = html.split('<dialog')[1].split('</dialog>')[0]
+  assert.equal(guide.match(/<div>/g)?.length, 2)
+  for (const url of [...creditLinks.slice(0, 3), './licenses.txt'])
+    assert.ok(guide.includes('href="' + url + '"'))
+  assert.doesNotMatch(guide, /Google|AI 重绘/)
+})
 
 test('public guides describe visible interactions in both languages', () => {
   const read = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8')

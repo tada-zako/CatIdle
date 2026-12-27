@@ -10,16 +10,14 @@ const text = {
     guide: '互动指南',
     design: '角色原案',
     reference: '参考图',
-    fan: 'Gemini 娘是社区同人角色，非 Google 官方角色。',
-    source: '参考图作者 / 二创衍生设计来源',
-    adaptation: 'CatIdle 基于 SHINO 的 AI 二创参考图进行 AI 重绘、分层和绑定。',
+    source: '二创设计来源',
     post: 'SHINO 参考图 ↗',
     credits: '开源许可 ↗',
     tag: 'Gemini 娘，已就绪待摸头',
     tease: '逗逗她',
     download: '下载桌宠',
     loading: '猫猫正在醒来…',
-    hint: '摸摸我的头呀',
+    hint: '摸摸她',
     close: '关闭',
     pause: '暂停动画',
     play: '继续动画',
@@ -40,16 +38,14 @@ const text = {
     guide: 'How to play',
     design: 'Design',
     reference: 'Reference',
-    fan: 'Gemini-chan is a fan character, not an official Google character.',
-    source: 'Reference Artwork / Derivative Design Source',
-    adaptation: 'CatIdle used AI to redraw SHINO’s AI fan artwork, then layered and rigged the model.',
+    source: 'Derivative design',
     post: 'SHINO artwork ↗',
     credits: 'Licenses ↗',
     tag: 'Gemini-chan is ready for head pats!',
     tease: 'Play',
     download: 'Download',
     loading: 'Waking up…',
-    hint: 'Pet me!',
+    hint: 'Pet her!',
     close: 'Close',
     pause: 'Pause animation',
     play: 'Resume animation',
@@ -125,7 +121,7 @@ function language() {
   canvas.setAttribute('aria-label', t.pet)
   el('loading').firstElementChild.textContent = t[loading]
   el('meta').textContent = config.version
-    ? 'v' + config.version + '   ·   Windows x64' + (config.download ? '   ·   ' + t.offline : '')
+    ? 'v' + config.version + ' · Windows x64' + (config.download ? ' · ' + t.offline : '')
     : ''
   el('tips').replaceChildren(
     ...t.tips.flatMap(([a, b]) =>
