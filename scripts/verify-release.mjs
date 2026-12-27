@@ -28,6 +28,7 @@ assert.ok(unpack('resources/app/' + model).equals(readFileSync(model)))
 for (const file of ['README.md', 'notices/assets/models/README.md', 'notices/THIRD_PARTY_NOTICES.md']) {
   const text = unpack(file).toString('utf8')
   for (const link of [
+    'https://space.bilibili.com/4168597)',
     'https://x.com/shino_ojisan)',
     'https://x.com/shino_ojisan/status/2135037455304982661)',
     'https://github.com/shino369)',
@@ -35,4 +36,4 @@ for (const file of ['README.md', 'notices/assets/models/README.md', 'notices/THI
     assert.ok(text.includes(link), file + ' missing ' + link)
   }
 }
-console.log('Verified SHA-256, archive layout, model bytes and SHINO credits.')
+console.log('Verified SHA-256, archive layout, model bytes and character credits.')

@@ -30,6 +30,14 @@ The PSD2Live application is GPL-3.0. CatIdle ships neither the editor nor the he
 
 ## Artwork
 
-Original illustration by SHINO · [@shino_ojisan](https://x.com/shino_ojisan) · [Original post](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub](https://github.com/shino369).
+**Gemini-chan (Gemini 娘)** is a community-created fan character. She is not an official Google character.
 
-SHINO gave permission to include the adapted model in the public repository for this non-commercial CatIdle project with attribution. The MIT license covers CatIdle code only. See [artwork and model credits](assets/models/README.md).
+- **Original character design** by [ZipZipPipe on Bilibili](https://space.bilibili.com/4168597).
+- **Reference Artwork / Derivative Design Source** by [SHINO · @shino_ojisan](https://x.com/shino_ojisan), who used AI to create a derivative illustration of ZipZipPipe’s design. [Reference post](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub · shino369](https://github.com/shino369)
+- **CatIdle** used AI to redraw the character based on SHINO’s reference, then separated the layers, rigged the model and animated it.
+
+SHINO agreed to the inclusion of the adapted model in this non-commercial project's public GitHub repository with attribution. This permission comes from the reference artist. It does not establish permission from ZipZipPipe or Google. Please retain both creator credits and the link to the reference post.
+
+The MIT license covers CatIdle’s original program code only. It excludes the character design, reference artwork, redrawn artwork, textures, model and rendered images. CatIdle grants no rights to commercial use of these assets, standalone model redistribution or reuse of the artwork in other projects. Contact the relevant rights holders before other uses.
+
+See the [model notice](assets/models/README.md).

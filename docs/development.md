@@ -38,7 +38,7 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 
 ## 测试
 
-- `npm run test:model` 核对模型 SHA-256 并执行真实 WASM 测试。请保留原作署名、模型说明和模型对应的参数映射。
+- `npm run test:model` 核对模型 SHA-256 并执行真实 WASM 测试。请保留角色原案与参考图署名、模型说明和模型对应的参数映射。
 - `npm run smoke` 使用独立的临时配置与隐藏窗口。截图写入 `smoke/`。有 FFmpeg 时可用 `npm run smoke -- --pet-preview` 录制交互短片。
 - 升级运行时请复核许可、第三方依赖和运行时校验值。不要直接加载任意模型目录中的脚本。
 - `npm run build` 后执行 `npm run verify:release`，验证 ZIP 的校验和、模型与作者署名。
@@ -49,6 +49,6 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 2. 在 GitHub 仓库的 Pages 设置中选择 GitHub Actions。主分支推送和拉取请求触发 [构建检查](../.github/workflows/check.yml)，不会发布。
 3. 核对 package.json、锁文件和 [版本说明](release.md)。推送与版本一致的标签（例如 `v0.3.0`）后，[Windows 工作流](../.github/workflows/release.yml) 会构建便携 ZIP 与 SHA256SUMS.txt 并创建草稿。检查文件和署名后，手动发布 Release。
 4. 通过 Actions 手动运行 [Deploy CatIdle demo](../.github/workflows/pages.yml)。它只部署静态目录，不上传桌面 ZIP。若同版本 Release 还没有公开或缺少对应附件，网页会隐藏下载入口。发布附件后可以重新运行。
-5. 公开后核对站点的模型、交互、作者链接和下载，按约定把项目链接告知原作者。
+5. 公开后核对站点的模型、交互、作者链接和下载，按约定把项目链接告知参考图作者 SHINO。
 
 [GitHub Pages 工作流文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Release 草稿](https://cli.github.com/manual/gh_release_create)

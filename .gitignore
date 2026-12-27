@@ -25,3 +25,4 @@ coverage/
 /local-archive/
 .DS_Store
 Thumbs.db
+!/docs/preview.zh.png

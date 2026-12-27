@@ -1,45 +1,79 @@
 # CatIdle
 
-[English](README.en.md) · [桌宠操作说明](docs/desktop.zh-CN.md) · [开发与发布](docs/development.md)
+[简体中文](README.zh.md) · [Play in your browser](https://tada-zako.github.io/CatIdle/) · [Download for Windows](https://github.com/tada-zako/CatIdle/releases/latest)
 
-一只住在 Windows 桌面上的猫娘。她会追着鼠标看，戳左脸时往右歪，摸摸头就冒出爱心。点一下星星发饰，还有个小彩蛋。
+Gemini-chan is ready for head pats! She follows your cursor, flicks her ears and winks when you tap her star hairpin. CatIdle runs offline on Windows x64.
 
-**原作插画 · SHINO**　[X @shino_ojisan](https://x.com/shino_ojisan) · [原帖](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub shino369](https://github.com/shino369)
+![Gemini-chan resting on clouds in CatIdle’s interactive demo](docs/preview.png)
 
-感谢 SHINO 同意 CatIdle 在这个非商用项目的公开仓库中署名收录二创模型。
+## Using CatIdle
 
-![CatIdle 星月夜空互动网页，猫娘托腮趴在云端](docs/preview.png)
+1. Get `CatIdle-Pet-0.3.0-win-x64.zip` from [Releases](https://github.com/tada-zako/CatIdle/releases). The portable build is unsigned. Compare its SHA-256 with `SHA256SUMS.txt` from the same release.
+2. Extract the entire folder. Keep `resources`, `locales` and the other files next to `CatIdle.exe`. Quit any running copy from the system tray before upgrading.
+3. Launch `CatIdle.exe`. Gemini-chan appears near the bottom-right corner of your main display on first launch. Upgrades preserve size, position, settings and quotes.
 
-## 在桌面上使用
+You don't need Node.js, an API key or a server to run the portable app. It doesn't access your camera, microphone or screen, and it doesn't register itself to start with Windows.
 
-1. 在仓库的 **Releases** 中选择 Windows x64 便携 ZIP，下载文件名以 `CatIdle-Pet-` 开头的附件。
-2. 完整解压，保留所有文件，双击 `CatIdle.exe`。当前构建未签名。可对照同一版本的 `SHA256SUMS.txt` 校验 ZIP。
-3. 拖动猫猫调整位置，滚轮调节大小。右键猫猫或托盘图标可以切换播放模式、编辑语录或退出。
+### Play with Gemini-chan
 
-桌宠可离线运行，不需要 API 密钥、摄像头或麦克风。语录和偏好保存在 `%APPDATA%\CatIdle`。升级前请先从托盘退出旧版。
+| Try this | What happens |
+| --- | --- |
+| Move your cursor | Her eyes follow first, then her head and shoulders. Her hair and star charm sway. When the pointer rests far away, she relaxes. |
+| Tap an ear or the curl on top | The ear flicks twice or the curl sways. |
+| Tap the star hairpin | She winks and sticks out her tongue as stars scatter. |
+| Tap her head or move back and forth over it | She closes her eyes and blushes as hearts float up. A tap also makes her bounce. |
+| Tap twice or four times within about 1.5 seconds | She winks or squeezes her eyes shut. |
+| Drag and release | Move her around the desktop. She bounces gently when you let go and stays within the work area. |
+| Scroll over her | Resize the pet. CatIdle remembers the size. |
+| Leave the computer idle for three minutes | She dozes off and wakes on keyboard or mouse activity. |
 
-## 从源码运行
+### Tray controls and playback
 
-完整仓库已包含 CatIdle v3 模型和 PSD2Live Web 运行时。在项目根目录使用 Node.js 24 和 npm。首次安装依赖和启动 Electron 可能需要联网。
+Right-click Gemini-chan or the two-tone cat icon in the system tray. Check the hidden icons menu if you can't see it. Left-click the tray icon to hide or show her. Transparent areas let clicks through.
+
+The desktop menus are in Chinese. Here are the controls you'll use most.
+
+| Menu item | Function |
+| --- | --- |
+| 播放模式 → 互动待机 | Default interactive mode. Switch back here to restore reactions. |
+| 播放模式 → 完整 v3 循环 | Repeat the 20-second v3 animation. Cursor tracking, naps, tap reactions, bounce and particles pause. Click quotes, dragging and resizing still work. |
+| 逗逗她 | Preview reactions such as looking around, nodding off or shaking her head. |
+| 星光和爱心特效 | Toggle star and heart particles. |
+| 全部点击穿透 | Send all clicks to windows behind her. Use the tray menu to turn this off again. |
+| 恢复默认大小和位置 | Bring her back if she moves out of sight. |
+| 退出 CatIdle | Quit the desktop pet. |
+
+### Customize quotes
+
+Select **编辑语录…** and save one quote per line in UTF-8. Changes take effect on the next click. Blank lines and lines starting with `#` are ignored. CatIdle avoids immediate repeats when it has at least two distinct quotes. Short lines work best. Toggle **点击显示语录** to hide or show speech bubbles.
+
+Quit before backing up `%APPDATA%\CatIdle\quotes.txt` and `%APPDATA%\CatIdle\settings.json`.
+
+## Run from source
+
+The repository includes the CatIdle v3 model and PSD2Live Web runtime. With Node.js 24 and npm installed, run these commands from the project root on Windows. The first install and Electron launch may need an internet connection.
 
 ```powershell
 npm ci
 npm start
 ```
 
-只想在浏览器摸摸猫猫？用 Node.js 24 执行 `npm run dev:web`，打开 [本地演示](http://127.0.0.1:4173/web/)。支持触屏和中英文切换，无需启动桌面客户端。使用键盘时，按 Tab 选中猫猫，再按空格或回车。
+For a browser-only preview, run `npm run dev:web` and open the [local demo](http://127.0.0.1:4173/web/). Choose **EN** in the top bar. Tap the character on a touchscreen, or focus her with Tab and press Space or Enter.
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm run test:model` | 校验模型并测试动作、点击、窗口和署名 |
-| `npm run smoke` | 在 Windows 隐藏窗口测试 WebGL 和交互，使用临时配置 |
-| `npm run build` | 生成 Windows 便携 ZIP 和 SHA-256 校验清单 |
-| `npm run verify:release` | 检查压缩包内模型和署名，并校验 ZIP |
-| `npm run build:web` | 生成可通过 HTTP 访问的静态站点 `dist/site/` |
+Run `npm run build` for the Windows ZIP or `npm run build:web` for the static site. For further development, start with [development.md](docs/development.md) (in Chinese).
 
-## 作品与许可
+## Character and artwork credits
 
-我们参考 SHINO 的原插画，用 AI 辅助重绘和分层，再用 [PSD2Live](https://github.com/tsunehimatoi/psd2live) 绑定、制作动作。桌宠和网页共用同一套动画与交互代码。制作流程也参考了 SHINO 的 [live2d-from-image](https://github.com/shino369/live2d-from-image)。
+**Gemini-chan (Gemini 娘)** is a community-created fan character. She is not an official Google character.
 
-- CatIdle 原创程序代码采用 [MIT](LICENSE)。第三方组件保留各自的[许可与声明](THIRD_PARTY_NOTICES.md)。
-- 角色、美术、纹理、模型和衍生画面不适用代码的 MIT 许可。本项目未代原作者授权商用、单独分发模型或用于其他项目。请保留原作署名，详见[素材说明](assets/models/README.md)。
+- **Original character design** by [ZipZipPipe on Bilibili](https://space.bilibili.com/4168597).
+- **Reference Artwork / Derivative Design Source** by [SHINO · @shino_ojisan](https://x.com/shino_ojisan), who used AI to create a derivative illustration of ZipZipPipe’s design. [Reference post](https://x.com/shino_ojisan/status/2135037455304982661) · [GitHub · shino369](https://github.com/shino369)
+- **CatIdle** used AI to redraw the character based on SHINO’s reference, then separated the layers, rigged the model and animated it.
+
+SHINO gave permission to include the adapted model with attribution in this non-commercial project’s public GitHub repository. This permission does not represent authorization from ZipZipPipe or Google.
+
+The desktop app and browser demo share a [PSD2Live](https://github.com/tsunehimatoi/psd2live) rig and interaction code. The production workflow also drew on SHINO’s [live2d-from-image](https://github.com/shino369/live2d-from-image).
+
+## License
+
+[MIT](LICENSE) covers original CatIdle program code. The artwork and model have [separate terms](assets/models/README.md). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled components.

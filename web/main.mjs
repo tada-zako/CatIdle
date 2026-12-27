@@ -8,10 +8,14 @@ const canvas = el('pet'),
 const text = {
   zh: {
     guide: '互动指南',
-    original: '原作',
-    post: '原帖 ↗',
+    design: '角色原案',
+    reference: '参考图',
+    fan: 'Gemini 娘是社区同人角色，非 Google 官方角色。',
+    source: '参考图作者 / 二创衍生设计来源',
+    adaptation: 'CatIdle 基于 SHINO 的 AI 二创参考图进行 AI 重绘、分层和绑定。',
+    post: 'SHINO 参考图 ↗',
     credits: '开源许可 ↗',
-    tag: '一只住在你桌面上的猫娘。',
+    tag: 'Gemini 娘，已就绪待摸头',
     tease: '逗逗她',
     download: '下载桌宠',
     loading: '猫猫正在醒来…',
@@ -27,17 +31,21 @@ const text = {
     tips: [
       ['移动鼠标', '她会先转动眼睛，再歪头看你。'],
       ['轻点或来回摸摸头', '试试让她闭上眼睛，冒出几颗爱心。'],
-      ['戳脸颊、耳朵和星星', '左右脸颊的反应不同。星星发饰里藏着一个眨眼。'],
+      ['点点猫耳和星星', '猫耳会轻弹，星星发饰里藏着一个眨眼。'],
       ['连续轻点', '连点两下或四下，看看她会做什么。'],
       ['用键盘玩', '用 Tab 选中猫猫，按空格或回车摸摸她。'],
     ],
   },
   en: {
     guide: 'How to play',
-    original: 'Original art by',
-    post: 'Original post ↗',
+    design: 'Design',
+    reference: 'Reference',
+    fan: 'Gemini-chan is a fan character, not an official Google character.',
+    source: 'Reference Artwork / Derivative Design Source',
+    adaptation: 'CatIdle used AI to redraw SHINO’s AI fan artwork, then layered and rigged the model.',
+    post: 'SHINO artwork ↗',
     credits: 'Licenses ↗',
-    tag: 'A little companion for your desktop.',
+    tag: 'Gemini-chan is ready for head pats!',
     tease: 'Play',
     download: 'Download',
     loading: 'Waking up…',
@@ -53,7 +61,7 @@ const text = {
     tips: [
       ['Move your cursor', 'Watch her eyes follow you before she turns her head.'],
       ['Pat her head', 'Tap or stroke her hair to make hearts float up.'],
-      ['Touch her cheeks, ears or star', 'Try both cheeks, then tap her star for a wink.'],
+      ['Tap her ears or star', 'Her ears twitch when tapped. Touch the star for a wink.'],
       ['Tap again', 'Try two or four quick taps for different reactions.'],
       ['Use a keyboard', 'Tab to the cat and press Space or Enter to pat her.'],
     ],
@@ -109,7 +117,7 @@ repaint()
 function language() {
   const t = text[lang]
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
-  document.title = 'CatIdle · ' + (lang === 'zh' ? '猫娘桌宠' : 'Desktop companion')
+  document.title = 'CatIdle · ' + (lang === 'zh' ? 'Gemini 娘桌宠' : 'Gemini-chan desktop pet')
   document.querySelectorAll('[data-t]').forEach((node) => (node.textContent = t[node.dataset.t]))
   el('guide').setAttribute('aria-label', t.guide)
   el('close').setAttribute('aria-label', t.close)

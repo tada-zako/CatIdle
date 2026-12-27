@@ -166,14 +166,23 @@ function refresh() {
     { label: '恢复默认大小和位置', click: reset },
     divider,
     {
-      label: '原作 · SHINO',
+      label: 'Gemini 娘 · 角色与参考图',
       submenu: [
-        { label: 'X · @shino_ojisan', click: () => shell.openExternal('https://x.com/shino_ojisan') },
+        { label: '社区同人角色，非 Google 官方角色', enabled: false },
         {
-          label: '查看原帖',
+          label: '角色原案 · ZipZipPipe',
+          click: () => shell.openExternal('https://space.bilibili.com/4168597'),
+        },
+        {
+          label: '参考图作者 · SHINO @shino_ojisan',
+          click: () => shell.openExternal('https://x.com/shino_ojisan'),
+        },
+        {
+          label: '查看 SHINO 的 AI 二创参考图',
           click: () => shell.openExternal('https://x.com/shino_ojisan/status/2135037455304982661'),
         },
         { label: 'GitHub · shino369', click: () => shell.openExternal('https://github.com/shino369') },
+        { label: 'AI 重绘与模型制作 · CatIdle', enabled: false },
       ],
     },
     { label: '退出 CatIdle', click: () => app.quit() },
