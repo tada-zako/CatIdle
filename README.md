@@ -12,7 +12,7 @@ Gemini-chan is ready for head pats! She follows your cursor, flicks her ears and
 2. Extract the entire folder. Keep `resources`, `locales` and the other files next to `CatIdle.exe`. Quit any running copy from the system tray before upgrading.
 3. Launch `CatIdle.exe`. Gemini-chan appears near the bottom-right corner of your main display on first launch. Upgrades preserve size, position, settings and quotes.
 
-You don't need Node.js, an API key or a server to run the portable app. It doesn't access your camera, microphone or screen, and it doesn't register itself to start with Windows.
+You don't need Node.js, an API key or a server to run the portable app. It doesn't call an LLM or access your camera, microphone or screen, and it doesn't register itself to start with Windows.
 
 ### Play with Gemini-chan
 
@@ -22,8 +22,8 @@ You don't need Node.js, an API key or a server to run the portable app. It doesn
 | Tap an ear or the curl on top | The ear flicks twice or the curl sways. |
 | Tap the star hairpin | She winks and sticks out her tongue as stars scatter. |
 | Tap her head or move back and forth over it | She closes her eyes and blushes as hearts float up. A tap also makes her bounce. |
-| Tap twice or four times within about 1.5 seconds | She winks or squeezes her eyes shut. |
-| Drag and release | Move her around the desktop. She bounces gently when you let go and stays within the work area. |
+| Tap twice or four times within about 1.5 seconds | She winks and sticks out her tongue or squeezes her eyes shut. |
+| Drag and release | Her head sways as you move her around the desktop. She bounces gently when you let go and stays within the work area. |
 | Scroll over her | Resize the pet. CatIdle remembers the size. |
 | Leave the computer idle for three minutes | She dozes off and wakes on keyboard or mouse activity. |
 
@@ -45,7 +45,7 @@ The desktop menus are in Chinese. Here are the controls you'll use most.
 
 ### Customize quotes
 
-Select **编辑语录…** and save one quote per line in UTF-8. Changes take effect on the next click. Blank lines and lines starting with `#` are ignored. CatIdle avoids immediate repeats when it has at least two distinct quotes. Short lines work best. Toggle **点击显示语录** to hide or show speech bubbles.
+Select **编辑语录…** and save one quote per line in UTF-8. Changes take effect on the next click. Blank lines and lines starting with `#` are ignored. CatIdle avoids immediate repeats when it has at least two distinct quotes. Aim for 20 characters or fewer per line. Bubbles display up to 42 characters. Toggle **点击显示语录** to hide or show speech bubbles.
 
 Quit before backing up `%APPDATA%\CatIdle\quotes.txt` and `%APPDATA%\CatIdle\settings.json`.
 
