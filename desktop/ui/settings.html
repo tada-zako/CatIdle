@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>猫猫猜到了 · CatIdle</title>
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>猫猫猜到了<span>✦</span></h1>
+        <label><input type="checkbox" id="predict" /> 猜下一句</label>
+      </header>
+      <div class="modes">
+        <label><input type="radio" name="style" value="sweet" /><b>乖巧</b> 顺着你来</label>
+        <label><input type="radio" name="style" value="imp" /><b>小恶魔</b> 挑挑刺</label>
+        <label><input type="radio" name="style" value="lazy" /><b>摸鱼</b> 轻松收尾</label>
+      </div>
+      <section>
+        <header>
+          <h2>旁听 Codex</h2>
+          <button id="project">选择并接入项目</button>
+        </header>
+        <p id="path"></p>
+        <div id="attached" hidden>
+          <label><input type="checkbox" id="enabled" /> 接收这个项目的轮次通知</label>
+          <p>
+            在 Codex 的 Hooks 设置或 /hooks 中审核两条命令，重新打开项目。真实建议仅可暂存和复制。
+          </p>
+        </div>
+        <p id="offline">
+          接入会立即在所选项目的 .codex/hooks.json 增加两条异步命令，需
+          Node.js。仅选择可信项目，随时可撤销。
+        </p>
+      </section>
+      <section>
+        <header>
+          <h2>预测服务</h2>
+          <label><input type="checkbox" id="share" /> 允许外发本项目回复</label>
+        </header>
+        <p>
+          开启后将最终回复末尾最多 6000
+          字符发送到下方服务，可能包含私密内容。关闭时仅本地提示轮次结束。
+        </p>
+        <label class="row"
+          >完整地址<input
+            id="url"
+            type="url"
+            placeholder="https://…/v1/chat/completions"
+            spellcheck="false"
+        /></label>
+        <label class="row"
+          >模型名称<input id="model" maxlength="150" placeholder="兼容 Chat Completions 的模型"
+        /></label>
+        <label class="row"
+          >API 密钥<input
+            id="key"
+            type="password"
+            autocomplete="off"
+            placeholder="可选，使用系统加密保存"
+        /></label>
+        <label id="remove" hidden><input id="forget" type="checkbox" /> 删除已保存密钥</label>
+      </section>
+      <section>
+        <header>
+          <h2>后台快捷键</h2>
+          <select aria-label="组合键前缀" id="keys">
+            <option value="">关闭</option>
+            <option>Ctrl+Alt</option>
+            <option>Ctrl+Shift</option>
+            <option>Alt+Shift</option>
+          </select>
+        </header>
+        <p>
+          组合键加 ← / → 翻页，G 采纳，C 复制，X 取消或收起。仅演示可用组合键加 Enter
+          确认。聚焦气泡后可直接用 Tab 采纳。
+        </p>
+      </section>
+    </main>
+    <footer><output role="status"></output><button id="apply">保存设置</button></footer>
+    <script type="module" src="./settings.mjs"></script>
+  </body>
+</html>

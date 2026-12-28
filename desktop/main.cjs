@@ -30,7 +30,8 @@ const files = require('./files.cjs')
 protocol.registerSchemesAsPrivileged([
   { scheme: 'catidle', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
-let win,
+let companion,
+  win,
   tray,
   menu,
   s,
@@ -73,6 +74,7 @@ function show(value) {
     endDrag()
     win.hide()
   }
+  companion.visible(value)
   send('visible', value)
   refresh()
 }
@@ -127,6 +129,16 @@ function refresh() {
   ]
   const divider = { type: 'separator' }
   menu = Menu.buildFromTemplate([
+    {
+      label: '猫猫猜到了 · 重播演示',
+      click: () => {
+        if (!visible) show(true)
+        companion.deck.replay()
+      },
+    },
+    { label: '预测与 Codex 设置…', click: () => companion.open() },
+    { label: '聚焦气泡 · Tab 采纳', enabled: visible && !s.pass, click: () => companion.focus() },
+    divider,
     { label: visible ? '隐藏猫猫' : '显示猫猫', click: () => show(!visible) },
     {
       label: '逗逗她',
@@ -181,7 +193,10 @@ function refresh() {
           label: '查看 SHINO 的 AI 二创参考图',
           click: () => shell.openExternal('https://x.com/shino_ojisan/status/2135037455304982661'),
         },
-        { label: 'GitHub · shino369', click: () => shell.openExternal('https://github.com/shino369') },
+        {
+          label: 'GitHub · shino369',
+          click: () => shell.openExternal('https://github.com/shino369'),
+        },
         { label: 'AI 重绘与模型制作 · CatIdle', enabled: false },
       ],
     },
@@ -236,7 +251,9 @@ async function start() {
       key = u.pathname.slice(1)
     if (u.host !== 'pet' || !Object.hasOwn(files, key)) return new Response(null, { status: 404 })
     const bytes = await fs.promises.readFile(path.join(root, key))
-    return new Response(bytes, { headers: { 'Content-Type': files[key], 'Cache-Control': 'no-store' } })
+    return new Response(bytes, {
+      headers: { 'Content-Type': files[key], 'Cache-Control': 'no-store' },
+    })
   })
   if (!fs.existsSync(quotes)) fs.copyFileSync(path.join(__dirname, 'quotes.txt'), quotes)
   try {
@@ -281,12 +298,13 @@ async function start() {
   })
   if (smoke) win.webContents.on('console-message', (e) => console.log(e.message))
   win.setMenu(null)
+  companion = require('./companion.cjs')({ win, data, send, smoke })
   tray = new Tray(icon)
   tray.setToolTip('CatIdle · 右键设置，左键显示或隐藏')
   tray.on('click', () => show(!visible))
   refresh()
   pointerPolicy()
-  ipcMain.handle('init', () => ({ ...s, smoke }))
+  ipcMain.handle('init', (e) => (e.sender === win.webContents ? { ...s, smoke } : null))
   ipcMain.on('pet', (event, action, val) => {
     if (event.sender !== win.webContents) return
     switch (action) {
@@ -301,8 +319,12 @@ async function start() {
         break
       case 'ready':
         ready = true
+        companion.deck.paint()
         if (!smoke && visible) win.showInactive()
         cursor()
+        break
+      case 'notice':
+        if (!s.pass && visible) companion.deck.action(val?.action, val?.rev)
         break
       case 'hover':
         hover = !!val
@@ -352,6 +374,7 @@ async function start() {
   app.on('before-quit', () => {
     clearInterval(dragTimer)
     save()
+    companion.dispose()
     tray.destroy()
   })
   await win.loadURL('catidle://pet/desktop/ui/index.html')
@@ -368,6 +391,8 @@ async function start() {
       config,
       menu,
       show,
+      companion,
+      ignoring: () => skip,
       ready: () => ready,
     })
 }

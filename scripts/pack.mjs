@@ -27,6 +27,13 @@ for (const f of [
   ...Object.keys(files),
   ...[
     'main.cjs',
+    'companion.cjs',
+    'preferences.cjs',
+    'settings-preload.cjs',
+    'generate.cjs',
+    'notices.cjs',
+    'hook.cjs',
+    'hooks.cjs',
     'files.cjs',
     'window.cjs',
     'drag.cjs',
