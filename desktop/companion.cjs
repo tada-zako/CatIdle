@@ -9,7 +9,7 @@ const {
 const path = require('node:path')
 const { preferences } = require('./preferences.cjs')
 const { notices } = require('./notices.cjs')
-const { listen } = require('./hooks.cjs')
+const { listen, installationIssue } = require('./hooks.cjs')
 const { generate } = require('./generate.cjs')
 
 function companion({ win, data, send, smoke }) {
@@ -20,6 +20,12 @@ function companion({ win, data, send, smoke }) {
     visible = true,
     failed = false,
     lastKey = 0
+  let status = ''
+  function report(message) {
+    status = new Date().toLocaleTimeString('zh-CN', { hour12: false }) + ' · ' + message
+    if (settingsWindow && !settingsWindow.isDestroyed())
+      settingsWindow.webContents.send('hook-status', status)
+  }
   const registered = new Map()
   const integration = smoke && process.argv.includes('--pet-integration')
   const deck = notices({
@@ -32,7 +38,11 @@ function companion({ win, data, send, smoke }) {
         return false
       }
     },
-    makeResult: (cfg, text, signal) => generate(cfg, text, signal, prefs.secret),
+    onPrompt: () => report('已收到 UserPromptSubmit，等待本轮结束'),
+    makeResult: (cfg, text, signal) =>
+      generate(cfg, text, signal, prefs.secret, {
+        report: (message) => report('已收到 Stop · ' + message),
+      }),
     render(page) {
       active = page
       if (!win.isDestroyed()) {
@@ -89,16 +99,19 @@ function companion({ win, data, send, smoke }) {
     stop?.()
     stop = null
     failed = false
+    status = ''
     deck.clear()
     const { project } = prefs.get()
     if (project?.enabled)
       stop = listen(data, project, deck.event, () => {
         failed = true
+        report('监听失败，请重新保存设置')
       })
   }
   restart()
   function view() {
-    return { ...prefs.view(), failed }
+    const { project } = prefs.get()
+    return { ...prefs.view(), failed, status, issue: project ? installationIssue(project) : '' }
   }
   ipcMain.handle('preferences', async (event, op, input) => {
     if (

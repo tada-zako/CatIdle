@@ -2,6 +2,9 @@ const $ = (id) => document.getElementById(id)
 const api = window.preferences
 const output = document.querySelector('output')
 let saved
+api.onStatus((text) => {
+  $('status').textContent = text
+})
 function fill(value) {
   saved = value
   for (const name of ['url', 'model', 'keys']) $(name).value = value[name]
@@ -17,6 +20,9 @@ function fill(value) {
   $('offline').hidden = !!p
   $('project').textContent = p ? '撤销接入' : '选择并接入项目'
   $('path').textContent = p?.path || ''
+  $('issue').hidden = !value.issue
+  $('issue').textContent = value.issue
+  $('status').textContent = p?.enabled ? value.status || '等待接收 Codex 事件…' : '已暂停接收'
   $('enabled').checked = !!p?.enabled
   $('share').disabled = !p
   $('share').checked = !!p?.share

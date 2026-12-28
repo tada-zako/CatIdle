@@ -26,7 +26,7 @@ function pagesFor(result) {
 }
 
 // The main process owns the displayed revision. Buttons never supply text or destinations.
-function notices({ render, copy, makeResult, config }) {
+function notices({ render, copy, makeResult, config, onPrompt }) {
   let current,
     queue = [],
     rev = 0,
@@ -87,6 +87,7 @@ function notices({ render, copy, makeResult, config }) {
       if (seen.size > 64) seen.delete(seen.values().next().value)
       latest.set(thread, { turn, seen, controller: new AbortController() })
       invalidate(thread)
+      if (!stop) onPrompt?.()
     }
     const state = latest.get(thread)
     if (!stop || state.stopped) return

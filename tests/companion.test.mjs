@@ -145,12 +145,15 @@ test('empty, unapproved, invalid, timeout or cancelled model call falls back wit
     [{ project: { enabled: true } }, 'sample'],
     [{}, 'sample'],
   ])
-    assert.deepEqual(await generate(cfg, text, signal, null, provider), fallback)
+    assert.deepEqual(await generate(cfg, text, signal, null, { provider }), fallback)
   assert.equal(calls, 0)
-  assert.deepEqual(await generate(config, 'test', signal, null, provider), fallback)
+  assert.deepEqual(await generate(config, 'test', signal, null, { provider }), fallback)
   assert.equal(calls, 1)
   const slow = () => new Promise((r) => setTimeout(() => r(result), 25))
-  assert.deepEqual(await generate(config, 'test', signal, null, slow, 5), fallback)
+  assert.deepEqual(
+    await generate(config, 'test', signal, null, { provider: slow, timeout: 5 }),
+    fallback,
+  )
 })
 test('local compatible gateway gets one minimal request, bearer and no routing context', async (t) => {
   const requests = []
@@ -247,4 +250,22 @@ test('manual mode, no suggestions, and delayed work after disconnect', async () 
   deck.clear()
   await pending
   assert.equal(page(), null)
+})
+
+test('diagnostic status never includes reply text, secrets or provider error bodies', async () => {
+  const status = []
+  const options = { report: (message) => status.push(message) }
+  const request = (provider, text = 'sensitive') =>
+    generate(config, text, new AbortController().signal, () => '', { ...options, provider })
+  await request(() => {
+    throw Object.assign(Error('secret'), { status: 401 })
+  })
+  assert.match(status.at(-1), /HTTP 401/)
+  await request(() => ({}))
+  assert.match(status.at(-1), /格式/)
+  await request(() => result, '')
+  assert.match(status.at(-1), /没有/)
+  await request(() => result)
+  assert.match(status.at(-1), /摘要已生成/)
+  assert.doesNotMatch(status.join(' '), /secret|sensitive|已检查/)
 })

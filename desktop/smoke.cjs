@@ -258,6 +258,7 @@ module.exports = async ({
       click,
       run,
       noticeText,
+      open: companion.open,
       ...companion.integration,
     })
     report.companion.integration = true

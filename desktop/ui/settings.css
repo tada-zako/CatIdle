@@ -45,6 +45,14 @@ p {
   color: #785d73;
   margin: 6px 0 0;
 }
+#issue {
+  color: #9e363b;
+  font-weight: 600;
+}
+#status {
+  color: #553867;
+  font-weight: 600;
+}
 #path {
   overflow-wrap: anywhere;
   color: #763269;

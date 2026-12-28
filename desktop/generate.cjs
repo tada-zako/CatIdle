@@ -81,7 +81,7 @@ async function chat(config, text, signal, secret) {
   })
   if (!response.ok) {
     await response.body?.cancel()
-    throw Error('Provider unavailable')
+    throw Object.assign(Error('Provider unavailable'), { status: response.status })
   }
   let data = ''
   for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
@@ -94,15 +94,36 @@ async function chat(config, text, signal, secret) {
   return JSON.parse(fenced ? fenced[1] : content)
 }
 
-async function generate(config, text, signal, secret, provider = chat, timeout = 25000) {
+async function generate(
+  config,
+  text,
+  signal,
+  secret,
+  { provider = chat, timeout = 25000, report = () => {} } = {},
+) {
   const fallback = { summary: '这一轮结束了。', suggestions: [] }
-  if (!text || !config.project?.enabled || !config.project.share || signal.aborted) return fallback
+  if (signal.aborted) return fallback
+  if (!config.project?.enabled || !config.project.share || !text) {
+    report(!config.project?.share ? '仅本地通知，未开启外发' : '没有可供总结的最终回复')
+    return fallback
+  }
+  report('正在生成摘要…')
+  const limit = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+  let received = false
   try {
-    const limit = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
     const value = await provider(config, text, limit, secret)
     limit.throwIfAborted()
-    return validate(value, config.predict, text)
-  } catch {
+    received = true
+    const result = validate(value, config.predict, text)
+    report('摘要已生成')
+    return result
+  } catch (error) {
+    // Only fixed labels and HTTP status codes can reach the settings renderer.
+    if (signal.aborted) return fallback
+    if (limit.aborted) report('预测服务超时')
+    else if (Number.isInteger(error?.status)) report('预测服务返回 HTTP ' + error.status)
+    else if (received || error instanceof SyntaxError) report('模型回复格式不符合要求')
+    else report('生成失败，请检查网络、服务地址和密钥')
     return fallback
   }
 }
