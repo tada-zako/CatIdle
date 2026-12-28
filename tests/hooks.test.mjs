@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { eventFor, updateHooks } from '../desktop/hooks.cjs'
+import { eventFor, updateHooks, installationIssue } from '../desktop/hooks.cjs'
 
 const temp = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'CatIdle hooks '))
@@ -21,12 +21,17 @@ test('merge, reinstall and detach only our handlers, keep unrelated edits', (t) 
   fs.mkdirSync(path.dirname(file))
   fs.writeFileSync(file, JSON.stringify(original))
   for (let i = 0; i < 2; i++) updateHooks(dir, 'test', true)
+  const project = { path: dir, id: 'test' }
+  assert.equal(installationIssue(project), '')
   const config = JSON.parse(fs.readFileSync(file))
   assert.equal(config.hooks.Stop.length, 2)
   assert.equal(config.hooks.UserPromptSubmit[0].hooks[0].async, true)
+  config.hooks.Stop[1].hooks[0].command = 'node "old/hook.cjs" --catidle-v4 test'
   config.description = 'edited'
   fs.writeFileSync(file, JSON.stringify(config))
+  assert.match(installationIssue(project), /其他安装目录/)
   updateHooks(dir, 'test', false)
+  assert.match(installationIssue(project), /Hook/)
   assert.deepEqual(JSON.parse(fs.readFileSync(file)), { ...original, description: 'edited' })
   fs.writeFileSync(file, '{')
   assert.throws(() => updateHooks(dir, 'test', true))
@@ -71,3 +76,19 @@ test('inactive desktop exits silently with neutral JSON', (t) => {
   assert.equal(result.stderr, '')
   assert.equal(result.stdout, '{}')
 })
+test(
+  'Windows namespaced project paths accept the same tree, never siblings',
+  { skip: process.platform !== 'win32' },
+  () => {
+    const project = { enabled: true, path: 'D:/workspace/pet' }
+    const raw = { session_id: 'test', turn_id: 'one', hook_event_name: 'Stop' }
+    const accepted = (cwd) => !!eventFor({ ...raw, cwd }, project, false)
+    for (const cwd of ['D:/workspace/pet', 'D:/workspace/PET/sub'])
+      assert.ok(accepted(path.toNamespacedPath(cwd)))
+    for (const cwd of ['E:/workspace/pet', 'D:/workspace/pet-other', 'D:/workspace/pet/../other'])
+      assert.ok(!accepted(path.toNamespacedPath(cwd)))
+    project.path = path.toNamespacedPath('//host/share/pet')
+    assert.ok(accepted('//host/share/pet/sub'))
+    assert.ok(!accepted('//host/other/pet'))
+  },
+)

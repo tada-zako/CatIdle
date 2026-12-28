@@ -53,7 +53,7 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     result.stdout.on('data', (chunk) => (stdout += chunk))
     result.stdin.end(
       JSON.stringify({
-        cwd: project,
+        cwd: path.toNamespacedPath(project),
         session_id: 'thread-A',
         turn_id: turn,
         hook_event_name: stop ? 'Stop' : 'UserPromptSubmit',

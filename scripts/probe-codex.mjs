@@ -114,10 +114,10 @@ try {
     )
   }
   const { call, finished, proc: owner } = await connect()
-  const start = async () =>
-    (await call('thread/start', { cwd: project, sandbox: 'read-only' })).thread.id
-  const a = await start(),
-    b = await start()
+  const start = async (cwd) =>
+    (await call('thread/start', { cwd, sandbox: 'read-only' })).thread.id
+  const a = await start(project),
+    b = await start(path.toNamespacedPath(project))
   assert.notEqual(a, b)
   const turns = []
   for (const threadId of [a, b, a]) {

@@ -13,6 +13,29 @@ function atomic(file, value) {
   }
 }
 
+const helper = path.join(__dirname, 'hook.cjs').replaceAll('\\', '/')
+const commandFor = (id) => 'node "' + helper + '" --catidle-v4 ' + id
+const events = ['UserPromptSubmit', 'Stop']
+
+// A portable upgrade may leave an approved command pointing at a previous build.
+function installationIssue(project) {
+  try {
+    const file = path.join(project.path, '.codex', 'hooks.json')
+    const config = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+    for (const name of events) {
+      const handler = config.hooks[name]
+        .flatMap((group) => group.hooks)
+        .find((h) => h?.command?.endsWith(' --catidle-v4 ' + project.id))
+      if (!handler) return '项目缺少 CatIdle Hook，请撤销后重新接入。'
+      if (handler.command !== commandFor(project.id))
+        return 'Hook 指向其他安装目录。请撤销后重新接入，并在 Codex 审核新命令。'
+    }
+    return ''
+  } catch {
+    return '无法核对项目 Hook，请检查 .codex/hooks.json。'
+  }
+}
+
 function updateHooks(project, id, enable) {
   const dir = path.join(project, '.codex')
   const file = path.join(dir, 'hooks.json')
@@ -31,12 +54,11 @@ function updateHooks(project, id, enable) {
   if (!enable && !Object.hasOwn(config, 'hooks')) return
   if (!Object.hasOwn(config, 'hooks')) config.hooks = {}
   if (!record(config.hooks)) throw Error('Invalid hooks')
-  const helper = path.join(__dirname, 'hook.cjs').replaceAll('\\', '/')
   if (enable && /["$%\x60!\r\n]/.test(helper)) throw Error('Unsafe command path')
   const tag = ' --catidle-v4 ' + id
-  const command = 'node "' + helper + '"' + tag
+  const command = commandFor(id)
   let found = false
-  for (const name of ['UserPromptSubmit', 'Stop']) {
+  for (const name of events) {
     const groups = config.hooks[name] ?? []
     if (!Array.isArray(groups)) throw Error('Invalid groups')
     const keep = []
@@ -78,7 +100,8 @@ function eventFor(raw, project, allowText) {
     !['Stop', 'UserPromptSubmit'].includes(raw.hook_event_name)
   )
     return
-  const rel = path.relative(project.path, raw.cwd)
+  // Windows Codex can supply \\?\ paths even when the folder picker returns a drive path.
+  const rel = path.relative(path.toNamespacedPath(project.path), path.toNamespacedPath(raw.cwd))
   if (path.isAbsolute(rel) || rel.split(path.sep)[0] === '..') return
   const stop = raw.hook_event_name === 'Stop'
   return {
@@ -137,4 +160,4 @@ function listen(data, project, onEvent, onError) {
   })
   return stop
 }
-module.exports = { atomic, updateHooks, eventFor, listen }
+module.exports = { atomic, updateHooks, eventFor, listen, installationIssue }
