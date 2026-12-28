@@ -219,3 +219,32 @@ test('project consent and key do not follow a different project or gateway', asy
   p.detach()
   assert.equal(p.view().project, null)
 })
+
+test('corrupt preferences stay offline and do not overwrite hook ownership', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'CatIdle-corrupt-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const file = path.join(root, 'companion.json')
+  fs.writeFileSync(file, '{')
+  const p = preferences(root, {})
+  assert.equal(p.view().invalid, true)
+  assert.equal(p.view().project, null)
+  assert.throws(() => p.attach(root))
+  assert.equal(fs.readFileSync(file, 'utf8'), '{')
+})
+
+test('manual mode, no suggestions, and delayed work after disconnect', async () => {
+  const { deck, page, event, act } = harness(() => fallback)
+  await event('A', 'one')
+  act('adopt')
+  assert.equal(page().stage, undefined)
+  assert.equal(page().total, 1)
+  deck.visible(false)
+  act('close')
+  assert.equal(page().target, 'sample · A')
+  deck.visible(true)
+  act('close')
+  const pending = event('B', 'one')
+  deck.clear()
+  await pending
+  assert.equal(page(), null)
+})

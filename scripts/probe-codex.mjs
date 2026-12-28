@@ -113,7 +113,7 @@ try {
       `\n[hooks.state.'${hook.key}']\ntrusted_hash="${hook.currentHash}"\n`,
     )
   }
-  const { call, finished } = await connect()
+  const { call, finished, proc: owner } = await connect()
   const start = async () =>
     (await call('thread/start', { cwd: project, sandbox: 'read-only' })).thread.id
   const a = await start(),
@@ -151,6 +151,28 @@ try {
     assert.equal(matches.find((e) => !e.stop).text, '')
   }
   console.log('Codex hooks OK')
+  // Distinguish an occupied desktop thread from persisted history with no writer.
+  const exited = new Promise((resolve) => owner.once('exit', resolve))
+  owner.kill()
+  await exited
+  const resumed = await other.call('thread/resume', { threadId: a })
+  assert.equal(resumed.thread.id, a)
+  assert.deepEqual(
+    resumed.thread.turns.map((t) => t.id),
+    [turns[0], turns[2]],
+  )
+  const end = other.finished()
+  await other.call('turn/start', { threadId: a, input: [{ type: 'text', text: 'Reply Demo OK' }] })
+  const last = await end
+  assert.equal(last.status, 'completed')
+  for (const threadId of [a, b]) {
+    const { thread } = await other.call('thread/read', { threadId, includeTurns: true })
+    assert.deepEqual(
+      thread.turns.map((t) => t.id),
+      threadId === a ? [turns[0], turns[2], last.id] : [turns[1]],
+    )
+  }
+  console.log('After owner exit: resumed A exactly once, B unchanged.')
 } finally {
   clearTimeout(timer)
   for (const proc of clients) proc.kill()
