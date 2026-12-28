@@ -43,7 +43,20 @@ async function run(op) {
       output.textContent = value.error
       return
     }
-    fill(value)
+    if (op === 'attach' || op === 'detach') {
+      // Keep unfinished provider fields when choosing a project.
+      const pending = ['url', 'model', 'keys', 'key'].map((id) => [id, $(id).value])
+      const style = document.querySelector('input[name=style]:checked').value
+      const predict = $('predict').checked
+      fill(value)
+      for (const [id, text] of pending) $(id).value = text
+      document.querySelector('input[value="' + style + '"]').checked = true
+      $('predict').checked = predict
+    } else fill(value)
+    if (value.invalid) {
+      output.textContent = 'companion.json 无法读取，已离线。请恢复配置后重启。'
+      return
+    }
     output.textContent = value.failed
       ? '接收失败，请保存重试。'
       : {
@@ -55,7 +68,7 @@ async function run(op) {
   } catch {
     output.textContent = '设置不可用，请重试。'
   } finally {
-    for (const b of document.querySelectorAll('button')) b.disabled = false
+    for (const b of document.querySelectorAll('button')) b.disabled = !!saved?.invalid
   }
 }
 $('project').onclick = () => run(saved.project ? 'detach' : 'attach')

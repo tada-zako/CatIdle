@@ -19,12 +19,36 @@ const combinations = ['', 'Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift']
 function preferences(data, storage) {
   const file = path.join(data, 'companion.json')
   let state = { ...defaults }
-  if (fs.existsSync(file)) {
-    const value = JSON.parse(fs.readFileSync(file, 'utf8'))
-    if (value.version !== 1) throw Error('Unsupported settings')
-    state = { ...state, ...value }
+  let invalid = false
+  try {
+    if (fs.existsSync(file)) {
+      const value = JSON.parse(fs.readFileSync(file, 'utf8'))
+      const p = value.project
+      if (
+        value.version !== 1 ||
+        !Object.hasOwn(styles, value.style) ||
+        typeof value.predict !== 'boolean' ||
+        !combinations.includes(value.keys) ||
+        typeof value.url !== 'string' ||
+        (value.url && endpoint(value.url) !== value.url) ||
+        typeof value.model !== 'string' ||
+        typeof value.cipher !== 'string' ||
+        (p !== null &&
+          (!path.isAbsolute(p.path) ||
+            !/^[a-f0-9-]{36}$/.test(p.id) ||
+            typeof p.enabled !== 'boolean' ||
+            typeof p.share !== 'boolean' ||
+            (p.share && (!value.url || !value.model))))
+      )
+        throw Error('Invalid settings')
+      state = value
+    }
+  } catch {
+    // Preserve the file (including hook ownership) and keep offline play available.
+    invalid = true
   }
   function save(next) {
+    if (invalid) throw Error('Unavailable')
     atomic(file, next)
     state = next
   }
@@ -36,6 +60,7 @@ function preferences(data, storage) {
       keys,
       url,
       model,
+      invalid,
       hasKey: !!cipher,
       project: project && {
         path: project.path,
@@ -75,7 +100,7 @@ function preferences(data, storage) {
     save({ ...state, style, predict, keys, url, model: model.trim(), cipher, project })
   }
   function attach(folder) {
-    if (state.project) throw Error('Detach first')
+    if (invalid || state.project) throw Error('Detach first')
     const project = { path: folder, id: randomUUID(), enabled: true, share: false }
     updateHooks(folder, project.id, true)
     try {

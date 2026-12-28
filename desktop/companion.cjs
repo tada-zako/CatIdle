@@ -21,6 +21,7 @@ function companion({ win, data, send, smoke }) {
     failed = false,
     lastKey = 0
   const registered = new Map()
+  const integration = smoke && process.argv.includes('--pet-integration')
   const deck = notices({
     config: prefs.get,
     copy(text) {
@@ -45,7 +46,7 @@ function companion({ win, data, send, smoke }) {
   function shortcuts() {
     const prefix = prefs.get().keys
     const wanted = new Map()
-    if (!smoke && visible && prefix && active) {
+    if ((!smoke || integration) && visible && prefix && active) {
       const add = (key, action) => wanted.set(prefix + '+' + key, action)
       if (!active.stage) {
         if (active.index) add('Left', 'back')
@@ -163,6 +164,7 @@ function companion({ win, data, send, smoke }) {
   return {
     open,
     deck,
+    integration: integration ? { prefs, restart } : null,
     focus() {
       if (active && visible) {
         win.setFocusable(true)

@@ -40,6 +40,7 @@ for (const f of [
     'icon.cjs',
     'preload.cjs',
     'smoke.cjs',
+    'integration.cjs',
     'quotes.txt',
   ].map((x) => 'desktop/' + x),
 ])

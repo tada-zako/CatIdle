@@ -251,6 +251,17 @@ module.exports = async ({
   assert.doesNotMatch(await noticeText(), /采纳/)
   await click('close')
   report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
+  if (companion.integration) {
+    await require('./integration.cjs')({
+      win,
+      config,
+      click,
+      run,
+      noticeText,
+      ...companion.integration,
+    })
+    report.companion.integration = true
+  }
   console.log(report.companion)
   resize(440)
   // At fractional DPI a transparent window's native bounds can round outwards.

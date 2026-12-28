@@ -50,7 +50,9 @@ function notices({ render, copy, makeResult, config }) {
       ? Math.max(3400, Array.from(page.text).length * 175)
       : stage === 'done'
         ? 5000
-        : 45000
+        : auto && !page.choice
+          ? Math.max(6500, page.text.length * 175)
+          : 45000
     timer = setTimeout(() => action(next ? 'next' : 'close', rev), delay)
     timer.unref?.()
   }

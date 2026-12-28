@@ -158,7 +158,11 @@ test('local compatible gateway gets one minimal request, bearer and no routing c
     let body = ''
     for await (const chunk of req) body += chunk
     requests.push({ body: JSON.parse(body), auth: req.headers.authorization })
-    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(result) } }] }))
+    res.end(
+      JSON.stringify({
+        choices: [{ message: { content: '```json\n' + JSON.stringify(result) + '\n```' } }],
+      }),
+    )
   })
   await new Promise((resolve, reject) => server.on('error', reject).listen(0, '127.0.0.1', resolve))
   t.after(() => server.close())
