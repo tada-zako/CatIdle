@@ -52,6 +52,7 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 ## v0.4 桌面集成
 
 - 接入步骤见[桌宠指南](desktop.zh-CN.md)。用户确认目录后向该项目追加独立的异步 Stop 和 UserPromptSubmit 组，以安装 ID 标识。暂停只关闭监听，撤销按 ID 移除命令。修改前会解析现有配置，遇到无法解析的 JSON 或符号链接停止写入。Codex 的信任审核由用户完成，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
+- 多目录工作区需要分别核对会话根和单次命令的工作目录。可用 App Server `hooks/list` 分别查询两者，核对安装命令、enabled 与 trustStatus。Windows 下 Hook 端和接收端对项目与事件目录均先调用 `path.toNamespacedPath`，再比较相对路径。设置页只保留最近一次事件的时间和摘要处理状态，保存配置或退出即重置，不展示服务返回体。跨安装目录升级时会提示用户重新接入，程序不会改写已信任的命令。
 - Hook 通过 Node.js 读取标准输入，过滤项目范围和事件类型。仅在允许外发时携带 Stop 的有限末尾文本，UserPromptSubmit 仅传标识和作废事件。主进程另做校验。桌宠退出或暂停后没有有效监听，命令快速结束，无离线队列。主进程的 `listener.json` 只含临时管道标识和项目设置。
 - `companion.json` 使用版本 1，独立于旧配置。凭据用 Electron safeStorage 异步加密，设置窗口只拿到是否已有密钥。改地址清除旧密钥，换项目重置外发。地址允许 HTTPS 或本机回环 HTTP，禁止跳转。生成函数可注入替代 provider。25 秒超时、格式非法或失败时仅本地报结束。模型不给目标，提醒必须能在原文找到。
 - 主进程用线程和轮次去重，当前 Codex UUIDv7 按时间排序，其他格式只识别近期见过的轮次。新轮取消同线程待处理请求，晚到结果丢弃。最多排队 8 条，溢出丢最早的排队项。气泡每次重绘更新版本，旧版操作无效。保存设置会清空当前队列和暂存。Auto 是本次运行的开关。没有生产投递通道。
