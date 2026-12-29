@@ -7,7 +7,17 @@ const assert = require('node:assert/strict')
 const { globalShortcut } = require('electron')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-module.exports = async function ({ win, config, click, run, noticeText, prefs, restart, open }) {
+module.exports = async function ({
+  win,
+  config,
+  click,
+  run,
+  noticeText,
+  prefs,
+  restart,
+  open,
+  copied,
+}) {
   const data = path.dirname(config)
   const project = path.join(data, 'test project')
   fs.mkdirSync(project)
@@ -23,7 +33,12 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
       line: '测试摘要',
       suggestion: { text: '<em>纯文本</em> 检查结果。', evidence: 'Synthetic result' },
     })
-    res.end(JSON.stringify({ choices: [{ message: { content } }] }))
+    res.end(
+      JSON.stringify({
+        usage: { prompt_tokens: 92, completion_tokens: 24 },
+        choices: [{ message: { content } }],
+      }),
+    )
   })
   await new Promise((resolve, reject) =>
     server.once('error', reject).listen(0, '127.0.0.1', resolve),
@@ -72,7 +87,7 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     const input = {
       url,
       style: 'sweet',
-      model: 'fixture',
+      model: 'demo-small',
       key: 'fixture',
       projects: [{ id, enabled: true, share: true }],
       auto: true,
@@ -83,7 +98,7 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     await prefs.apply({ ...input, key: '' })
     restart()
     await wait(180)
-    const settings = await open()
+    let settings = await open()
     const read = () =>
       settings.webContents.executeJavaScript(
         "document.querySelector('#status').textContent+document.querySelector('#generation').textContent",
@@ -93,6 +108,15 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     await send(false, 'one')
     await wait(100)
     assert.match(await read(), /UserPromptSubmit/)
+    const ui = (code) => settings.webContents.executeJavaScript(code)
+    await ui("document.querySelector('#projectLog').click()")
+    await wait(80)
+    assert.match(
+      await ui("document.querySelector('#lastEvent').textContent"),
+      /尚未收到本轮结束事件/,
+    )
+    settings.close()
+    await wait(100)
     const initial = foreground()
     win.showInactive()
     await send(true, 'one')
@@ -100,21 +124,54 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     await wait(180)
     assert.equal(calls, 1)
     assert.match(await noticeText(), /测试摘要/)
-    assert.match(await read(), /Stop.*摘要已生成/)
+
     assert.equal(win.isFocused(), false)
     assert.ok(initial && initial === foreground(), 'Foreground window changed during notification')
     const registered = globalShortcut.isRegistered('Ctrl+Alt+Right')
     assert.ok(registered || (await noticeText()).includes('快捷键冲突'))
     console.log('Foreground unchanged. Shortcut:', registered ? 'registered' : 'conflict fallback')
+    settings = await open()
+    await wait(240)
+    assert.match(await read(), /Stop.*摘要已生成/)
+    await ui("document.querySelector('#projectLog').click()")
+    await wait(120)
+    const snapshot = await ui('window.preferences.history()')
+    assert.equal(snapshot.rows.length, 1)
+    assert.equal(snapshot.rows[0].phase, 'http_response')
+    assert.equal(snapshot.rows[0].inputTokens, 92)
+    assert.doesNotMatch(JSON.stringify(snapshot), /Synthetic result|fixture|thread-A|\.codex|<em>/)
+    await ui("document.querySelector('#records details').open=true")
+    await wait(100)
+    const pic = await settings.webContents.capturePage(undefined, { stayHidden: true })
+    fs.writeFileSync(
+      path.resolve('smoke', 'v06-' + (await run('devicePixelRatio')) + '-history.png'),
+      pic.toPNG(),
+    )
+    await ui(
+      "document.querySelector('#phaseFilter').value='error';document.querySelector('#phaseFilter').dispatchEvent(new Event('change'))",
+    )
+    assert.match(await ui("document.querySelector('#records').innerText"), /没有符合/)
     await click('next')
     assert.match(await noticeText(), /<em>纯文本<\/em>/)
     assert.equal(await run("document.querySelector('#notice em')===null"), true)
+    await click('copy')
+    assert.equal(copied(), '<em>纯文本</em> 检查结果。')
+    assert.match(await noticeText(), /已复制/)
     await click('adopt')
     assert.doesNotMatch(await noticeText(), /确认模拟发送/)
     await send(false, 'two')
     await wait(160)
     assert.match(await noticeText(), /已失效/)
     assert.match(await read(), /UserPromptSubmit/)
+    await ui(
+      "document.querySelector('#model').value='unsaved';document.querySelector('#logging').click()",
+    )
+    await wait(150)
+    assert.equal((await ui('window.preferences.history()')).rows.length, 0)
+    assert.equal(prefs.get().logging, false)
+    assert.equal(await ui("document.querySelector('#model').value"), 'unsaved')
+    await ui("document.querySelector('#logging').click()")
+    await wait(120)
     settings.close()
     assert.equal(calls, 1)
     await click('close')

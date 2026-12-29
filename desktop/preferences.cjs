@@ -10,6 +10,10 @@ const defaults = {
   predict: true,
   keys: '',
   auto: true,
+  detail: 'auto',
+  greet: false,
+  greeted: '',
+  logging: true,
   url: '',
   model: '',
   cipher: '',
@@ -34,7 +38,15 @@ function decode(value) {
     throw Error('Invalid version or key')
   const auto = version === 1 ? true : value.auto
   const projects = version === 2 ? value.projects : value.project === null ? [] : [value.project]
-  const base = { style, predict, keys, auto, url, model }
+  const { detail = 'auto', greet = false, greeted = '', logging = true } = value
+  if (
+    !['auto', 'brief'].includes(detail) ||
+    typeof greet !== 'boolean' ||
+    typeof logging !== 'boolean' ||
+    typeof greeted !== 'string'
+  )
+    throw Error('Invalid preferences')
+  const base = { style, predict, keys, auto, url, model, detail, greet, greeted, logging }
   checkBase(base)
   if (!Array.isArray(projects)) throw Error('Invalid projects')
   const ids = new Set(),
@@ -107,7 +119,19 @@ function preferences(data, storage, write = atomic) {
       if (!(await storage.isAsyncEncryptionAvailable())) throw Error('No encryption')
       cipher = (await storage.encryptStringAsync(key.trim())).toString('base64')
     }
-    save({ version: 2, projects: roots, style, predict, keys, auto, url, model, cipher })
+    save({
+      ...state,
+      detail: input.detail ?? state.detail,
+      greet: input.greet ?? state.greet,
+      projects: roots,
+      style,
+      predict,
+      keys,
+      auto,
+      url,
+      model,
+      cipher,
+    })
   }
   function change(project, projects, enable) {
     if (invalid) throw Error('Unavailable')
@@ -149,6 +173,15 @@ function preferences(data, storage, write = atomic) {
     },
     repair(id) {
       change(known(id), state.projects, true)
+    },
+    logging(value) {
+      if (typeof value !== 'boolean') throw Error('Invalid switch')
+      save({ ...state, logging: value })
+    },
+    greetOnce(date) {
+      if (!state.greet || state.greeted === date || invalid) return false
+      save({ ...state, greeted: date })
+      return true
     },
     get: () => state,
     secret: async () =>

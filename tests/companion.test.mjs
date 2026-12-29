@@ -13,7 +13,11 @@ const config = {
   auto: true,
   projects: [project, { ...project, id: 'b', path: 'Second' }],
 }
-const fallback = { mode: 'bubble', line: '这一轮结束了。', suggestions: [] }
+const fallback = {
+  mode: 'bubble',
+  beats: [{ text: '这一轮结束了。', cue: 'none' }],
+  suggestions: [],
+}
 const signal = () => new AbortController().signal
 const sample = {
   kind: 'open',
@@ -82,19 +86,22 @@ test('retain the failed subject and condition if a short mixed result loses eith
     const suggestion = { evidence: '打包已通过', text: '请重新打包。' }
     assert.deepEqual(validate({ kind: 'open', line, suggestion }, true, source), {
       mode: 'bubble',
-      line: '导入仍失败；可复现于 150% 缩放。',
+      beats: [{ text: '导入仍失败；可复现于 150% 缩放。', cue: 'none' }],
       suggestions: [],
     })
   }
   const qualified = '打包已通过，导入仍失败的说法有误。'
-  assert.equal(validate({ kind: 'done', line: '打包通过。' }, true, qualified).line, '打包通过。')
+  assert.equal(
+    validate({ kind: 'done', line: '打包通过。' }, true, qualified).beats[0].text,
+    '打包通过。',
+  )
 })
 
 test('code point budget, malformed and ungrounded predictions, unknown fields', () => {
-  assert.equal(validate({ ...sample, line: '🐈' }, true, '🐈').line, '🐈')
+  assert.equal(validate({ ...sample, line: '🐈' }, true, '🐈').beats[0].text, '🐈')
   for (const line of ['abc', 'ab\nc', '😺😺😺', '\u202e', ' '])
     assert.throws(() => validate({ ...sample, line }, true, 'xx'))
-  assert.throws(() => validate({ ...sample, line: '猫'.repeat(47) }, true, '猫'.repeat(60)))
+  assert.throws(() => validate({ ...sample, line: '猫'.repeat(81) }, true, '猫'.repeat(60)))
   for (const suggestion of [
     [],
     { text: 'x' },
@@ -214,7 +221,10 @@ test('demo offline, auto stop, manual back, stale revisions, repeated adoption a
   manual.deck.replay()
   t.mock.timers.tick(12000)
   assert.equal(manual.page().kind, 'line')
-  assert.equal(new Set(['sweet', 'imp', 'lazy'].map((style) => demo({ style }).line)).size, 3)
+  assert.equal(
+    new Set(['sweet', 'imp', 'lazy'].map((style) => demo({ style }).beats[0].text)).size,
+    3,
+  )
 })
 test('quiet follows invalidation across roots, never competes with other threads', async () => {
   const { event, page, act, frames } = harness((cfg) =>

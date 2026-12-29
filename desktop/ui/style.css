@@ -249,3 +249,17 @@ canvas:active {
     }
   }
 }
+#notice [data-action='jump'] {
+  font-size: 17px;
+  color: #a25536;
+  background: #fff0dd;
+  line-height: 18px;
+}
+#notice [data-action='last'] {
+  font-size: 11px;
+  color: #756488;
+}
+#notice small {
+  font-size: 11px;
+  line-height: 14px;
+}

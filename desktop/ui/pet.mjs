@@ -23,10 +23,18 @@ async function boot() {
     hideTimer,
     lastWheel = 0,
     activeUntil = 0
-  const notice = mountNotice(settings.insets, (arrived) => {
+  const notice = mountNotice(settings.insets, (cue) => {
     clearTimeout(hideTimer)
     bubble.classList.remove('on')
-    if (arrived && !pet.loop) pet.react('peek')
+    if (
+      cue &&
+      cue !== 'none' &&
+      !down &&
+      !pet.loop &&
+      pet.clock - (pet.touch?.at ?? -10) > 1.5 &&
+      !pet.springActive
+    )
+      pet.react(cue)
   })
   function frame(now) {
     if (!active) return

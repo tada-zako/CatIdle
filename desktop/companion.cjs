@@ -22,6 +22,10 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     failed = false,
     lastKey = 0
 
+  const history = require('./history.cjs').history(prefs.get().logging, () => {
+    if (settingsWindow && !settingsWindow.isDestroyed())
+      settingsWindow.webContents.send('history-changed')
+  })
   const statuses = new Map()
   const statusesForView = () =>
     prefs.get().projects.map((project) => {
@@ -39,12 +43,22 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
   }
   const registered = new Map()
   const integration = smoke && process.argv.includes('--pet-integration')
+  // Smoke exercises the same asynchronous write contract without touching the system clipboard.
+  let copied
+  const targetClipboard = smoke
+    ? {
+        async writeText(text) {
+          copied = text
+        },
+      }
+    : clipboard
   const deck = notices({
     config: prefs.get,
-    copy(text) {
+    history,
+    async copy(text) {
       try {
-        clipboard.writeText(text)
-        return clipboard.readText() === text
+        await targetClipboard.writeText(text)
+        return true
       } catch {
         return false
       }
@@ -56,8 +70,9 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         generation: 'idle',
         detail: '',
       }),
-    makeResult: (cfg, text, signal) =>
+    makeResult: (cfg, text, signal, record) =>
       generate(cfg, text, signal, prefs.secret, {
+        record,
         report: (generation, detail = '') => {
           if (!signal.aborted) report(cfg.project.id, { generation, detail })
         },
@@ -126,7 +141,8 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     const next = prefs.get()
     const { projects } = next
     const changed =
-      !prior || ['url', 'model', 'cipher', 'predict', 'style'].some((k) => prior[k] !== next[k])
+      !prior ||
+      ['url', 'model', 'cipher', 'predict', 'style', 'detail'].some((k) => prior[k] !== next[k])
     const affected = (id) => {
       if (changed || id === resetId || !id) return true
       const p = projects.find((p) => p.id === id),
@@ -134,7 +150,11 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       return !p || !old || p.enabled !== old.enabled || p.share !== old.share
     }
     deck.clear(affected)
-    for (const id of statuses.keys()) if (!projects.some((p) => p.id === id)) statuses.delete(id)
+    for (const id of statuses.keys())
+      if (!projects.some((p) => p.id === id)) {
+        statuses.delete(id)
+        history.clear(id)
+      }
     for (const p of projects) {
       if (!statuses.has(p.id) || p.id === resetId)
         statuses.set(p.id, {
@@ -156,6 +176,21 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       })
   }
   restart()
+  if (!smoke && prefs.get().greet) {
+    const when = new Date().toLocaleDateString('sv-SE')
+    try {
+      if (prefs.greetOnce(when))
+        setTimeout(() => {
+          if (
+            visible &&
+            !win.isDestroyed() &&
+            win.isVisible() &&
+            !prefs.get().projects.some((p) => !p.enabled)
+          )
+            deck.greet()
+        }, 1500)
+    } catch {}
+  }
   const icon = require('./icon.cjs')(16)
   for (let i = 0; i < icon.length; i += 4) [icon[i], icon[i + 2]] = [icon[i + 2], icon[i]]
   function view() {
@@ -165,7 +200,10 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       failed,
       statuses: statusesForView(),
       previews: Object.fromEntries(
-        Object.keys(styles).map((style) => [style, demo({ style }).line]),
+        Object.keys(styles).map((style) => [
+          style,
+          demo({ style }, 'story').beats.map((b) => b.text),
+        ]),
       ),
     }
   }
@@ -177,15 +215,32 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     )
       return
     if (op === 'get') return view()
+    if (op === 'history') return history.view()
+    if (op === 'clearHistory') {
+      history.clear()
+      return history.view()
+    }
     if (op === 'replay') {
-      if (!['chat', 'done', 'open'].includes(input?.sample) || !Object.hasOwn(styles, input.style))
+      if (
+        !['chat', 'done', 'open', 'story'].includes(input?.sample) ||
+        !Object.hasOwn(styles, input.style)
+      )
         return
       if (input.sample !== 'chat' && !visible) show(true)
-      return deck.replay(input.sample, { style: input.style, predict: input.predict === true })
+      return deck.replay(input.sample, {
+        style: input.style,
+        predict: input.predict === true,
+        detail: input.detail,
+      })
     }
     if (busy) return { error: '正在保存，请稍后再试' }
     busy = true
     try {
+      if (op === 'logging') {
+        prefs.logging(input)
+        history.set(input)
+        return history.view()
+      }
       let selected
       if (op === 'attach') {
         const { filePaths, canceled } = await dialog.showOpenDialog(settingsWindow, {
@@ -226,7 +281,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       return settingsWindow
     }
     settingsWindow = new BrowserWindow({
-      title: 'CatIdle · 一句就好',
+      title: 'CatIdle · 听我说嘛',
       width: 514,
       height: 656,
       minWidth: 450,
@@ -256,8 +311,8 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     open,
     deck,
     hasNotice: () => !!active,
-    integration: integration ? { prefs, restart } : null,
-    fixture: smoke ? { prefs, restart } : null,
+    integration: integration ? { prefs, restart, copied: () => copied } : null,
+    fixture: smoke ? { prefs, restart, history } : null,
     focus() {
       if (active && visible) {
         win.setFocusable(true)

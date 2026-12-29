@@ -7,6 +7,7 @@ module.exports = async ({
   app,
   win,
   mover,
+  toTop,
   tray,
   resize,
   change,
@@ -220,6 +221,12 @@ module.exports = async ({
     await wait(200)
     const dims = await run('testPet.p.canvas.clientHeight')
     const native = mover.bounds()
+    companion.deck.replay('story', { style: 'sweet', predict: true })
+    await wait(200)
+    await run('testPet.draw()')
+    await capture(win, 'v06-' + dpi + '-' + h + '-story')
+    await click('close')
+    assert.deepEqual(mover.bounds(), native)
     assert.equal(companion.deck.replay('chat'), 'quiet')
     assert.equal(companion.hasNotice(), false)
     companion.deck.replay('open')
@@ -288,6 +295,32 @@ module.exports = async ({
       assert.deepEqual(mover.bounds(), native)
     }
   }
+  // Near the top the reserved area is below the canvas. Exercise long pages
+  // through the same render callback without changing the pet's position.
+  toTop()
+  await wait(160)
+  const upper = mover.bounds()
+  companion.deck.replay('story', { style: 'imp', predict: true })
+  await wait(200)
+  await run('testPet.draw()')
+  await capture(win, 'v06-' + dpi + '-below')
+  assert.ok(
+    await run(
+      "document.querySelector('#notice').getBoundingClientRect().top>testPet.p.canvas.getBoundingClientRect().bottom-4",
+    ),
+  )
+  for (const word of ['验', 'W']) {
+    assert.ok(
+      await run(`(()=>{const n=document.querySelector('#notice')
+      n.querySelector('.message').textContent='${word}'.repeat(34)
+      return n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().bottom<=innerHeight})()`),
+    )
+  }
+  await click('close')
+  assert.deepEqual(mover.bounds(), upper)
+  reset()
+  resize(196)
+  await wait(180)
   const options = await companion.open()
   const setup = (code) => options.webContents.executeJavaScript(code)
   const panel = async (id) => {
@@ -332,11 +365,25 @@ module.exports = async ({
       frames++
     })
     try {
-      for (const sample of ['done', 'open']) {
+      await setup("document.querySelector('[name=style][value=imp]').click()")
+      for (const sample of ['done', 'open', 'story']) {
         await setup(`document.querySelector('[data-sample=${sample}]').click()`)
         await wait(record ? 750 : 250)
         assert.match(await noticeText(), /演示/)
         assert.deepEqual(mover.bounds(), native)
+        if (sample === 'story') {
+          await capture(win, 'v06-' + dpi + '-story')
+          await click('jump')
+          await click('back')
+          assert.match(await noticeText(), /哼哼/)
+          for (let i = 0; i < 3; i++) {
+            await click('next')
+            await wait(record ? 950 : 80)
+          }
+          await click('next')
+          assert.match(await noticeText(), /独立桌面/)
+          if (record) await wait(600)
+        }
         if (sample === 'open') {
           await click('next')
           await click('adopt')

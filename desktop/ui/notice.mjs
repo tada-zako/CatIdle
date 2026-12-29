@@ -6,6 +6,8 @@ export function mountNotice(insets, show) {
   function act(action) {
     if (page) window.desktop.send('notice', { action, rev: page.rev })
   }
+  box.onpointerenter = () => act('enter')
+  box.onpointerleave = () => act('leave')
   box.onclick = (e) => {
     const action = e.target.closest('button')?.dataset.action
     if (action && e.detail < 2) act(action)
@@ -31,11 +33,11 @@ export function mountNotice(insets, show) {
     actions.append(b)
   }
   window.desktop.on('notice', (next) => {
-    const arrived = !page || next?.target !== page.target
     page = next
     box.hidden = !page
     if (!page) return
-    show(arrived)
+    show(page.playCue ? page.cue : null)
+    if (box.matches(':hover')) act('enter')
 
     const { kind, text, target, fullTarget, stage, demo, multi, copied, hasChoice, expanded } = page
     const choice = kind === 'choice'
@@ -62,7 +64,7 @@ export function mountNotice(insets, show) {
     }
     message.hidden = !!expanded
     message.classList.remove('dense')
-    if (!choice && message.offsetHeight > 61) message.classList.add('dense')
+    if (message.offsetHeight > 61) message.classList.add('dense')
     get('.state').textContent = [
       { saved: '已暂存，未发送', expired: '新一轮已开始，建议已失效' }[stage],
       copied,
@@ -74,7 +76,17 @@ export function mountNotice(insets, show) {
       position()
       return
     }
-    if (!choice && hasChoice) add('next', '看建议 ›')
+    if (!choice) {
+      if (page.canBack) add('back', '‹ 返回')
+      if (page.canSkip) add('last', '末段')
+      if (page.more && hasChoice) {
+        add('jump', '✦')
+        actions.lastChild.title = '直接看建议'
+        actions.lastChild.setAttribute('aria-label', '直接看建议')
+      }
+      if (page.more) add('next', '▼')
+      else if (hasChoice) add('next', '看建议 ›')
+    }
     if (choice && !stage) add('back', '‹ 返回')
     if (stage === 'saved') add('cancel', '取消')
     if (choice && stage !== 'expired') add('copy', '复制', stage === 'saved')

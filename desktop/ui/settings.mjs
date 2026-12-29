@@ -34,6 +34,8 @@ const address = () => {
 }
 const changed = () => address() !== saved.url
 const fields = () => ({
+  detail: $('detail').value,
+  greet: $('greet').checked,
   style: style(),
   predict: $('predict').checked,
   keys: $('keys').value,
@@ -49,7 +51,9 @@ function dirty() {
   return (
     v.key ||
     v.forget ||
-    ['style', 'predict', 'keys', 'auto', 'model', 'url'].some((k) => v[k] !== saved[k]) ||
+    ['detail', 'greet', 'style', 'predict', 'keys', 'auto', 'model', 'url'].some(
+      (k) => v[k] !== saved[k],
+    ) ||
     roots.some(
       (p, i) => p.enabled !== saved.projects[i].enabled || p.share !== saved.projects[i].share,
     )
@@ -60,7 +64,7 @@ function hint(message, error = false) {
   output.classList.toggle('warn', error)
 }
 function sync() {
-  $('line').textContent = saved.previews[style()]
+  $('line').textContent = saved.previews[style()][0]
   $('shortcuts').hidden = !$('keys').value
   $('changed').hidden = !changed() || !saved.url
   $('apply').disabled = busy || saved.invalid || !dirty()
@@ -152,18 +156,20 @@ function load(value, preserve) {
   statuses.clear()
   for (const s of value.statuses) statuses.set(s.rootId, s)
   if (!preserve) {
-    for (const k of ['url', 'keys', 'model']) $(k).value = value[k]
-    for (const k of ['auto', 'predict']) $(k).checked = value[k]
+    for (const k of ['url', 'keys', 'model', 'detail']) $(k).value = value[k]
+    for (const k of ['auto', 'predict', 'greet']) $(k).checked = value[k]
     for (const e of document.querySelectorAll('[name=style]')) e.checked = e.value === value.style
     keyMode = 'keep'
     $('key').value = ''
   }
   list()
   sync()
+  logs.refresh()
 }
 api.onStatus((s) => {
   if (!statuses.has(s.rootId)) return
   Object.assign(statuses.get(s.rootId), s)
+  logs.render()
   list()
 })
 async function run(op, data) {
@@ -216,7 +222,12 @@ for (const b of document.querySelectorAll('[data-panel]'))
   }
 for (const b of document.querySelectorAll('[data-sample]'))
   b.onclick = async () => {
-    const mode = await api.replay(b.dataset.sample, style(), $('predict').checked)
+    const mode = await api.replay(
+      b.dataset.sample,
+      style(),
+      $('predict').checked,
+      $('detail').value,
+    )
     $('replayed').textContent = mode === 'quiet' ? '这句会安静跳过' : '演示将在猫猫身边显示'
     $('replayed').scrollIntoView({ block: 'nearest' })
   }
@@ -239,6 +250,7 @@ for (const [id, mode] of [
     if (keyMode === 'replace') $('key').focus()
   }
 document.oninput = (e) => {
+  if (e.target.closest('#history')) return
   if (e.target === $('url')) {
     if (changed()) for (const p of roots) p.share = false
     keyMode = 'keep'
@@ -247,6 +259,14 @@ document.oninput = (e) => {
   if (['enabled', 'share'].includes(e.target.id)) current()[e.target.id] = e.target.checked
   edited()
 }
+import { mountHistory } from './history.mjs'
+const logs = mountHistory(
+  api,
+  () => roots,
+  statuses,
+  () => selected,
+  hint,
+)
 await run('get')
 if (saved) {
   const ctx = $('cat').getContext('2d')

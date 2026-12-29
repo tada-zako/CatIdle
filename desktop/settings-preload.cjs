@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld('preferences', {
   detach: (id) => request('detach', id),
   repair: (id) => request('repair', id),
   check: (id) => request('check', id),
-  replay: (sample, style, predict) => request('replay', { sample, style, predict }),
+  history: () => request('history'),
+  clearHistory: () => request('clearHistory'),
+  logging: (value) => request('logging', value),
+  onHistory: (fn) => ipcRenderer.on('history-changed', () => fn()),
+  replay: (sample, style, predict, detail) => request('replay', { sample, style, predict, detail }),
   onStatus: (fn) => ipcRenderer.on('hook-status', (_event, status) => fn(status)),
 })

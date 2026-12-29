@@ -309,3 +309,72 @@ footer {
   color: #766783;
   cursor: default;
 }
+#pet .row {
+  padding: 7px 0;
+}
+#pet details {
+  padding: 8px 0;
+  margin-bottom: 10px;
+}
+#story {
+  width: 100%;
+  margin: -4px 0 12px;
+  background: var(--iris);
+  color: white;
+}
+#story:hover {
+  background: #563984;
+}
+#pet .samples {
+  margin: 7px 0;
+}
+#history .row {
+  margin-top: 14px;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.filters select:first-child {
+  flex: 1;
+  min-width: 0;
+}
+#history details {
+  margin: 0;
+  border-bottom: 0;
+  padding: 11px 0;
+}
+#history summary {
+  display: grid;
+  gap: 4px;
+}
+#history summary span {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#history summary small {
+  font-variant-numeric: tabular-nums;
+}
+#history summary span:after {
+  content: ' ›';
+  color: var(--iris);
+}
+#history details[open] summary span:after {
+  content: ' ⌄';
+}
+#history details p {
+  background: #f4f0fc;
+  padding: 10px;
+  border-radius: 9px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#recent {
+  border-left: 3px solid #ac94dc;
+  padding: 6px 10px;
+  margin-bottom: 18px;
+}
+#checkRoot {
+  margin-bottom: 10px;
+}

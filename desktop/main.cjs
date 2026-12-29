@@ -415,6 +415,7 @@ async function start() {
       win,
       tray,
       mover,
+      toTop: () => layout({ ...baseBounds, y: area.y }),
       resize,
       change,
       reset,
