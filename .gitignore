@@ -26,3 +26,4 @@ coverage/
 .DS_Store
 Thumbs.db
 !/docs/preview.zh.png
+/.codex/hooks.json
