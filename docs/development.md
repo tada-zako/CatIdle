@@ -13,7 +13,8 @@
 | `web/` | 浏览器宿主、双语文案、星月夜空与响应式布局 |
 | `desktop/` | 透明窗口、托盘、原生拖动、语录、偏好、IPC 与渲染器适配 |
 | `desktop/companion.cjs` | 托盘动作、设置窗口、条件注册的组合键与主进程协调 |
-| `desktop/hooks.cjs`、`desktop/hook.cjs` | 项目 Hook 合并与撤销、进程间命名管道、异步命令入口 |
+| `desktop/hooks.cjs`、`desktop/hook.cjs` | 项目 Hook 合并、修复与撤销、进程间命名管道、异步命令入口 |
+| `desktop/trust.cjs` | 用户触发的 Codex 命令与审核状态核对 |
 | `desktop/preferences.cjs`、`desktop/generate.cjs` | 外发授权、系统加密凭据、Chat Completions 请求与校验 |
 | `desktop/notices.cjs`、`desktop/ui/notice.mjs` | 按线程作废、消息队列、分页与暂存、纯文本渲染 |
 | `desktop/files.cjs` | 桌面协议和封装脚本共用的渲染资源白名单 |
@@ -49,15 +50,26 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 - 升级运行时请复核许可、第三方依赖和运行时校验值。不要直接加载任意模型目录中的脚本。
 - `npm run build` 后执行 `npm run verify:release`，验证 ZIP 的校验和、模型与作者署名。
 
-## v0.4 桌面集成
+## v0.5 桌面集成
 
-- 接入步骤见[桌宠指南](desktop.zh-CN.md)。用户确认目录后向该项目追加独立的异步 Stop 和 UserPromptSubmit 组，以安装 ID 标识。暂停只关闭监听，撤销按 ID 移除命令。修改前会解析现有配置，遇到无法解析的 JSON 或符号链接停止写入。Codex 的信任审核由用户完成，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
-- 多目录工作区需要分别核对会话根和单次命令的工作目录。可用 App Server `hooks/list` 分别查询两者，核对安装命令、enabled 与 trustStatus。Windows 下 Hook 端和接收端对项目与事件目录均先调用 `path.toNamespacedPath`，再比较相对路径。设置页只保留最近一次事件的时间和摘要处理状态，保存配置或退出即重置，不展示服务返回体。跨安装目录升级时会提示用户重新接入，程序不会改写已信任的命令。
-- Hook 通过 Node.js 读取标准输入，过滤项目范围和事件类型。仅在允许外发时携带 Stop 的有限末尾文本，UserPromptSubmit 仅传标识和作废事件。主进程另做校验。桌宠退出或暂停后没有有效监听，命令快速结束，无离线队列。主进程的 `listener.json` 只含临时管道标识和项目设置。
-- `companion.json` 使用版本 1，独立于旧配置。凭据用 Electron safeStorage 异步加密，设置窗口只拿到是否已有密钥。改地址清除旧密钥，换项目重置外发。地址允许 HTTPS 或本机回环 HTTP，禁止跳转。生成函数可注入替代 provider。25 秒超时、格式非法或失败时仅本地报结束。模型不给目标，提醒必须能在原文找到。
-- 主进程用线程和轮次去重，当前 Codex UUIDv7 按时间排序，其他格式只识别近期见过的轮次。新轮取消同线程待处理请求，晚到结果丢弃。最多排队 8 条，溢出丢最早的排队项。气泡每次重绘更新版本，旧版操作无效。保存设置会清空当前队列和暂存。Auto 是本次运行的开关。没有生产投递通道。
-- `npm run smoke -- --pet-integration` 在 Windows 临时配置中额外短暂显示非激活窗口，使用回环 HTTP、独立项目、合成 Hook 输入和临时 Ctrl+Alt 组合键。校验前台窗口、密钥解密、纯文本显示和旧建议失效。测试时避免切窗。包内可用 `CatIdle.exe --pet-smoke --pet-integration`，检查当前目录的 `smoke/result.json`。
-- `node scripts/probe-codex.mjs` 为可选 Windows 实验，要求 Node 24、Codex CLI 和本机回环连接。脚本在临时目录创建独立 CODEX_HOME、项目和模拟 Responses 服务，只为该临时环境中刚生成的两条命令写入测试信任。两个 App Server 分别验证线程路由、写入占用和释放后恢复。桌宠不包含这段探针。参见 [Codex App Server](https://developers.openai.com/codex/app-server/)。
+### 数据和权限
+
+- 操作步骤见[桌宠指南](desktop.zh-CN.md)。`companion.json` 使用 v2。读取 v1 时在内存迁移，首次成功写入再落盘。损坏或未知版本保留原件。项目列表只能由主进程的目录选择、修复和撤销操作改变。保存时按现有 ID 全量匹配开关，新根默认仅本地。密钥用 Electron safeStorage 加密，界面只知道是否已保存。切换服务地址撤销所有外发授权并清除旧凭据。只接受 HTTPS 或回环 HTTP，禁止跳转。
+- 每个根的 `.codex/hooks.json` 追加两组异步命令。保留 `--catidle-v4` 安装标记，以便识别旧命令。检查并发修改和路径，失败回滚。暂停只改变接收开关。修复和撤销只改所选 ID。移动程序后先修复再由用户审核，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
+- 诊断分为安装文件、CLI 静态审核、最近收到的事件和生成结果。点核对后短暂启动 `codex.exe app-server`，用 `hooks/list({cwds:[path]})` 核对来源、两类命令、启用及信任。不能确认则保留未知。实际线程加载需同一持有者的 `hooks/list({threadId})`，仅在隔离实验中查询。不要据静态结果推断现有桌面会话已加载命令。
+- 监听期间共用临时命名管道。Hook 和接收端核对安装 ID 与会话 cwd，按完整路径段取最深根，再检查暂停及外发。拒绝无法可靠归属的链接或别名。子根暂停时仍占位。UserPromptSubmit 不传正文，Stop 只在授权时携带最终回复末尾最多 6000 字符。一次授权覆盖这个 cwd 下的整段回复。无离线队列，诊断不落盘。
+
+### 生成和交互
+
+- `generate` 先检查授权、取消及空文本。已授权的整句问候等可本地静默。其余最多一次兼容 Chat Completions 的请求，25 秒超时，响应文本超过 64000 字符拒绝。只接受一行和至多一条有连续原文证据的建议。保持纯文本显示。失败仅报轮次结束。证据和模型控制字段不传给气泡。
+- 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，自动模式只翻到建议，手动返回不立即跳回。采纳只在内存暂存。没有生产回写通道。
+- 角色原始窗口和通知扩展区分开计算。气泡靠近屏幕顶边时可改在下方。缩放或拖动要同时检查画布、命中、视线、透明穿透和收起后的窗口边界。快捷键仅在可用时注册，Tab 需气泡聚焦。
+
+### Windows 复测
+
+- `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
+- `npm run smoke -- --pet-integration` 额外短暂显示非激活窗口，使用临时配置、回环 HTTP、独立目录、合成 Hook 输入和临时 Ctrl+Alt 组合键。测试时避免切窗。解压 ZIP 后在可写目录运行 `CatIdle.exe --pet-smoke --pet-integration` 并等待退出，检查工作目录的 `smoke/result.json`。
+- `node scripts/probe-codex.mjs` 需要 Node 24、Codex CLI 和本机回环连接。独立 CODEX_HOME、临时目录和模拟 Responses 服务，仅给临时命令写入测试信任。先验证 A/B/C 的静态发现、线程加载与事件，再以两个客户端连接同一个带认证的本机测试服务。加 `--shared-only` 只做后半段。该脚本不打包。协议见 [App Server](https://developers.openai.com/codex/app-server/)，实测限制见[执行报告](execution-v0.5.md)。
 
 ## 维护者发布流程
 
