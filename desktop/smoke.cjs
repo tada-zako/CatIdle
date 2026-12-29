@@ -238,15 +238,40 @@ module.exports = async ({
     await click('next')
     assert.match(await noticeText(), /请验证高 DPI/)
     await verify('choice')
+    await click('source')
+    assert.match(await noticeText(), /拖动验证/)
+    await click('source')
     await click('back')
     await click('next')
-    await click('adopt')
+    await run("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'}))")
+    await wait(60)
+    assert.doesNotMatch(await noticeText(), /已暂存/)
+    await run(`(()=>{Object.defineProperty(document,'hasFocus',{configurable:true,value:()=>true})
+      for(const repeat of [true,false,true])window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',repeat}))
+      delete document.hasFocus})()`)
+    await wait(100)
     assert.match(await noticeText(), /已暂存，未发送/)
     await verify('saved')
+    if (h === 196) {
+      await run("document.querySelector('#notice .message').textContent='验'.repeat(45)")
+      await wait(100)
+      assert.ok(
+        await run(
+          "document.querySelector('#notice').getBoundingClientRect().bottom<=testPet.p.canvas.getBoundingClientRect().top+4",
+        ),
+      )
+    }
     await click('cancel')
     await click('close')
     assert.ok(await run("document.querySelector('#notice').hidden"))
     assert.equal(await point(35, 20), true)
+    for (let i = 0; i < 6; i++) {
+      companion.deck.replay('done')
+      await wait(30)
+      await click('close')
+    }
+    for (const k of ['x', 'y', 'width', 'height'])
+      assert.ok(Math.abs(win.getBounds()[k] - b[k]) <= 2, 'replay drift ' + k)
   }
   resize(344)
   const options = await companion.open()
@@ -258,6 +283,10 @@ module.exports = async ({
   await wait(250)
   assert.ok(await setup("document.querySelector('#predict').checked"))
   await shoot(options, 'pet')
+  await setup("document.querySelector('[data-sample=chat]').click()")
+  await wait(80)
+  assert.match(await setup("document.querySelector('#replayed').innerText"), /安静跳过/)
+  assert.equal(companion.hasNotice(), false)
   await panel('roots')
   await shoot(options, 'empty')
   await panel('service')

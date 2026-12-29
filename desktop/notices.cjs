@@ -3,6 +3,7 @@ const { demo } = require('./generate.cjs')
 
 function available(page) {
   if (!page) return []
+  if (page.expanded) return ['close', 'source']
   if (page.stage === 'expired') return ['close', 'source']
   if (page.stage === 'saved') return ['copy', 'cancel', 'close', 'source']
   if (page.kind === 'choice') return ['back', 'copy', 'adopt', 'close', 'source']
@@ -102,7 +103,11 @@ function notices({ render, copy, makeResult, config, received }) {
       state.controller.signal,
     )
     if (latest.get(thread) !== state || state.controller.signal.aborted) return
-    const name = path.basename(project.path) || project.path
+    const base = path.basename(project.path)
+    const same = settings.projects.filter((p) => path.basename(p.path) === base)
+    const name =
+      (same.length > 1 ? path.basename(path.dirname(project.path)) + '/' : '') +
+      (base || project.path)
     enqueue({
       result,
       thread,
@@ -131,10 +136,10 @@ function notices({ render, copy, makeResult, config, received }) {
     }
     paint()
   }
-  function clear() {
-    for (const s of latest.values()) s.controller.abort()
-    current = null
-    queue = []
+  function clear(affected = () => true) {
+    for (const s of latest.values()) if (affected(s.rootId)) s.controller.abort()
+    queue = queue.filter((q) => !affected(q.rootId))
+    if (current && affected(current.rootId)) current = queue.shift()
     paint()
   }
   return {

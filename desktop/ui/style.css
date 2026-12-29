@@ -176,6 +176,10 @@ canvas:active {
   text-wrap: balance;
   font-weight: 600;
 }
+#notice .message.dense {
+  font-size: 12px;
+  line-height: 18px;
+}
 #notice header[hidden] ~ .message {
   padding-right: 12px;
 }
@@ -183,6 +187,9 @@ canvas:active {
   float: left;
   padding: 0;
   margin: 1px 6px 0 0;
+}
+#notice .message span {
+  display: inline-block;
 }
 #notice.sample-line .message {
   padding-right: 12px;
@@ -227,7 +234,7 @@ canvas:active {
   font-size: 11px;
   line-height: 16px;
   overflow-wrap: anywhere;
-  max-height: 48px;
+  max-height: 76px;
   overflow: auto;
   user-select: text;
 }

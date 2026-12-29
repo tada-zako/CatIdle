@@ -17,7 +17,8 @@ export function mountNotice(show) {
       ArrowLeft: 'back',
       Escape: page.stage === 'saved' ? 'cancel' : 'close',
     }[e.key]
-    if (e.key === 'Tab' && page.kind === 'choice' && !page.stage) action = 'adopt'
+    if (page.expanded && e.key === 'Escape') action = 'source'
+    if (!page.expanded && e.key === 'Tab' && page.kind === 'choice' && !page.stage) action = 'adopt'
     if (!action) return
     e.preventDefault()
     if (!e.repeat) act(action)
@@ -44,11 +45,24 @@ export function mountNotice(show) {
     get('b').textContent = '演示'
     const source = get('header button')
     source.hidden = !choice && !multi
-    source.textContent = target
+    source.textContent = expanded ? '‹ 返回' : target
     source.title = '查看来源'
     source.setAttribute('aria-expanded', !!expanded)
     get('.target').textContent = expanded ? fullTarget : ''
-    get('.message').textContent = text
+    const message = get('.message')
+    message.textContent = text
+    // Prefer a phrase break for short lines without changing their text.
+    if (!choice && Array.from(text).length <= 22) {
+      const index = text.search(/[，？！；]/u) + 1
+      if (index > 0 && Array.from(text.slice(index)).length <= 13) {
+        const clause = document.createElement('span')
+        clause.textContent = text.slice(index)
+        message.replaceChildren(text.slice(0, index), clause)
+      }
+    }
+    message.hidden = !!expanded
+    message.classList.remove('dense')
+    if (!choice && message.offsetHeight > 61) message.classList.add('dense')
     get('.state').textContent = [
       { saved: '已暂存，未发送', expired: '新一轮已开始，建议已失效' }[stage],
       copied,
@@ -56,6 +70,10 @@ export function mountNotice(show) {
       .filter(Boolean)
       .join(' · ')
     actions.replaceChildren()
+    if (expanded) {
+      position()
+      return
+    }
     if (!choice && hasChoice) add('next', '看建议 ›')
     if (choice && !stage) add('back', '‹ 返回')
     if (stage === 'saved') add('cancel', '取消')

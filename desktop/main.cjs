@@ -47,12 +47,16 @@ let companion,
   sleeping = false
 // The saved bounds describe the original pet + quote area, independent of notifications.
 let above = 0,
-  below = 0
+  below = 0,
+  baseBounds
 function petBounds() {
-  const b = win.getBounds()
-  return { ...b, y: b.y + above, height: b.height - above - below }
+  // Do not accumulate rounded DIP coordinates as bubbles open and close.
+  const { x, y } = win.getBounds()
+  if (Math.abs(x - baseBounds.x) < 3 && Math.abs(y + above - baseBounds.y) < 3) return baseBounds
+  return { ...baseBounds, x, y: y + above }
 }
 function layout(base = petBounds()) {
+  baseBounds = base
   const area = screen.getDisplayMatching(base).workArea
   const old = above + below
   above = below = 0
@@ -62,7 +66,11 @@ function layout(base = petBounds()) {
     else above = Math.min(114, room)
   }
   const bounds = { ...base, y: base.y - above, height: base.height + above + below }
-  if (old !== above + below || Object.entries(bounds).some(([k, v]) => win.getBounds()[k] !== v))
+  const current = win.getBounds()
+  if (
+    old !== above + below ||
+    Object.entries(bounds).some(([k, v]) => Math.abs(current[k] - v) > 2)
+  )
     win.setBounds(bounds)
   send('layout', { above, below })
 }
@@ -285,8 +293,9 @@ async function start() {
       : screen.getDisplayMatching({ x: s.x, y: s.y, width: 240, height: s.height })
   ).workArea
   const icon = trayImage()
+  baseBounds = fit(s, area)
   win = new BrowserWindow({
-    ...fit(s, area),
+    ...baseBounds,
     title: 'CatIdle',
     icon,
     frame: false,

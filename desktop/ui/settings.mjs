@@ -218,6 +218,7 @@ for (const b of document.querySelectorAll('[data-sample]'))
   b.onclick = async () => {
     const mode = await api.replay(b.dataset.sample, style(), $('predict').checked)
     $('replayed').textContent = mode === 'quiet' ? '这句会安静跳过' : '演示将在猫猫身边显示'
+    $('replayed').scrollIntoView({ block: 'nearest' })
   }
 $('attach').onclick = () => run('attach')
 for (const op of ['repair', 'detach', 'check']) $(op).onclick = () => run(op, selected)

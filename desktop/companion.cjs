@@ -118,12 +118,22 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     send('conflicts', conflicts)
   }
 
+  let prior
   function restart(resetId) {
     stop?.()
     stop = null
     failed = false
-    deck.clear()
-    const { projects } = prefs.get()
+    const next = prefs.get()
+    const { projects } = next
+    const changed =
+      !prior || ['url', 'model', 'cipher', 'predict', 'style'].some((k) => prior[k] !== next[k])
+    const affected = (id) => {
+      if (changed || id === resetId || !id) return true
+      const p = projects.find((p) => p.id === id),
+        old = prior.projects.find((p) => p.id === id)
+      return !p || !old || p.enabled !== old.enabled || p.share !== old.share
+    }
+    deck.clear(affected)
     for (const id of statuses.keys()) if (!projects.some((p) => p.id === id)) statuses.delete(id)
     for (const p of projects) {
       if (!statuses.has(p.id) || p.id === resetId)
@@ -134,8 +144,10 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
           generation: 'idle',
           detail: '',
         })
-      else if (statuses.get(p.id).generation === 'running') report(p.id, { generation: 'idle' })
+      else if (affected(p.id) && statuses.get(p.id).generation === 'running')
+        report(p.id, { generation: 'idle' })
     }
+    prior = next
     if (projects.some((p) => p.enabled))
       stop = listen(data, projects, deck.event, () => {
         failed = true
@@ -216,7 +228,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     settingsWindow = new BrowserWindow({
       title: 'CatIdle · 一句就好',
       width: 514,
-      height: 668,
+      height: 656,
       minWidth: 450,
       minHeight: 500,
       show: false,
