@@ -1,6 +1,9 @@
-// Opt-in integration test. Disposable Codex home, two synthetic threads and local SSE only.
+// Opt-in. Disposable homes, synthetic input, loopback Responses fixture and local control socket.
+import { setTimeout as wait } from 'node:timers/promises'
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { WebSocket } from 'undici'
+import { randomUUID, createHash } from 'node:crypto'
 import { updateHooks, listen } from '../desktop/hooks.cjs'
 import os from 'node:os'
 import { spawn } from 'node:child_process'
@@ -8,17 +11,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createServer } from 'node:http'
 import { createInterface } from 'node:readline'
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'catidle-session-')),
-  project = path.join(root, 'project')
-fs.mkdirSync(path.join(project, '.codex'), { recursive: true })
-fs.mkdirSync(path.join(project, '.git'))
-const server = createServer((req, res) => {
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ci5-'))
+const dirs = Object.fromEntries(['A', 'B', 'C'].map((name) => [name, path.join(root, name)]))
+for (const dir of Object.values(dirs)) fs.mkdirSync(path.join(dir, '.git'), { recursive: true })
+const { A, B, C } = dirs
+let hold
+const server = createServer(async (req, res) => {
   req.resume()
   if (req.method !== 'POST') {
     res.writeHead(404)
     res.end()
     return
   }
+  if (hold) await hold
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const item = {
     type: 'message',
@@ -46,136 +52,266 @@ model_provider = "fixture"
 name="fixture"
 base_url="http://127.0.0.1:${server.address().port}/v1"
 wire_api="responses"
-[projects.'${project}']
-trust_level="trusted"
+
+${Object.values(dirs)
+  .map((dir) => "[projects.'" + dir + '\']\ntrust_level="trusted"')
+  .join('\n')}
 `,
 )
-
+const env = { ...process.env, CODEX_HOME: root, APPDATA: root }
 const data = path.join(root, 'CatIdle')
 fs.mkdirSync(data)
-const id = randomUUID()
-updateHooks(project, id, true)
-const events = []
-const close = listen(
-  data,
-  { id, path: project, enabled: true, share: true },
-  (event) => events.push(event),
-  () => assert.fail('pipe'),
-)
-const clients = []
-async function connect() {
-  const proc = spawn('codex', ['app-server'], {
-    cwd: project,
-    env: { ...process.env, CODEX_HOME: root, APPDATA: root },
-    stdio: ['pipe', 'pipe', 'ignore'],
+const projects = [],
+  events = []
+let close, owner
+const token = randomUUID() + randomUUID()
+let address
+const clients = new Set()
+function launch(args) {
+  const p = spawn('codex', args, {
+    env,
+    cwd: A,
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
   })
-  let id = 0
-  const pending = new Map()
-  const call = (method, params) =>
-    new Promise((resolve, reject) => {
-      proc.stdin.write(JSON.stringify({ method, params, id: ++id }) + '\n')
-      pending.set(id, { resolve, reject })
+  clients.add(p)
+  p.once('exit', () => clients.delete(p))
+  p.stderr.on('data', (chunk) => {
+    if (String(chunk).includes('failed to connect')) console.log('test socket not ready')
+  })
+  p.stdin.on('error', () => {})
+  return p
+}
+async function connect(proxy = false) {
+  const proc = proxy ? null : launch(['app-server'])
+  const ws = proxy
+    ? new WebSocket(address, { headers: { Authorization: 'Bearer ' + token } })
+    : null
+  if (ws)
+    await new Promise((resolve, reject) => {
+      ws.onopen = resolve
+      ws.onerror = (e) => reject(e.error || Error('ws'))
     })
-  let done
-  createInterface({ input: proc.stdout }).on('line', (line) => {
-    const { method, params, id, error, result } = JSON.parse(line)
-    if (error) pending.get(id)?.reject(error)
-    if (result) pending.get(id)?.resolve(result)
-    if (method === 'error') console.log(params)
-    if (method === 'turn/completed') done(params.turn)
-  })
-
-  clients.push(proc)
-  await call('initialize', {
-    clientInfo: { name: 'catidle_probe', version: '0.4' },
+  let id = 0
+  const pending = new Map(),
+    seen = []
+  const send = (value) =>
+    ws ? ws.send(JSON.stringify(value)) : proc.stdin.write(JSON.stringify(value) + '\n')
+  const call = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const key = ++id
+      const timeout = setTimeout(() => reject(Error('timeout ' + method)), 10000)
+      pending.set(key, (error, result) => {
+        clearTimeout(timeout)
+        error ? reject(Error(method + ' ' + error.message)) : resolve(result)
+      })
+      send({ method, params, id: key })
+    })
+  const receive = (line) => {
+    const { id, method, params, error, result } = JSON.parse(line)
+    if (method) seen.push({ method, params })
+    else {
+      pending.get(id)?.(error, result)
+      pending.delete(id)
+    }
+  }
+  if (ws) ws.onmessage = (e) => receive(e.data)
+  else createInterface({ input: proc.stdout }).on('line', receive)
+  const init = await call('initialize', {
+    clientInfo: { name: 'catidle_probe', version: '0.5' },
     capabilities: { experimentalApi: true },
   })
-  proc.stdin.write('{"method":"initialized"}\n')
-  const hooks = (await call('hooks/list', { cwds: [project] })).data[0].hooks
-  console.log(hooks.map((h) => [h.eventName, h.trustStatus]))
-  return { proc, call, hooks, finished: () => new Promise((resolve) => (done = resolve)) }
+  send({ method: 'initialized' })
+  return { proc, call, seen, version: init.userAgent }
 }
-// Fail closed on a stalled transport.
-const timer = setTimeout(() => {
-  for (const proc of clients) proc.kill()
-  process.exit(1)
-}, 45000)
-try {
-  const inspect = await connect()
-  inspect.proc.kill()
-  // Only trust the two test commands generated above, inside this isolated fixture.
-  assert.equal(inspect.hooks.length, 2)
-  for (const hook of inspect.hooks) {
-    assert.equal(hook.sourcePath, path.join(project, '.codex/hooks.json'))
-    assert.ok(hook.command.endsWith(' --catidle-v4 ' + id))
+const listenNow = () => {
+  close?.()
+  close = listen(
+    data,
+    projects.slice(),
+    (event, cwd) => events.push({ ...event, dir: path.basename(cwd) }),
+    () => assert.fail('pipe'),
+  )
+}
+const hooks = async (client, params) =>
+  (await client.call('hooks/list', params)).data
+    .flatMap((x) => x.hooks)
+    .filter((h) => h.command?.includes('--catidle-v4'))
+const describe = (rows) =>
+  rows.map(
+    (h) =>
+      path.basename(path.dirname(path.dirname(h.sourcePath))) +
+      '/' +
+      h.eventName +
+      '/' +
+      h.trustStatus,
+  )
+async function install(dir) {
+  const p = { path: dir, id: randomUUID(), enabled: true, share: dir === A }
+  projects.push(p)
+  updateHooks(dir, p.id, true)
+  const inspector = await connect()
+  const entries = await hooks(inspector, { cwds: [dir] })
+  console.log('Before fixture approval', describe(entries))
+  assert.equal(entries.length, 2)
+  for (const hook of entries) {
+    assert.equal(hook.sourcePath, path.join(dir, '.codex/hooks.json'))
+    assert.ok(hook.command.endsWith(' --catidle-v4 ' + p.id))
     fs.appendFileSync(
       path.join(root, 'config.toml'),
       `\n[hooks.state.'${hook.key}']\ntrusted_hash="${hook.currentHash}"\n`,
     )
   }
-  const { call, finished, proc: owner } = await connect()
-  const start = async (cwd) =>
-    (await call('thread/start', { cwd, sandbox: 'read-only' })).thread.id
-  const a = await start(project),
-    b = await start(path.toNamespacedPath(project))
-  assert.notEqual(a, b)
-  const turns = []
-  for (const threadId of [a, b, a]) {
-    const end = finished()
-    await call('turn/start', { threadId, input: [{ type: 'text', text: 'Reply Demo OK' }] })
-    const turn = await end
-    assert.equal(turn.status, 'completed')
-    turns.push(turn.id)
+  inspector.proc.kill()
+  listenNow()
+}
+const start = async (client, cwd, roots = [cwd]) =>
+  (await client.call('thread/start', { cwd, runtimeWorkspaceRoots: roots, sandbox: 'read-only' }))
+    .thread
+const turn = async (client, threadId) =>
+  (await client.call('turn/start', { threadId, input: [{ type: 'text', text: 'Reply Demo OK' }] }))
+    .turn
+async function finish(client, id) {
+  for (let i = 0; i < 180; i++) {
+    const end = client.seen.find((n) => n.method === 'turn/completed' && n.params.turn.id === id)
+    if (end) {
+      assert.equal(end.params.turn.status, 'completed')
+      return
+    }
+    await wait(50)
   }
-  await new Promise((r) => setTimeout(r, 900))
-  for (const threadId of [a, b])
-    assert.deepEqual(
-      (await call('thread/read', { threadId, includeTurns: true })).thread.turns.map((t) => t.id),
-      threadId === a ? [turns[0], turns[2]] : [turns[1]],
-    )
-  console.log('Thread routing A/B/A OK. Received', events.length, 'hook events.')
-  const other = await connect()
+  throw Error('missing receipt')
+}
+async function matrix(client, cwd, roots, shell = false) {
+  const thread = await start(client, cwd, roots)
+  let loaded
   try {
-    const resumed = await other.call('thread/resume', { threadId: a })
-    console.log('Second server resume:', resumed.thread.status)
-  } catch (err) {
-    console.log(
-      'Second server resume:',
-      err.message.includes('active writer') ? 'active writer refused' : 'unavailable',
+    loaded = describe(await hooks(client, { threadId: thread.id }))
+  } catch {
+    loaded = 'unknown'
+  }
+  if (shell)
+    assert.equal(
+      execFileSync(process.execPath, ['-p', 'process.cwd()'], { cwd: B, encoding: 'utf8' }).trim(),
+      B,
     )
+  const t = await turn(client, thread.id)
+  await finish(client, t.id)
+  const expected = projects.find((p) => p.path === cwd)
+  for (let i = 0; i < 30 && expected && events.filter((e) => e.turn === t.id).length < 2; i++)
+    await wait(60)
+  await wait(240)
+  const got = events.filter((e) => e.turn === t.id)
+  console.log({
+    cwd: path.basename(thread.cwd),
+    roots: roots.map((p) => path.basename(p)),
+    shellB: shell,
+    loaded,
+    events: got.map((e) => [e.dir, e.stop ? 'stop' : 'submit', e.text.length]),
+  })
+  assert.equal(got.length, expected ? 2 : 0)
+  for (const e of got) {
+    assert.equal(e.thread, thread.id)
+    assert.equal(e.rootId, expected.id)
+    assert.equal(e.text, e.stop && expected.share ? 'Demo OK' : '')
   }
-  for (const [i, turn] of turns.entries()) {
-    const matches = events.filter((e) => e.turn === turn && e.thread === (i === 1 ? b : a))
-    assert.equal(matches.length, 2)
-    assert.equal(matches.find((e) => e.stop).text, 'Demo OK')
-    assert.equal(matches.find((e) => !e.stop).text, '')
-  }
-  console.log('Codex hooks OK')
-  // Distinguish an occupied desktop thread from persisted history with no writer.
-  const exited = new Promise((resolve) => owner.once('exit', resolve))
-  owner.kill()
-  await exited
-  const resumed = await other.call('thread/resume', { threadId: a })
-  assert.equal(resumed.thread.id, a)
-  assert.deepEqual(
-    resumed.thread.turns.map((t) => t.id),
-    [turns[0], turns[2]],
+  return thread.id
+}
+async function shared() {
+  const port = createServer()
+  await new Promise((r) => port.listen(0, '127.0.0.1', r))
+  address = 'ws://127.0.0.1:' + port.address().port
+  await new Promise((r) => port.close(r))
+  owner = launch([
+    'app-server',
+    '--listen',
+    address,
+    '--ws-auth',
+    'capability-token',
+    '--ws-token-sha256',
+    createHash('sha256').update(token).digest('hex'),
+  ])
+  if (owner.exitCode !== null) throw Error('Owner exited')
+  await wait(1500)
+  const one = await connect(true),
+    two = await connect(true)
+  console.log('shared', one.version)
+  const first = await start(one, A),
+    second = await start(one, A)
+  const ids = (await two.call('thread/loaded/list')).data
+  assert.ok(ids.includes(first.id) && ids.includes(second.id))
+  const read = async (id) =>
+    (await two.call('thread/read', { threadId: id, includeTurns: true })).thread
+  const baseline = await turn(one, second.id)
+  await finish(one, baseline.id)
+  const initial = await turn(one, first.id)
+  await finish(one, initial.id)
+  const snapshot = await read(first.id)
+  assert.equal(snapshot.id, first.id)
+  console.log('owner visible to peer', snapshot.status, snapshot.source)
+  // A new user turn races the peer snapshot. Do not send into the active turn.
+  let release
+  hold = new Promise((r) => (release = r))
+  const busy = await turn(one, first.id)
+  const immediate = await read(first.id)
+  await wait(450)
+  console.log(
+    'immediate',
+    immediate.status,
+    'late receipt still pending',
+    !one.seen.some((n) => n.method === 'turn/completed' && n.params.turn.id === busy.id),
   )
-  const end = other.finished()
-  await other.call('turn/start', { threadId: a, input: [{ type: 'text', text: 'Reply Demo OK' }] })
-  const last = await end
-  assert.equal(last.status, 'completed')
-  for (const threadId of [a, b]) {
-    const { thread } = await other.call('thread/read', { threadId, includeTurns: true })
-    assert.deepEqual(
-      thread.turns.map((t) => t.id),
-      threadId === a ? [turns[0], turns[2], last.id] : [turns[1]],
-    )
+  const state = await read(first.id)
+  console.log('busy', state.status, 'changed', busy.id !== initial.id)
+  release()
+  hold = null
+  await finish(one, busy.id)
+  const after = await read(first.id)
+  assert.equal(after.turns.at(-1).id, busy.id)
+  assert.equal(after.status.type, 'idle')
+  const sent = await turn(two, first.id)
+  await finish(one, sent.id)
+  const final = await read(first.id)
+  assert.deepEqual(
+    final.turns.map((t) => t.id),
+    [initial.id, busy.id, sent.id],
+  )
+  console.log(
+    'same owner A turns',
+    final.turns.length,
+    'owner received completions',
+    one.seen.filter((n) => n.method === 'turn/completed' && n.params.turn.id === sent.id).length,
+    'peer completions',
+    two.seen.filter((n) => n.method === 'turn/completed' && n.params.turn.id === sent.id).length,
+  )
+  assert.deepEqual(
+    (await read(second.id)).turns.map((t) => t.id),
+    [baseline.id],
+  )
+  console.log('B unchanged')
+}
+try {
+  if (!process.argv.includes('--shared-only')) {
+    await install(B)
+    const client = await connect()
+    console.log('static B only', describe(await hooks(client, { cwds: [A, B, C] })))
+    await matrix(client, A, [A])
+    await matrix(client, B, [B])
+    await matrix(client, A, [A, B])
+    await matrix(client, A, [A], true)
+    client.proc.kill()
+    await install(A)
+    const both = await connect()
+    console.log('static A+B', describe(await hooks(both, { cwds: [A, B, C] })))
+    await matrix(both, A, [A, B])
+    await matrix(both, B, [B, A])
+    await matrix(both, C, [C])
+    both.proc.kill()
+    console.log('H1 OK')
   }
-  console.log('After owner exit: resumed A exactly once, B unchanged.')
+  await shared()
 } finally {
-  clearTimeout(timer)
-  for (const proc of clients) proc.kill()
-  close()
+  close?.()
+  for (const p of clients) p.kill()
   server.close()
 }

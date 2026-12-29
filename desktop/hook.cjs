@@ -6,10 +6,10 @@ const { eventFor } = require('./hooks.cjs')
 
 async function run() {
   const file = path.join(process.env.APPDATA, 'CatIdle', 'listener.json')
-  const { key, project } = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const { key, projects } = JSON.parse(fs.readFileSync(file, 'utf8'))
   if (
     process.argv[2] !== '--catidle-v4' ||
-    project.id !== process.argv[3] ||
+    !projects?.some((p) => p.id === process.argv[3] && p.enabled) ||
     !/^[a-f0-9-]{36}$/.test(key)
   )
     return
@@ -20,13 +20,14 @@ async function run() {
     if (input.length > 2_000_000) return
   }
   const raw = JSON.parse(input)
-  const event = eventFor(raw, project, project.share)
+  const event = eventFor(raw, projects, process.argv[3])
   if (!event) return
   const socket = net.connect('\\\\.\\pipe\\CatIdle-' + key)
   socket.on('error', () => {})
   socket.on('connect', () =>
     socket.end(
       JSON.stringify({
+        rootId: event.rootId,
         session_id: event.thread,
         turn_id: event.turn,
         cwd: raw.cwd,

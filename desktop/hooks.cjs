@@ -6,7 +6,11 @@ const { randomUUID } = require('node:crypto')
 function atomic(file, value) {
   const tmp = file + '.' + randomUUID() + '.tmp'
   try {
-    fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' })
+    fs.writeFileSync(
+      tmp,
+      typeof value === 'string' ? value : JSON.stringify(value, null, 2) + '\n',
+      { flag: 'wx' },
+    )
     fs.renameSync(tmp, file)
   } finally {
     fs.rmSync(tmp, { force: true })
@@ -17,55 +21,108 @@ const helper = path.join(__dirname, 'hook.cjs').replaceAll('\\', '/')
 const commandFor = (id) => 'node "' + helper + '" --catidle-v4 ' + id
 const events = ['UserPromptSubmit', 'Stop']
 
-// A portable upgrade may leave an approved command pointing at a previous build.
-function installationIssue(project) {
+// Resolve both the spelling and the physical directory. An alias must not
+// let a command cross a project boundary, including a paused child root.
+function keyFor(dir) {
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw Error('Invalid path')
+  const full = path.toNamespacedPath(path.resolve(dir))
+  return process.platform === 'win32' ? full.toLowerCase() : full
+}
+function checkedDir(dir) {
+  const key = keyFor(dir)
+  if (!fs.statSync(dir).isDirectory() || keyFor(fs.realpathSync.native(dir)) !== key)
+    throw Error('Ambiguous directory')
+  return key
+}
+function owner(projects, cwd) {
   try {
-    const file = path.join(project.path, '.codex', 'hooks.json')
-    const config = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-    for (const name of events) {
-      const handler = config.hooks[name]
-        .flatMap((group) => group.hooks)
-        .find((h) => h?.command?.endsWith(' --catidle-v4 ' + project.id))
-      if (!handler) return '项目缺少 CatIdle Hook，请撤销后重新接入。'
-      if (handler.command !== commandFor(project.id))
-        return 'Hook 指向其他安装目录。请撤销后重新接入，并在 Codex 审核新命令。'
+    const key = checkedDir(cwd)
+    let best,
+      length = -1
+    for (const p of projects) {
+      const base = keyFor(p.path)
+      const rel = path.relative(base, key)
+      if (path.isAbsolute(rel) || rel.split(path.sep)[0] === '..') continue
+      if (base.length === length) return
+      if (base.length > length) {
+        best = p
+        length = base.length
+      }
     }
-    return ''
-  } catch {
-    return '无法核对项目 Hook，请检查 .codex/hooks.json。'
-  }
+    if (best && checkedDir(best.path)) return best
+  } catch {}
 }
 
-function updateHooks(project, id, enable) {
-  const dir = path.join(project, '.codex')
-  const file = path.join(dir, 'hooks.json')
-  if (!enable && !fs.existsSync(project)) return
-  if (!fs.statSync(project).isDirectory()) throw Error('Project unavailable')
-  if (enable) fs.mkdirSync(dir, { recursive: true })
-  for (const entry of [dir, file])
-    if (fs.lstatSync(entry, { throwIfNoEntry: false })?.isSymbolicLink())
+function readProject(project) {
+  checkedDir(project)
+  const dir = path.join(project, '.codex'),
+    file = path.join(dir, 'hooks.json')
+  for (const entry of [dir, file]) {
+    const stat = fs.lstatSync(entry, { throwIfNoEntry: false })
+    if (stat?.isSymbolicLink() || (entry === file && stat && !stat.isFile()))
       throw Error('Linked config')
-  const exists = fs.existsSync(file)
-  if (!enable && !exists) return
-  const original = exists ? fs.readFileSync(file, 'utf8') : null
+  }
+  const original = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
   const config = original === null ? {} : JSON.parse(original.replace(/^\uFEFF/, ''))
   const record = (v) => v && typeof v === 'object' && !Array.isArray(v)
-  if (!record(config)) throw Error('Invalid config')
-  if (!enable && !Object.hasOwn(config, 'hooks')) return
+  if (!record(config)) throw Error('Invalid project')
   if (!Object.hasOwn(config, 'hooks')) config.hooks = {}
   if (!record(config.hooks)) throw Error('Invalid hooks')
+  for (const name of events) {
+    if (!Object.hasOwn(config.hooks, name)) continue
+    const groups = config.hooks[name]
+    if (
+      !Array.isArray(groups) ||
+      groups.some((g) => !Array.isArray(g?.hooks) || g.hooks.some((h) => !record(h)))
+    )
+      throw Error('Invalid group')
+  }
+  return { dir, file, original, config }
+}
+function inspect(project) {
+  const commands = events.map((name) => ({
+    name,
+    command: commandFor(project.id),
+    state: 'missing',
+  }))
+  if (!fs.existsSync(project.path)) return { install: 'unavailable', commands }
+  try {
+    const { config } = readProject(project.path)
+    for (const row of commands) {
+      const found = (config.hooks[row.name] ?? [])
+        .flatMap((g) => g.hooks)
+        .filter(
+          (h) => typeof h.command === 'string' && h.command.endsWith(' --catidle-v4 ' + project.id),
+        )
+      if (found.length)
+        row.state =
+          found.length === 1 &&
+          found[0].command === row.command &&
+          found[0].type === 'command' &&
+          found[0].async === true
+            ? 'ok'
+            : 'stale'
+    }
+    const install =
+      ['stale', 'missing'].find((s) => commands.some((row) => row.state === s)) ?? 'ok'
+    return { install, commands }
+  } catch {
+    return { install: 'invalid', commands }
+  }
+}
+function updateHooks(project, id, enable) {
+  if (!enable && !fs.existsSync(project)) return () => {}
+  const { dir, file, original, config } = readProject(project)
   if (enable && /["$%\x60!\r\n]/.test(helper)) throw Error('Unsafe command path')
   const tag = ' --catidle-v4 ' + id
   const command = commandFor(id)
   let found = false
   for (const name of events) {
     const groups = config.hooks[name] ?? []
-    if (!Array.isArray(groups)) throw Error('Invalid groups')
     const keep = []
     for (const group of groups) {
-      if (!Array.isArray(group?.hooks)) throw Error('Invalid group')
       const other = group.hooks.filter(
-        (h) => !(typeof h?.command === 'string' && h.command.endsWith(tag)),
+        (h) => !(typeof h.command === 'string' && h.command.endsWith(tag)),
       )
       if (other.length === group.hooks.length) keep.push(group)
       else {
@@ -74,49 +131,50 @@ function updateHooks(project, id, enable) {
       }
     }
     if (enable) keep.push({ hooks: [{ type: 'command', command, async: true, timeout: 3 }] })
-    if (keep.length || (groups.length === 0 && Object.hasOwn(config.hooks, name)))
-      config.hooks[name] = keep
-    else delete config.hooks[name]
+    if (keep.length) config.hooks[name] = keep
+    else if (groups.length) delete config.hooks[name]
   }
-  if (!enable && !found) return
-  if ((fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null) !== original)
-    throw Error('Concurrent edit')
-  if (!enable && !Object.keys(config.hooks).length && Object.keys(config).length === 1) {
-    fs.unlinkSync(file)
-    return
+  if (!enable && !found) return () => {}
+  const next =
+    !enable && !Object.keys(config.hooks).length && Object.keys(config).length === 1
+      ? null
+      : JSON.stringify(config, null, 2) + '\n'
+  function write(expected, value) {
+    if (readProject(project).original !== expected) throw Error('Concurrent edit')
+    if (value === null) fs.unlinkSync(file)
+    else {
+      fs.mkdirSync(dir, { recursive: true })
+      atomic(file, value)
+    }
   }
-  atomic(file, config)
+  write(original, next)
+  return () => write(next, original)
 }
-
 const validId = (s) => typeof s === 'string' && /^[\w-]{1,100}$/.test(s)
-function eventFor(raw, project, allowText) {
+function eventFor(raw, projects, rootId) {
   if (
-    !project?.enabled ||
     !validId(raw?.session_id) ||
     !validId(raw.turn_id) ||
-    typeof raw.cwd !== 'string' ||
-    !path.isAbsolute(raw.cwd) ||
     raw.agent_id ||
-    !['Stop', 'UserPromptSubmit'].includes(raw.hook_event_name)
+    !events.includes(raw.hook_event_name)
   )
     return
-  // Windows Codex can supply \\?\ paths even when the folder picker returns a drive path.
-  const rel = path.relative(path.toNamespacedPath(project.path), path.toNamespacedPath(raw.cwd))
-  if (path.isAbsolute(rel) || rel.split(path.sep)[0] === '..') return
+  const project = owner(projects, raw.cwd)
+  if (!project?.enabled || project.id !== rootId) return
   const stop = raw.hook_event_name === 'Stop'
   return {
+    rootId,
     thread: raw.session_id,
     turn: raw.turn_id,
     stop,
     text:
-      stop && allowText && typeof raw.last_assistant_message === 'string'
+      stop && project.share && typeof raw.last_assistant_message === 'string'
         ? raw.last_assistant_message.slice(-6000).trim()
         : '',
   }
 }
-
 // Only publish a fresh, unpredictable local pipe while a project is listening.
-function listen(data, project, onEvent, onError) {
+function listen(data, projects, onEvent, onError) {
   const key = randomUUID()
   const file = path.join(data, 'listener.json')
   const pipe = '\\\\.\\pipe\\CatIdle-' + key
@@ -133,8 +191,9 @@ function listen(data, project, onEvent, onError) {
     socket.on('end', () => {
       if (closed || body.length > 48000) return
       try {
-        const event = eventFor(JSON.parse(body), project, project.share)
-        if (event) onEvent(event)
+        const raw = JSON.parse(body)
+        const event = eventFor(raw, projects, raw.rootId)
+        if (event) onEvent(event, raw.cwd)
       } catch {}
     })
   })
@@ -152,7 +211,10 @@ function listen(data, project, onEvent, onError) {
   server.listen(pipe, () => {
     if (closed) return
     try {
-      atomic(file, { key, project })
+      atomic(file, {
+        key,
+        projects: projects.map(({ id, path, enabled, share }) => ({ id, path, enabled, share })),
+      })
     } catch {
       stop()
       onError()
@@ -160,4 +222,4 @@ function listen(data, project, onEvent, onError) {
   })
   return stop
 }
-module.exports = { atomic, updateHooks, eventFor, listen, installationIssue }
+module.exports = { atomic, updateHooks, eventFor, listen, inspect, checkedDir, keyFor, commandFor }

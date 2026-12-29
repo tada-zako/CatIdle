@@ -4,91 +4,172 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { eventFor, updateHooks, installationIssue } from '../desktop/hooks.cjs'
-
-const temp = (t) => {
+import { randomUUID } from 'node:crypto'
+import { eventFor, updateHooks, inspect } from '../desktop/hooks.cjs'
+import { preferences } from '../desktop/preferences.cjs'
+function temp(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'CatIdle hooks '))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   return dir
 }
-test('merge, reinstall and detach only our handlers, keep unrelated edits', (t) => {
-  const dir = temp(t)
+const folder = (root, name) => {
+  const p = path.join(root, name)
+  fs.mkdirSync(p)
+  return p
+}
+const project = (path, share = false) => ({ path, enabled: true, share, id: randomUUID() })
+test('most specific canonical root owns events, including paused children', (t) => {
+  const parent = project(temp(t), true),
+    child = project(folder(parent.path, 'app')),
+    sibling = project(temp(t))
+  const roots = [child, parent]
+  const get = (cwd, p, extra = {}) =>
+    eventFor(
+      {
+        cwd,
+        session_id: 'a',
+        turn_id: 'b',
+        hook_event_name: 'Stop',
+        last_assistant_message: 'x'.repeat(7000),
+        prompt: 'private',
+        ...extra,
+      },
+      roots,
+      p.id,
+    )
+  const dir = folder(child.path, 'sub')
+  assert.equal(get(dir, parent), undefined)
+  assert.equal(get(dir, child).text, '')
+  assert.equal(get(path.toNamespacedPath(parent.path), parent).text.length, 6000)
+  const similar = folder(parent.path, 'app-plus')
+  assert.equal(get(similar, child), undefined)
+  assert.equal(get(similar, parent).text.length, 6000)
+  assert.equal(get(sibling.path, parent), undefined)
+  child.enabled = false
+  assert.equal(get(dir, child), undefined)
+  assert.equal(get(dir, parent), undefined)
+  assert.equal(get(parent.path, parent, { agent_id: 'agent' }), undefined)
+  assert.equal(get(parent.path, parent, { hook_event_name: 'UserPromptSubmit' }).text, '')
+  const link = path.join(parent.path, 'other')
+  fs.symlinkSync(sibling.path, link, 'junction')
+  assert.equal(get(link, parent), undefined)
+})
+test('repair stale, missing, preserve other handlers and reject malformed files', (t) => {
+  const p = project(temp(t)),
+    dir = folder(p.path, '.codex'),
+    file = path.join(dir, 'hooks.json')
   const original = {
-    description: 'example',
-    hooks: { Stop: [{ hooks: [{ command: 'echo ok', type: 'command' }] }] },
+    description: 'demo',
+    hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo ok' }] }] },
   }
-  const file = path.join(dir, '.codex', 'hooks.json')
-  fs.mkdirSync(path.dirname(file))
   fs.writeFileSync(file, JSON.stringify(original))
-  for (let i = 0; i < 2; i++) updateHooks(dir, 'test', true)
-  const project = { path: dir, id: 'test' }
-  assert.equal(installationIssue(project), '')
-  const config = JSON.parse(fs.readFileSync(file))
-  assert.equal(config.hooks.Stop.length, 2)
-  assert.equal(config.hooks.UserPromptSubmit[0].hooks[0].async, true)
-  config.hooks.Stop[1].hooks[0].command = 'node "old/hook.cjs" --catidle-v4 test'
-  config.description = 'edited'
-  fs.writeFileSync(file, JSON.stringify(config))
-  assert.match(installationIssue(project), /其他安装目录/)
-  updateHooks(dir, 'test', false)
-  assert.match(installationIssue(project), /Hook/)
-  assert.deepEqual(JSON.parse(fs.readFileSync(file)), { ...original, description: 'edited' })
+  assert.equal(inspect(p).install, 'missing')
+  updateHooks(p.path, p.id, true)
+  const data = JSON.parse(fs.readFileSync(file))
+  data.hooks.Stop[1].hooks[0].command = 'node "old" --catidle-v4 ' + p.id
+  fs.writeFileSync(file, JSON.stringify(data))
+  assert.equal(inspect(p).install, 'stale')
+  updateHooks(p.path, p.id, true)
+  assert.equal(inspect(p).install, 'ok')
+  updateHooks(p.path, p.id, false)
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), original)
   fs.writeFileSync(file, '{')
-  assert.throws(() => updateHooks(dir, 'test', true))
+  assert.throws(() => updateHooks(p.path, p.id, true))
+  assert.equal(inspect(p).install, 'invalid')
   assert.equal(fs.readFileSync(file, 'utf8'), '{')
 })
-test('only selected project Stop can carry bounded assistant text with permission', (t) => {
-  const project = { enabled: true, path: temp(t) }
-  const raw = {
-    cwd: project.path,
-    session_id: 'a',
-    turn_id: 'one',
-    prompt: 'private',
-    hook_event_name: 'UserPromptSubmit',
-    last_assistant_message: 's'.repeat(7000),
+const storage = {
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async () => Buffer.from('ciphertext'),
+  decryptStringAsync: async () => ({ result: 'dummy' }),
+}
+const form = (p) => {
+  const { style, predict, keys, auto, url, model, projects } = p.view()
+  return {
+    style,
+    predict,
+    keys,
+    auto,
+    url,
+    model,
+    key: '',
+    forget: false,
+    projects: projects.map(({ id, enabled, share }) => ({ id, enabled, share })),
   }
-  assert.deepEqual(eventFor(raw, project, true), {
-    thread: 'a',
-    turn: 'one',
-    stop: false,
-    text: '',
-  })
-  raw.hook_event_name = 'Stop'
-  assert.equal(eventFor(raw, project, true).text.length, 6000)
-  assert.equal(eventFor(raw, project, false).text, '')
-  assert.equal(eventFor({ ...raw, last_assistant_message: null }, project, true).text, '')
-  for (const changes of [
-    { agent_id: 'x' },
-    { cwd: project.path + 'x' },
-    { turn_id: '' },
-    { hook_event_name: 'Other' },
-  ])
-    assert.equal(eventFor({ ...raw, ...changes }, project, true), undefined)
+}
+test('migrate v1 only on write, reject forged grants, switch endpoints, detach independently', async (t) => {
+  const root = temp(t),
+    file = path.join(root, 'companion.json'),
+    a = project(folder(root, 'A'), true)
+  a.enabled = false
+  const old = {
+    version: 1,
+    project: null,
+    style: 'imp',
+    predict: true,
+    keys: 'Alt+Shift',
+    cipher: 'abc',
+    url: 'https://example.invalid/test',
+    model: 'test',
+  }
+  fs.writeFileSync(file, JSON.stringify(old))
+  assert.deepEqual(preferences(root, storage).view().projects, [])
+  fs.writeFileSync(file, JSON.stringify({ ...old, project: a }))
+  const p = preferences(root, storage)
+  assert.equal(p.view().auto, true)
+  assert.equal(p.view().cipher, undefined)
+  assert.equal(JSON.parse(fs.readFileSync(file)).version, 1)
+  p.repair(a.id)
+  const second = folder(root, 'B')
+  const id = p.attach(second)
+  assert.throws(() => p.attach(path.toNamespacedPath(second)))
+  assert.throws(() => p.detach('unknown'))
+  assert.deepEqual(p.view().projects[0], a)
+  assert.equal(p.view().keys, 'Alt+Shift')
+  assert.equal(p.view().projects[1].share, false)
+  assert.equal(await p.secret(), 'dummy')
+  const v = form(p),
+    [x, y] = v.projects
+  for (const projects of [[x, x], [x], [x, { ...y, id: 'unknown' }], [x, { ...y, path: 'fake' }]])
+    await assert.rejects(p.apply({ ...v, projects }))
+  await p.apply({ ...v, auto: false, url: 'https://other.invalid/test' })
+  assert.equal(p.view().hasKey, false)
+  assert.ok(p.view().projects.every((p) => !p.share))
+  await p.apply({ ...form(p), key: 'replacement', projects: [x, y] })
+  assert.ok(p.view().projects[0].share)
+  assert.equal(p.view().hasKey, true)
+  assert.ok(!fs.readFileSync(file, 'utf8').includes('replacement'))
+  p.detach(id)
+  assert.equal(inspect(a).install, 'ok')
+  const saved = preferences(root, storage).view()
+  assert.equal(saved.version, 2)
+  assert.equal(saved.auto, false)
+  assert.equal(saved.projects.length, 1)
 })
-test('inactive desktop exits silently with neutral JSON', (t) => {
+test('rollback project file when preferences write fails, keep corrupt configuration', (t) => {
+  const dir = temp(t),
+    file = path.join(dir, 'companion.json'),
+    root = folder(dir, 'project')
+  const p = preferences(dir, storage, () => {
+    throw Error('write')
+  })
+  assert.throws(() => p.attach(root))
+  assert.ok(!fs.existsSync(path.join(root, '.codex/hooks.json')))
+  for (const data of ['{', '{"version":3}']) {
+    fs.writeFileSync(file, data)
+    const bad = preferences(dir, storage)
+    assert.ok(bad.view().invalid)
+    assert.throws(() => bad.attach(root))
+    assert.equal(fs.readFileSync(file, 'utf8'), data)
+  }
+})
+test('inactive desktop returns neutral JSON', (t) => {
   const result = spawnSync(process.execPath, ['desktop/hook.cjs', '--catidle-v4', 'test'], {
-    input: '{"prompt":"private"}',
-    encoding: 'utf8',
-    timeout: 2000,
     env: { ...process.env, APPDATA: temp(t) },
+    encoding: 'utf8',
+    input: '{}',
+    timeout: 2000,
   })
-  assert.equal(result.status, 0)
-  assert.equal(result.stderr, '')
   assert.equal(result.stdout, '{}')
+  assert.equal(result.stderr, '')
 })
-test(
-  'Windows namespaced project paths accept the same tree, never siblings',
-  { skip: process.platform !== 'win32' },
-  () => {
-    const project = { enabled: true, path: 'D:/workspace/pet' }
-    const raw = { session_id: 'test', turn_id: 'one', hook_event_name: 'Stop' }
-    const accepted = (cwd) => !!eventFor({ ...raw, cwd }, project, false)
-    for (const cwd of ['D:/workspace/pet', 'D:/workspace/PET/sub'])
-      assert.ok(accepted(path.toNamespacedPath(cwd)))
-    for (const cwd of ['E:/workspace/pet', 'D:/workspace/pet-other', 'D:/workspace/pet/../other'])
-      assert.ok(!accepted(path.toNamespacedPath(cwd)))
-    project.path = path.toNamespacedPath('//host/share/pet')
-    assert.ok(accepted('//host/share/pet/sub'))
-    assert.ok(!accepted('//host/other/pet'))
-  },
-)
