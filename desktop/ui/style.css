@@ -11,13 +11,13 @@ canvas {
   position: absolute;
   bottom: var(--below, 0px);
   width: 100%;
-  height: calc(100% - 86px - var(--pad, 0px));
+  height: calc(100% - 86px - var(--above, 0px) - var(--below, 0px));
   touch-action: none;
   cursor: grab;
   transform-origin: 50% 100%;
 }
 #effects {
-  height: calc(100% - var(--pad, 0px));
+  height: calc(100% - var(--above, 0px) - var(--below, 0px));
   pointer-events: none;
 }
 canvas:active {
@@ -26,8 +26,8 @@ canvas:active {
 #speech {
   z-index: 1;
   position: absolute;
-  top: 0;
-  bottom: calc(100% - 86px);
+  top: var(--above, 0px);
+  height: 86px;
   left: 0;
   right: 0;
   display: flex;

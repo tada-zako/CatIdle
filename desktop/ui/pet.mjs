@@ -23,7 +23,7 @@ async function boot() {
     hideTimer,
     lastWheel = 0,
     activeUntil = 0
-  const notice = mountNotice((arrived) => {
+  const notice = mountNotice(settings.insets, (arrived) => {
     clearTimeout(hideTimer)
     bubble.classList.remove('on')
     if (arrived && !pet.loop) pet.react('peek')

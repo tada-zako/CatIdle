@@ -177,9 +177,20 @@ module.exports = async ({
   assert.ok(!bubble.isEmpty())
   fs.writeFileSync(path.join(out, 'quote.png'), bubble.toPNG())
   const { width, height } = bubble.getSize()
+  const [top, bottom, viewport] = await run(`(()=>{
+    const r=testPet.bubble.getBoundingClientRect()
+    return [r.top,r.bottom,innerHeight]
+  })()`)
+  assert.ok(report.speech.y >= top)
+  const speechTop = Math.round((height * top) / viewport)
   assert.ok(
     bubble
-      .crop({ x: 0, y: 0, width, height: Math.round(height * 0.19) })
+      .crop({
+        x: 0,
+        y: speechTop,
+        width,
+        height: Math.round((height * bottom) / viewport) - speechTop,
+      })
       .toBitmap()
       .some((v, i) => i % 4 === 3 && v > 0),
     'speech bubble not drawn',
@@ -208,10 +219,13 @@ module.exports = async ({
     resize(h)
     await wait(200)
     const dims = await run('testPet.p.canvas.clientHeight')
-    const b = win.getBounds()
+    const native = mover.bounds()
     assert.equal(companion.deck.replay('chat'), 'quiet')
     assert.equal(companion.hasNotice(), false)
     companion.deck.replay('open')
+    // A transient Win32 move can present the previous texture in the new
+    // position even if the renderer catches up before the next screenshot.
+    assert.deepEqual(mover.bounds(), native, 'replay moved the native pet window')
     await wait(220)
     assert.match(await noticeText(), /演示/)
     assert.equal(await run("testPet.bubble.classList.contains('on')"), false)
@@ -225,8 +239,7 @@ module.exports = async ({
       assert.ok(
         Math.abs(height - dims) <= 2 && top >= 0 && (bottom <= y + 4 || top >= y + height - 3),
       )
-      const now = win.getBounds()
-      assert.ok(Math.abs(now.y + now.height - b.y - b.height) <= 3 || top >= y + height - 3)
+      assert.deepEqual(mover.bounds(), native)
       return top + 18
     }
     const hitY = await verify('line')
@@ -262,18 +275,19 @@ module.exports = async ({
       )
     }
     await click('cancel')
+    assert.equal(await point(45, hitY), false)
     await click('close')
+    assert.equal(await point(45, hitY), true)
     assert.ok(await run("document.querySelector('#notice').hidden"))
     assert.equal(await point(35, 20), true)
     for (let i = 0; i < 6; i++) {
       companion.deck.replay('done')
+      assert.deepEqual(mover.bounds(), native)
       await wait(30)
       await click('close')
+      assert.deepEqual(mover.bounds(), native)
     }
-    for (const k of ['x', 'y', 'width', 'height'])
-      assert.ok(Math.abs(win.getBounds()[k] - b[k]) <= 2, 'replay drift ' + k)
   }
-  resize(344)
   const options = await companion.open()
   const setup = (code) => options.webContents.executeJavaScript(code)
   const panel = async (id) => {
@@ -287,6 +301,64 @@ module.exports = async ({
   await wait(80)
   assert.match(await setup("document.querySelector('#replayed').innerText"), /安静跳过/)
   assert.equal(companion.hasNotice(), false)
+  if (companion.integration) {
+    // Exercise the real replay buttons with the small pet animating. Check every
+    // delivered compositor frame, including frames before the bubble settles.
+    win.showInactive()
+    const native = mover.bounds()
+    const record = process.argv.includes('--pet-replay-frames')
+    const dir = record && fs.mkdtempSync(path.join(out, 'replay-'))
+    const clipped = [],
+      shifted = []
+    const { isDeepStrictEqual } = require('node:util')
+    let frames = 0
+    await run(`(()=>{
+      const tick=()=>{
+        testPet.step({x:-500,y:-500})
+        testPet.frame=requestAnimationFrame(tick)
+      }
+      tick()
+    })()`)
+    await wait(150)
+    win.webContents.beginFrameSubscription((image) => {
+      const { width, height } = image.getSize()
+      const pixels = image.toBitmap()
+      // At the default bottom-right location the torso fills the center near
+      // the bottom edge. A stale, shifted or clipped texture leaves it empty.
+      const index = (Math.floor(height * 0.95) * width + Math.floor(width / 2)) * 4
+      if (!(pixels[index + 3] >= 128)) clipped.push(frames)
+      if (!isDeepStrictEqual(mover.bounds(), native)) shifted.push(frames)
+      if (record) fs.writeFileSync(path.join(dir, frames + '.png'), image.toPNG())
+      frames++
+    })
+    try {
+      for (const sample of ['done', 'open']) {
+        await setup(`document.querySelector('[data-sample=${sample}]').click()`)
+        await wait(record ? 750 : 250)
+        assert.match(await noticeText(), /演示/)
+        assert.deepEqual(mover.bounds(), native)
+        if (sample === 'open') {
+          await click('next')
+          await click('adopt')
+          assert.match(await noticeText(), /已暂存/)
+          if (record) await wait(600)
+        }
+        await click('close')
+        assert.deepEqual(mover.bounds(), native)
+        await wait(record ? 450 : 120)
+      }
+    } finally {
+      win.webContents.endFrameSubscription()
+      await run('cancelAnimationFrame(testPet.frame)')
+      win.hide()
+    }
+    report.replay = { frames, clipped: clipped.length, shifted: shifted.length }
+    console.log('Replay', report.replay, dir || '')
+    assert.ok(frames >= 4)
+    assert.deepEqual(clipped, [])
+    assert.deepEqual(shifted, [])
+  }
+  resize(344)
   await panel('roots')
   await shoot(options, 'empty')
   await panel('service')
@@ -365,7 +437,8 @@ module.exports = async ({
   resize(440)
   // At fractional DPI a transparent window's native bounds can round outwards.
   report.resized = win.getBounds()
-  assert.ok(Math.abs(report.resized.height - 526) <= 3)
+  await wait(130)
+  assert.ok(Math.abs((await run('testPet.p.canvas.clientHeight')) - 440) <= 3)
   change('pass')
   change('sparkles')
   change('top')
@@ -380,8 +453,9 @@ module.exports = async ({
       settings.sparkles === false,
   )
   reset()
-  assert.ok(Math.abs(win.getBounds().height - 430) <= 3)
-  await wait(100)
+  await wait(130)
+  assert.ok(Math.abs((await run('testPet.p.canvas.clientHeight')) - 344) <= 3)
+  assert.deepEqual(mover.bounds(), before)
   assert.ok(await run('testPet.pet.loop'))
   fs.writeFileSync(
     path.join(out, 'result.json'),

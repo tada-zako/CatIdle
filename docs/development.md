@@ -63,12 +63,13 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 
 - `generate` 先检查授权、取消及空文本。已授权的整句问候等可本地静默。其余最多一次兼容 Chat Completions 的请求，25 秒超时，响应文本超过 64000 字符拒绝。只接受一行和至多一条有连续原文证据的建议。保持纯文本显示。失败仅报轮次结束。证据和模型控制字段不传给气泡。
 - 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，自动模式只翻到建议，手动返回不立即跳回。采纳只在内存暂存。没有生产回写通道。
-- 角色原始窗口和通知扩展区分开计算。气泡靠近屏幕顶边时可改在下方。缩放或拖动要同时检查画布、命中、视线、透明穿透和收起后的窗口边界。快捷键仅在可用时注册，Tab 需气泡聚焦。
+- v0.5.1 用 `petFrame` 在隐藏窗口创建时预留透明通知区，靠近屏幕顶边且下方空间足够时改在下方。设置文件只保留角色和语录区的基准坐标。气泡开合、翻页和暂存仅更新内容，此时调用 `setBounds` 会让旧画面短暂出现在新位置。缩放、复位或拖动后再根据基准区域重算边界，同时检查画布、命中、视线和透明穿透。快捷键仅在可用时注册，Tab 需气泡聚焦。
 
 ### Windows 复测
 
 - `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
 - `npm run smoke -- --pet-integration` 额外短暂显示非激活窗口，使用临时配置、回环 HTTP、独立目录、合成 Hook 输入和临时 Ctrl+Alt 组合键。测试时避免切窗。解压 ZIP 后在可写目录运行 `CatIdle.exe --pet-smoke --pet-integration` 并等待退出，检查工作目录的 `smoke/result.json`。
+- `npm run smoke -- --pet-integration --force-device-scale-factor=2 --pet-replay-frames` 还会把演示过程中收到的桌宠窗口合成帧保存到 `smoke/replay-*/`。不加 `--pet-replay-frames` 也会在集成测试中检查 Win32 窗口边界与模型下部不透明像素。前者捕捉窗口瞬移，后者检查半身截断。另用 196 和 344 高度核对开合与点击穿透。
 - `node scripts/probe-codex.mjs` 需要 Node 24、Codex CLI 和本机回环连接。独立 CODEX_HOME、临时目录和模拟 Responses 服务，仅给临时命令写入测试信任。先验证 A/B/C 的静态发现、线程加载与事件，再以两个客户端连接同一个带认证的本机测试服务。加 `--shared-only` 只做后半段。该脚本不打包。协议见 [App Server](https://developers.openai.com/codex/app-server/)，实测限制见[执行报告](execution-v0.5.md)。
 
 ## 维护者发布流程

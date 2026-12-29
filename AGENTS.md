@@ -17,3 +17,10 @@
 - 代码变动根据影响范围运行 `npm run test:model`、桌面 `npm run smoke` 或网页 `npm run build:web`。涉及窗口焦点、全局按键、真实会话时，单独记录人工或集成验证情况。纯文档改动检查链接及 diff 即可。
 - 完成一轮后更新 [交接页](docs/handoff.md)，替换过时状态。长期产品决定更新 [交互约定](docs/companion.md)，已有实现细节更新 [开发文档](docs/development.md)。避免把提案写成已发布功能。
 - 开发交接随代码公开。用户的会话内容、待办、个人记忆、凭据和授权截图留在本地。示例使用虚构数据。保留[角色与素材许可](assets/models/README.md)和[第三方声明](THIRD_PARTY_NOTICES.md)。
+
+## Safety and Git
+
+- Never hardcode, log or commit secrets. Get explicit approval before deploying, changing production data or credentials, or performing destructive storage operations.
+- Preserve unrelated worktree changes. Follow Conventional Commits with an English type and optional scope.
+- Do not push directly to `main`. Create a new branch for each feature or change (if not already on one).
+- Name branches with a type prefix such as `feat/<slug>`, `fix/<slug>`, `refactor/<slug>`, or `docs/<slug>`.

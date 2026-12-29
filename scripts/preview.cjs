@@ -58,7 +58,7 @@ function makePreview() {
     ctx.drawImage(
       p.canvas,
       left + r.left * scale,
-      top + r.top * scale,
+      top + (r.top - sparks.canvas.offsetTop) * scale,
       r.width * scale,
       r.height * scale,
     )
