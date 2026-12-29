@@ -1,0 +1,142 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #fffaf6;
+  color: #402a4a;
+  font:
+    14px/1.55 'Microsoft YaHei UI',
+    sans-serif;
+  accent-color: #864778;
+}
+main {
+  padding: 18px 24px 72px;
+}
+header,
+footer,
+.modes,
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+h1,
+h2 {
+  margin: 0;
+  font-size: 16px;
+}
+h1 {
+  font-size: 23px;
+  letter-spacing: 1px;
+}
+h1 span {
+  color: #bc6088;
+  margin-left: 6px;
+}
+section {
+  border-top: 1px dashed #dabdcf;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+p {
+  font-size: 12px;
+  color: #785d73;
+  margin: 6px 0 0;
+}
+#issue {
+  color: #9e363b;
+  font-weight: 600;
+}
+#status {
+  color: #553867;
+  font-weight: 600;
+}
+#path {
+  overflow-wrap: anywhere;
+  color: #763269;
+  margin-bottom: 4px;
+}
+.modes {
+  margin-top: 12px;
+}
+.modes label {
+  flex: 1;
+  padding: 6px;
+  font-size: 12px;
+  text-align: center;
+  border: 1px solid #e1cdd7;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.modes input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+.modes b {
+  display: block;
+  font-size: 14px;
+}
+.modes :has(:checked) {
+  background: #fae4eb;
+  border-color: #ad557f;
+  color: #883567;
+}
+.modes :focus-within {
+  outline: 2px solid #955180;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  border: 0;
+  border-radius: 9px;
+  background: #f6e5eb;
+  padding: 5px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+button:hover {
+  background: #edd2df;
+}
+input[type='checkbox'] {
+  vertical-align: middle;
+}
+.row {
+  font-size: 13px;
+  margin-top: 7px;
+}
+.row input {
+  width: 82%;
+  padding: 6px 9px;
+  border: 1px solid #dec6d4;
+  border-radius: 8px;
+  background: #fffeff;
+}
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  background: #fffaf6;
+  border-top: 1px solid #ead6e1;
+  padding: 10px 24px;
+}
+output {
+  font-size: 12px;
+  color: #91385d;
+}
+#apply {
+  color: #fff;
+  background: #734276;
+  padding: 8px 20px;
+  flex: none;
+}
+#apply:hover {
+  background: #984a7b;
+}

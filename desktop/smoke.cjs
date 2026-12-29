@@ -3,7 +3,21 @@ const fs = require('node:fs'),
   path = require('node:path'),
   assert = require('node:assert/strict')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-module.exports = async ({ app, win, mover, tray, resize, change, reset, save, config, menu, ready }) => {
+module.exports = async ({
+  app,
+  win,
+  mover,
+  tray,
+  resize,
+  change,
+  reset,
+  save,
+  config,
+  menu,
+  ready,
+  companion,
+  ignoring,
+}) => {
   const out = path.resolve('smoke')
   fs.mkdirSync(out, { recursive: true })
   const run = (code) => win.webContents.executeJavaScript(code)
@@ -122,7 +136,9 @@ module.exports = async ({ app, win, mover, tray, resize, change, reset, save, co
   console.log(report.spring)
   if (!app.isPackaged && process.argv.includes('--pet-preview'))
     await require('../scripts/preview.cjs')(run)
-  await run('testPet.pet.setMode(true);testPet.pet.setMode(false);testPet.bubble.classList.remove("on")')
+  await run(
+    'testPet.pet.setMode(true);testPet.pet.setMode(false);testPet.bubble.classList.remove("on")',
+  )
   const snapshot = async (name, setup) => {
     const image = await run(
       `(()=>{const {p,pet}=testPet; ${setup}; p.draw(); return p.canvas.toDataURL()})()`,
@@ -143,7 +159,9 @@ module.exports = async ({ app, win, mover, tray, resize, change, reset, save, co
     canvas.dispatchEvent(new PointerEvent(name,{button:0,pointerId:1,clientX:119,clientY:246}))})()`)
   await wait(120)
   await run('testPet.draw()')
-  assert.ok(await run("testPet.line.textContent.length>0 && testPet.bubble.classList.contains('on')"))
+  assert.ok(
+    await run("testPet.line.textContent.length>0 && testPet.bubble.classList.contains('on')"),
+  )
   await win.webContents.capturePage(undefined, { stayHidden: true })
   await wait(350)
   report.speech = await run(`(()=>{
@@ -166,6 +184,86 @@ module.exports = async ({ app, win, mover, tray, resize, change, reset, save, co
       .some((v, i) => i % 4 === 3 && v > 0),
     'speech bubble not drawn',
   )
+  const click = async (name) => {
+    await run(`document.querySelector('#notice [data-action="${name}"]').click()`)
+    await wait(100)
+  }
+  const noticeText = () => run("document.querySelector('#notice').innerText")
+  const capture = async (w, name) => {
+    await w.webContents.capturePage(undefined, { stayHidden: true })
+    await wait(180)
+    const image = await w.webContents.capturePage(undefined, { stayHidden: true })
+    fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
+  }
+  companion.deck.replay()
+  await wait(100)
+  assert.match(await noticeText(), /演示/)
+  assert.equal(await run("testPet.bubble.classList.contains('on')"), false)
+  const point = async (x, y) => {
+    await run(`testPet.step({x:${x},y:${y}})`)
+    await wait(65)
+    return ignoring()
+  }
+  assert.equal(await point(40, 20), false)
+  assert.equal(await point(1, 1), true)
+  assert.equal(await point(40, 20), false)
+  change('pass')
+  assert.equal(await point(40, 20), true)
+  change('pass')
+  await click('auto')
+  await click('next')
+  await click('next')
+  assert.match(await noticeText(), /不同缩放/)
+  await capture(win, 'suggestion')
+  await click('next')
+  assert.match(await noticeText(), /滚轮/)
+  await click('back')
+  await click('adopt')
+  assert.match(await noticeText(), /已暂存，未发送/)
+  await capture(win, 'adopt')
+  await click('cancel')
+  await click('adopt')
+  await click('confirm')
+  assert.match(await noticeText(), /已模拟发送/)
+  await click('close')
+  assert.ok(await run("document.querySelector('#notice').hidden"))
+  const options = await companion.open()
+  const setup = (code) => options.webContents.executeJavaScript(code)
+  await wait(250)
+  assert.equal(await setup("document.querySelector('#predict').checked"), true)
+  await capture(options, 'preferences')
+  await setup(
+    "document.querySelector('#predict').click();document.querySelector('#url').value='https://fixture.invalid/test';document.querySelector('#key').value='test-only';document.querySelector('#apply').click()",
+  )
+  await wait(300)
+  const publicView = await setup('window.preferences.get()')
+  assert.ok(publicView.hasKey && !publicView.predict && !publicView.cipher && !publicView.key)
+  assert.equal(await setup("document.querySelector('#key').value"), '')
+  assert.ok(
+    !fs
+      .readFileSync(path.join(path.dirname(config), 'companion.json'), 'utf8')
+      .includes('test-only'),
+  )
+  options.close()
+  companion.deck.replay()
+  await wait(100)
+  await click('next')
+  assert.doesNotMatch(await noticeText(), /采纳/)
+  await click('close')
+  report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
+  if (companion.integration) {
+    await require('./integration.cjs')({
+      win,
+      config,
+      click,
+      run,
+      noticeText,
+      open: companion.open,
+      ...companion.integration,
+    })
+    report.companion.integration = true
+  }
+  console.log(report.companion)
   resize(440)
   // At fractional DPI a transparent window's native bounds can round outwards.
   report.resized = win.getBounds()

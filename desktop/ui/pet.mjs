@@ -1,3 +1,4 @@
+import { mountNotice } from './notice.mjs'
 import { createScene } from '../../packages/core/player.mjs'
 const canvas = document.querySelector('canvas')
 const bubble = document.querySelector('#speech'),
@@ -22,6 +23,11 @@ async function boot() {
     hideTimer,
     lastWheel = 0,
     activeUntil = 0
+  const notice = mountNotice((arrived) => {
+    clearTimeout(hideTimer)
+    bubble.classList.remove('on')
+    if (arrived && !pet.loop) pet.react('peek')
+  })
   function frame(now) {
     if (!active) return
     animation = requestAnimationFrame(frame)
@@ -44,12 +50,13 @@ async function boot() {
     // Pointer capture keeps the pet interactive throughout a gesture.
     // Skip the synchronous GPU readback until the button is up.
     if (down) return
-    const hit = !settings.pass && opaque(x, y)
+    const onNotice = notice.hit(x, y)
+    const hit = !settings.pass && (onNotice || opaque(x, y))
     if (hover !== hit) {
       hover = hit
       send('hover', hit)
     }
-    input.stroke(now, x, y, hover, settings.sparkles)
+    input.stroke(now, x, y, hover && !onNotice, settings.sparkles)
   }
   on('cursor', (value) => {
     if (
@@ -85,6 +92,7 @@ async function boot() {
   })
   on('react', (kind) => pet.react(kind))
   on('quote', (text) => {
+    if (notice.visible()) return
     clearTimeout(hideTimer)
     line.textContent = text
     bubble.classList.add('on')
@@ -99,7 +107,12 @@ async function boot() {
     if (e.button !== 0 || settings.pass || down) return
     canvas.setPointerCapture(e.pointerId)
 
-    down = { x: e.screenX, y: e.screenY, target: scene.targetAt(e.clientX, e.clientY), moved: false }
+    down = {
+      x: e.screenX,
+      y: e.screenY,
+      target: scene.targetAt(e.clientX, e.clientY),
+      moved: false,
+    }
     send('down')
   }
   canvas.onpointermove = (e) => {
