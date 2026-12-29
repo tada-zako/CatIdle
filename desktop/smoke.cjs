@@ -34,7 +34,7 @@ module.exports = async ({
   assert.equal(report.parameters, 49)
   assert.equal(report.meshes, 42)
   assert.ok(report.alpha && report.head && !report.corner && !report.air)
-  assert.ok(!tray.isDestroyed() && menu.items.length > 8)
+  assert.ok(!tray.isDestroyed() && menu.items.length <= 7 && menu.items.length >= 6)
   const frameProbe = async () =>
     run(`(()=>{
     const {step,pet}=testPet
@@ -195,47 +195,77 @@ module.exports = async ({
     const image = await w.webContents.capturePage(undefined, { stayHidden: true })
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
   }
-  companion.deck.replay()
-  await wait(100)
-  assert.match(await noticeText(), /演示/)
-  assert.equal(await run("testPet.bubble.classList.contains('on')"), false)
+  const dpi = await run('window.devicePixelRatio')
+  if (!app.isPackaged && process.argv.includes('--pet-menu'))
+    await require('../scripts/menu-preview.cjs')(menu, win, out, dpi)
+  const shoot = (w, name) => capture(w, 'v05-' + dpi + '-' + name)
   const point = async (x, y) => {
     await run(`testPet.step({x:${x},y:${y}})`)
-    await wait(65)
+    await wait(75)
     return ignoring()
   }
-  assert.equal(await point(40, 20), false)
-  assert.equal(await point(1, 1), true)
-  assert.equal(await point(40, 20), false)
-  change('pass')
-  assert.equal(await point(40, 20), true)
-  change('pass')
-  await click('auto')
-  await click('next')
-  await click('next')
-  assert.match(await noticeText(), /不同缩放/)
-  await capture(win, 'suggestion')
-  await click('next')
-  assert.match(await noticeText(), /滚轮/)
-  await click('back')
-  await click('adopt')
-  assert.match(await noticeText(), /已暂存，未发送/)
-  await capture(win, 'adopt')
-  await click('cancel')
-  await click('adopt')
-  await click('confirm')
-  assert.match(await noticeText(), /已模拟发送/)
-  await click('close')
-  assert.ok(await run("document.querySelector('#notice').hidden"))
+  for (const h of [344, 196]) {
+    resize(h)
+    await wait(200)
+    const dims = await run('testPet.p.canvas.clientHeight')
+    const b = win.getBounds()
+    assert.equal(companion.deck.replay('chat'), 'quiet')
+    assert.equal(companion.hasNotice(), false)
+    companion.deck.replay('open')
+    await wait(220)
+    assert.match(await noticeText(), /演示/)
+    assert.equal(await run("testPet.bubble.classList.contains('on')"), false)
+    const verify = async (label) => {
+      await run('testPet.draw()')
+      await shoot(win, h + '-' + label)
+      const [height, top, bottom, y] = await run(
+        "(()=>{const c=testPet.p.canvas,r=document.querySelector('#notice').getBoundingClientRect();return [c.clientHeight,r.top,r.bottom,c.getBoundingClientRect().top]})()",
+      )
+      console.log({ dpi, h, label, height, top, bottom, y })
+      assert.ok(
+        Math.abs(height - dims) <= 2 && top >= 0 && (bottom <= y + 4 || top >= y + height - 3),
+      )
+      const now = win.getBounds()
+      assert.ok(Math.abs(now.y + now.height - b.y - b.height) <= 3 || top >= y + height - 3)
+      return top + 18
+    }
+    const hitY = await verify('line')
+    assert.equal(await point(45, hitY), false)
+    assert.equal(await point(1, 1), true)
+    change('pass')
+    assert.equal(await point(45, hitY), true)
+    change('pass')
+    await click('next')
+    assert.match(await noticeText(), /请验证高 DPI/)
+    await verify('choice')
+    await click('back')
+    await click('next')
+    await click('adopt')
+    assert.match(await noticeText(), /已暂存，未发送/)
+    await verify('saved')
+    await click('cancel')
+    await click('close')
+    assert.ok(await run("document.querySelector('#notice').hidden"))
+    assert.equal(await point(35, 20), true)
+  }
+  resize(344)
   const options = await companion.open()
   const setup = (code) => options.webContents.executeJavaScript(code)
+  const panel = async (id) => {
+    await setup(`document.querySelector('nav [data-panel="${id}"]').click()`)
+    await wait(110)
+  }
   await wait(250)
-  assert.equal(await setup("document.querySelector('#predict').checked"), true)
-  await capture(options, 'preferences')
-  await setup(
-    "document.querySelector('#predict').click();document.querySelector('#url').value='https://fixture.invalid/test';document.querySelector('#key').value='test-only';document.querySelector('#apply').click()",
-  )
-  await wait(300)
+  assert.ok(await setup("document.querySelector('#predict').checked"))
+  await shoot(options, 'pet')
+  await panel('roots')
+  await shoot(options, 'empty')
+  await panel('service')
+  await setup(`(()=>{const get=id=>document.getElementById(id);get('predict').click()
+   get('url').value='https://fixture.invalid/test';get('model').value='demo';get('key').value='test-only'
+   get('model').dispatchEvent(new Event('input',{bubbles:true}))
+   get('apply').click()})()`)
+  await wait(400)
   const publicView = await setup('window.preferences.get()')
   assert.ok(publicView.hasKey && !publicView.predict && !publicView.cipher && !publicView.key)
   assert.equal(await setup("document.querySelector('#key').value"), '')
@@ -244,12 +274,51 @@ module.exports = async ({
       .readFileSync(path.join(path.dirname(config), 'companion.json'), 'utf8')
       .includes('test-only'),
   )
+  await shoot(options, 'service')
   options.close()
-  companion.deck.replay()
+  await wait(120)
+  companion.deck.replay('done')
   await wait(100)
-  await click('next')
-  assert.doesNotMatch(await noticeText(), /采纳/)
+  assert.doesNotMatch(await noticeText(), /看建议/)
   await click('close')
+  const { prefs, restart } = companion.fixture
+  const ids = []
+  for (const name of ['CatIdle', 'MyProject']) {
+    const dir = path.join(path.dirname(config), name)
+    fs.mkdirSync(dir)
+    ids.push(prefs.attach(dir))
+  }
+  restart()
+  const view = async (stale) => {
+    const w = await companion.open()
+    const js = (code) => w.webContents.executeJavaScript(code)
+    await wait(160)
+    await js(`document.querySelector('nav [data-panel="roots"]').click()
+    document.querySelector('#path').textContent='D:/Demo/CatIdle'`)
+    await shoot(w, stale ? 'stale' : 'normal')
+    w.setSize(450, 500)
+    await wait(150)
+    await shoot(w, stale ? 'repair-small' : 'roots-small')
+    if (stale) {
+      await js(
+        "document.querySelector('#predict').click();document.querySelector('#repair').click()",
+      )
+      await wait(250)
+      assert.ok(
+        await js(
+          "document.querySelector('#problem').hidden&&document.querySelector('#predict').checked",
+        ),
+      )
+    }
+    w.close()
+    await wait(120)
+  }
+  await view(false)
+  const file = path.join(path.dirname(config), 'CatIdle', '.codex', 'hooks.json')
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('hook.cjs', 'previous.cjs'))
+  await view(true)
+  for (const id of ids) prefs.detach(id)
+  restart()
   report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
   if (companion.integration) {
     await require('./integration.cjs')({

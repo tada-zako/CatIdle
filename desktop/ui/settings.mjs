@@ -1,92 +1,255 @@
 const $ = (id) => document.getElementById(id)
-const api = window.preferences
-const output = document.querySelector('output')
-let saved
-api.onStatus((text) => {
-  $('status').textContent = text
-})
-function fill(value) {
-  saved = value
-  for (const name of ['url', 'model', 'keys']) $(name).value = value[name]
-  for (const input of document.querySelectorAll('[name=style]'))
-    input.checked = input.value === value.style
-  $('predict').checked = value.predict
-  $('key').value = ''
-  $('key').placeholder = value.hasKey ? '已加密保存，留空沿用' : '可选，使用系统加密保存'
-  $('remove').hidden = !value.hasKey
-  $('forget').checked = false
-  const p = value.project
-  $('attached').hidden = !p
-  $('offline').hidden = !!p
-  $('project').textContent = p ? '撤销接入' : '选择并接入项目'
-  $('path').textContent = p?.path || ''
-  $('issue').hidden = !value.issue
-  $('issue').textContent = value.issue
-  $('status').textContent = p?.enabled ? value.status || '等待接收 Codex 事件…' : '已暂停接收'
-  $('enabled').checked = !!p?.enabled
-  $('share').disabled = !p
-  $('share').checked = !!p?.share
+const api = window.preferences,
+  output = document.querySelector('output')
+const style = () => document.querySelector('input[name=style]:checked').value
+const labels = {
+  stale: '安装位置已变',
+  missing: '命令缺失',
+  invalid: '配置不可读',
+  unavailable: '目录不可用',
 }
-async function run(op) {
-  for (const b of document.querySelectorAll('button')) b.disabled = true
+const trustNames = { unknown: '未核实', pending: '待审核', disabled: '已禁用', trusted: '已信任' }
+const genNames = {
+  idle: '空闲',
+  running: '生成中',
+  quiet: '已静默',
+  local: '仅本地通知',
+  ready: '摘要已生成',
+  failed: '生成失败',
+}
+let saved,
+  roots = [],
+  selected,
+  busy = false,
+  keyMode = 'keep'
+const statuses = new Map()
+const current = () => roots.find((p) => p.id === selected)
+const time = (at) => new Date(at).toLocaleTimeString('zh-CN', { hour12: false })
+const address = () => {
   try {
-    const input =
-      op === 'apply'
-        ? {
-            style: document.querySelector('input[name=style]:checked').value,
-            predict: $('predict').checked,
-            keys: $('keys').value,
-            url: $('url').value,
-            model: $('model').value,
-            key: $('key').value,
-            forget: $('forget').checked,
-            enabled: $('enabled').checked,
-            share: $('share').checked,
-          }
-        : undefined
-    const value = await api[op](input)
-    if (value.error) {
-      output.textContent = value.error
-      return
-    }
-    if (op === 'attach' || op === 'detach') {
-      // Keep unfinished provider fields when choosing a project.
-      const pending = ['url', 'model', 'keys', 'key'].map((id) => [id, $(id).value])
-      const style = document.querySelector('input[name=style]:checked').value
-      const predict = $('predict').checked
-      fill(value)
-      for (const [id, text] of pending) $(id).value = text
-      document.querySelector('input[value="' + style + '"]').checked = true
-      $('predict').checked = predict
-    } else fill(value)
-    if (value.invalid) {
-      output.textContent = 'companion.json 无法读取，已离线。请恢复配置后重启。'
-      return
-    }
-    output.textContent = value.failed
-      ? '接收失败，请保存重试。'
-      : {
-          get: '',
-          apply: '已保存',
-          attach: value.project ? '已写入 Hook，请在 Codex 审核。' : '',
-          detach: '已撤销项目接入',
-        }[op]
+    return new URL($('url').value).href
   } catch {
-    output.textContent = '设置不可用，请重试。'
+    return $('url').value
+  }
+}
+const changed = () => address() !== saved.url
+const fields = () => ({
+  style: style(),
+  predict: $('predict').checked,
+  keys: $('keys').value,
+  auto: $('auto').checked,
+  model: $('model').value,
+  url: $('url').value,
+  key: $('key').value,
+  forget: keyMode === 'clear',
+  projects: roots.map(({ id, enabled, share }) => ({ id, enabled, share })),
+})
+function dirty() {
+  const v = fields()
+  return (
+    v.key ||
+    v.forget ||
+    ['style', 'predict', 'keys', 'auto', 'model', 'url'].some((k) => v[k] !== saved[k]) ||
+    roots.some(
+      (p, i) => p.enabled !== saved.projects[i].enabled || p.share !== saved.projects[i].share,
+    )
+  )
+}
+function hint(message, error = false) {
+  output.textContent = message
+  output.classList.toggle('warn', error)
+}
+function sync() {
+  $('line').textContent = saved.previews[style()]
+  $('shortcuts').hidden = !$('keys').value
+  $('changed').hidden = !changed() || !saved.url
+  $('apply').disabled = busy || saved.invalid || !dirty()
+  const keep = saved.hasKey && !changed() && keyMode === 'keep'
+  $('keyActions').hidden = !saved.hasKey || changed()
+  $('key').hidden = keep || keyMode === 'clear'
+  $('replace').textContent = keyMode === 'replace' ? '取消替换' : '替换密钥'
+  $('forget').textContent = keyMode === 'clear' ? '取消清除' : '清除密钥'
+  $('keyState').textContent =
+    keyMode === 'clear'
+      ? '保存后清除'
+      : keep
+        ? '已加密保存'
+        : $('key').value
+          ? '保存后加密'
+          : '未设置新密钥'
+}
+function compact(p) {
+  const parts = p.path.split(/[\\/]/).filter(Boolean)
+  const same = roots.filter((r) => r.path.split(/[\\/]/).filter(Boolean).at(-1) === parts.at(-1))
+  return parts.slice(same.length > 1 ? -2 : -1).join(' / ')
+}
+function summary(p, s) {
+  if (labels[s.install]) return '⚠ ' + labels[s.install]
+  if (!p.enabled) return '已暂停'
+  if (['pending', 'disabled'].includes(s.trust)) return trustNames[s.trust]
+  if (s.generation === 'failed') return '⚠ 生成失败'
+  return s.lastEvent ? time(s.lastEvent.at) : trustNames[s.trust]
+}
+function list() {
+  const p = current()
+  $('empty').hidden = !!p
+  $('root').hidden = !p
+  if (
+    $('list').childElementCount !== roots.length ||
+    roots.some((r, i) => $('list').children[i]?.dataset.id !== r.id)
+  ) {
+    $('list').replaceChildren(
+      ...roots.map((r) => {
+        const b = document.createElement('button')
+        b.dataset.id = r.id
+        b.append(...['strong', 'small', 'small'].map((tag) => document.createElement(tag)))
+        b.onclick = () => {
+          selected = r.id
+          list()
+        }
+        return b
+      }),
+    )
+  }
+  roots.forEach((r, i) => {
+    const b = $('list').children[i],
+      s = statuses.get(r.id)
+    b.setAttribute('aria-pressed', r.id === selected)
+    b.children[0].textContent = compact(r)
+    b.children[1].textContent = r.share ? '允许外发' : '仅本地'
+    b.children[2].textContent = summary(r, s)
+  })
+  if (!p) return
+  const s = statuses.get(p.id)
+  $('name').textContent = compact(p)
+  $('path').textContent = p.path
+  $('enabled').checked = p.enabled
+  const host = saved.url && saved.model && !changed() ? new URL(saved.url).host : ''
+  $('share').checked = p.share
+  $('share').disabled = !host
+  $('configure').hidden = !!host
+  $('configure').textContent = changed() ? '请先保存模型服务 ›' : '配置模型服务 ›'
+  $('destination').textContent = host ? '允许发送回复给 ' + host : '允许发送回复'
+  $('problem').hidden = !labels[s.install]
+  $('issue').textContent = '⚠ ' + (labels[s.install] || '')
+  $('repair').hidden = !['stale', 'missing'].includes(s.install)
+  $('status').textContent =
+    '最近接收　' +
+    (s.lastEvent ? s.lastEvent.name + ' · ' + time(s.lastEvent.at) : '本次运行尚未收到事件')
+  $('generation').textContent =
+    '摘要处理　' + genNames[s.generation] + (s.detail ? ' · ' + s.detail : '')
+  $('trust').textContent = '命令审核　' + trustNames[s.trust]
+  $('check').disabled = s.install !== 'ok' || busy
+  $('commands').textContent = s.commands
+    .map((c) => c.name + ' · ' + (labels[c.state] || '已配置') + '\n' + c.command)
+    .join('\n\n')
+}
+function load(value, preserve) {
+  const pending = new Map(roots.map((p) => [p.id, p]))
+  saved = value
+  roots = value.projects.map((p) => (preserve && pending.has(p.id) ? pending.get(p.id) : { ...p }))
+  selected = value.selected || current()?.id || roots[0]?.id
+  statuses.clear()
+  for (const s of value.statuses) statuses.set(s.rootId, s)
+  if (!preserve) {
+    for (const k of ['url', 'keys', 'model']) $(k).value = value[k]
+    for (const k of ['auto', 'predict']) $(k).checked = value[k]
+    for (const e of document.querySelectorAll('[name=style]')) e.checked = e.value === value.style
+    keyMode = 'keep'
+    $('key').value = ''
+  }
+  list()
+  sync()
+}
+api.onStatus((s) => {
+  if (!statuses.has(s.rootId)) return
+  Object.assign(statuses.get(s.rootId), s)
+  list()
+})
+async function run(op, data) {
+  if (busy || saved?.invalid) return
+  busy = true
+  if (saved) {
+    sync()
+    list()
+  }
+  document.querySelector('main').inert = true
+  try {
+    const value = await api[op](data)
+    if (value.canceled) return
+    if (value.error) {
+      hint(value.error, true)
+      return
+    }
+    load(value, !['get', 'apply'].includes(op))
+    if (value.invalid) hint('配置不可读，已离线。请恢复 companion.json。', true)
+    else if (value.failed) hint('监听失败，请检查本机权限。', true)
+    else
+      hint(
+        {
+          get: '',
+          attach: '已添加，请在 Codex 中审核两条命令。',
+          repair: '接入已修复，请在 Codex 重新审核。',
+          detach: '已撤销该目录。',
+          apply: '设置已保存。',
+          check: '已核对静态配置，实际接收见最近事件。',
+        }[op],
+      )
+  } catch {
+    hint('操作失败，请重试。', true)
   } finally {
-    for (const b of document.querySelectorAll('button')) b.disabled = !!saved?.invalid
+    busy = false
+    document.querySelector('main').inert = false
+    if (saved) {
+      sync()
+      list()
+    }
   }
 }
-$('project').onclick = () => run(saved.project ? 'detach' : 'attach')
-$('apply').onclick = () => run('apply')
-$('url').oninput = () => {
-  $('share').checked = false
-  if (saved.hasKey) {
-    $('key').placeholder = '更改地址会清除原密钥'
-    output.textContent = '新地址需重新授权与配置密钥。'
+for (const b of document.querySelectorAll('[data-panel]'))
+  b.onclick = () => {
+    for (const panel of document.querySelectorAll('main > section'))
+      panel.hidden = panel.id !== b.dataset.panel
+    for (const tab of document.querySelectorAll('nav button'))
+      tab.setAttribute('aria-pressed', tab.dataset.panel === b.dataset.panel)
+    document.querySelector('main').scrollTop = 0
   }
+for (const b of document.querySelectorAll('[data-sample]'))
+  b.onclick = async () => {
+    const mode = await api.replay(b.dataset.sample, style(), $('predict').checked)
+    $('replayed').textContent = mode === 'quiet' ? '这句会安静跳过' : '演示将在猫猫身边显示'
+  }
+$('attach').onclick = () => run('attach')
+for (const op of ['repair', 'detach', 'check']) $(op).onclick = () => run(op, selected)
+$('apply').onclick = () => run('apply', fields())
+function edited() {
+  sync()
+  list()
+  hint(dirty() ? '有未保存的更改' : '')
 }
-document.onchange = () => {
-  if (output.textContent === '已保存') output.textContent = '有未保存的设置'
+for (const [id, mode] of [
+  ['replace', 'replace'],
+  ['forget', 'clear'],
+])
+  $(id).onclick = () => {
+    keyMode = keyMode === mode ? 'keep' : mode
+    $('key').value = ''
+    edited()
+    if (keyMode === 'replace') $('key').focus()
+  }
+document.oninput = (e) => {
+  if (e.target === $('url')) {
+    if (changed()) for (const p of roots) p.share = false
+    keyMode = 'keep'
+    $('key').value = ''
+  }
+  if (['enabled', 'share'].includes(e.target.id)) current()[e.target.id] = e.target.checked
+  edited()
 }
 await run('get')
+if (saved) {
+  const ctx = $('cat').getContext('2d')
+  const pixels = ctx.createImageData(16, 16)
+  pixels.data.set(saved.icon)
+  ctx.putImageData(pixels, 0, 0)
+}

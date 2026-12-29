@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron')
-const inbound = ['settings', 'cursor', 'visible', 'react', 'quote', 'notice', 'conflicts']
+const inbound = ['settings', 'cursor', 'visible', 'react', 'quote', 'notice', 'conflicts', 'layout']
 contextBridge.exposeInMainWorld('desktop', {
   init: () => ipcRenderer.invoke('init'),
   on: (name, fn) => {

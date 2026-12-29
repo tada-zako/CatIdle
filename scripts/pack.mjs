@@ -34,6 +34,7 @@ for (const f of [
     'notices.cjs',
     'hook.cjs',
     'hooks.cjs',
+    'trust.cjs',
     'files.cjs',
     'window.cjs',
     'drag.cjs',
@@ -89,7 +90,8 @@ function icon(size) {
     const start = (size - 1 - y) * size * 4
     pixels.copy(data, 40 + y * size * 4, start, start + size * 4)
     for (let x = 0; x < size; x++)
-      if (!pixels[start + x * 4 + 3]) data[40 + pixels.length + y * row + (x >> 3)] |= 128 >> (x % 8)
+      if (!pixels[start + x * 4 + 3])
+        data[40 + pixels.length + y * row + (x >> 3)] |= 128 >> (x % 8)
   }
   return Data.IconItem.from(size, size, data)
 }
@@ -134,6 +136,10 @@ for (const file of [
 ])
   if (!list.includes(file)) throw Error(file + ' not packaged')
 const digest = createHash('sha256')
-for await (const chunk of fs.createReadStream(path.join(output, label + '.zip'))) digest.update(chunk)
-fs.writeFileSync(path.join(output, 'SHA256SUMS.txt'), digest.digest('hex') + '  ' + label + '.zip\n')
+for await (const chunk of fs.createReadStream(path.join(output, label + '.zip')))
+  digest.update(chunk)
+fs.writeFileSync(
+  path.join(output, 'SHA256SUMS.txt'),
+  digest.digest('hex') + '  ' + label + '.zip\n',
+)
 console.log('Archive and SHA256SUMS.txt ready in', output)

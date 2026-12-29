@@ -17,7 +17,7 @@ export function mountNotice(show) {
       ArrowLeft: 'back',
       Escape: page.stage === 'saved' ? 'cancel' : 'close',
     }[e.key]
-    if (e.key === 'Tab' && page.choice && !page.stage) action = 'adopt'
+    if (e.key === 'Tab' && page.kind === 'choice' && !page.stage) action = 'adopt'
     if (!action) return
     e.preventDefault()
     if (!e.repeat) act(action)
@@ -35,43 +35,56 @@ export function mountNotice(show) {
     box.hidden = !page
     if (!page) return
     show(arrived)
-    const { title, text, index, total, choice, count, stage, demo, target, copied, auto } = page
-    get('b').textContent = (demo ? '演示 · ' : '') + title
-    get('span').textContent = choice ? choice + ' / ' + count : index + 1 + ' / ' + total
-    const link = get('.target')
-    link.textContent = target
-    link.title = target
+
+    const { kind, text, target, fullTarget, stage, demo, multi, copied, hasChoice, expanded } = page
+    const choice = kind === 'choice'
+    box.classList.toggle('sample-line', demo && !choice && !multi)
+    get('header').hidden = !demo && !multi && !choice
+    get('b').hidden = !demo
+    get('b').textContent = '演示'
+    const source = get('header button')
+    source.hidden = !choice && !multi
+    source.textContent = target
+    source.title = '查看来源'
+    source.setAttribute('aria-expanded', !!expanded)
+    get('.target').textContent = expanded ? fullTarget : ''
     get('.message').textContent = text
-    get('.message').scrollTop = 0
-    const status = {
-      saved: '已暂存，未发送',
-      done: '已模拟发送，未连接 Codex',
-      expired: '新一轮已开始，建议已失效',
-    }[stage]
-    get('.state').textContent = [status, copied].filter(Boolean).join(' · ')
+    get('.state').textContent = [
+      { saved: '已暂存，未发送', expired: '新一轮已开始，建议已失效' }[stage],
+      copied,
+    ]
+      .filter(Boolean)
+      .join(' · ')
     actions.replaceChildren()
+    if (!choice && hasChoice) add('next', '看建议 ›')
+    if (choice && !stage) add('back', '‹ 返回')
     if (stage === 'saved') add('cancel', '取消')
-    if (!stage) {
-      if (!choice) add('auto', auto ? 'Auto ✓' : '手动')
-      if (index) add('back', choice > 1 ? '上一条' : '◀')
-      if (index + 1 < total) add('next', choice ? '下一条' : '▼', !choice)
-    }
-    if (choice && stage !== 'done') add('copy', '复制')
+    if (choice && stage !== 'expired') add('copy', '复制', stage === 'saved')
     if (choice && !stage) add('adopt', '采纳', true)
-    if (stage === 'saved' && demo) add('confirm', '确认模拟发送', true)
-    if (stage === 'done' || stage === 'expired' || (!stage && !choice && index === total - 1))
-      add('close', '收起', true)
+    position()
   })
+  let above = 0,
+    below = 0
+  function position() {
+    if (!page) return
+    box.style.top =
+      (below ? innerHeight - below + 10 : Math.max(4, above + 86 - box.offsetHeight - 10)) + 'px'
+  }
+  window.desktop.on('layout', (layout) => {
+    ;({ above, below } = layout)
+    document.body.style.setProperty('--below', below + 'px')
+    document.body.style.setProperty('--pad', above + below + 'px')
+    box.classList.toggle('below', !!below)
+    position()
+  })
+  new ResizeObserver(position).observe(box)
+  window.addEventListener('resize', position)
   window.desktop.on('conflicts', (keys) => {
     get('small').hidden = !keys.length
     get('small').textContent = keys.length ? '快捷键冲突，请点击操作' : ''
   })
   return {
     visible: () => !!page,
-    hit(x, y) {
-      if (!page) return false
-      const r = box.getBoundingClientRect()
-      return x >= r.left && x < r.right && y >= r.top && y < r.bottom
-    },
+    hit: (x, y) => !!page && box.contains(document.elementFromPoint(x, y)),
   }
 }

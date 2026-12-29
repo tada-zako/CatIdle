@@ -65,7 +65,7 @@ async function boot() {
       !down &&
       Math.hypot(value.x - mouse.x, value.y - mouse.y) > 3 &&
       Math.abs(value.x - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
-      Math.abs(value.y - 86 - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
+      Math.abs(value.y - canvas.offsetTop - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
     )
       activeUntil = performance.now() + 260
     mouse = value

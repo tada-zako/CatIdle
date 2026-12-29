@@ -9,15 +9,15 @@ body {
 }
 canvas {
   position: absolute;
-  bottom: 0;
+  bottom: var(--below, 0px);
   width: 100%;
-  height: calc(100% - 86px);
+  height: calc(100% - 86px - var(--pad, 0px));
   touch-action: none;
   cursor: grab;
   transform-origin: 50% 100%;
 }
 #effects {
-  height: 100%;
+  height: calc(100% - var(--pad, 0px));
   pointer-events: none;
 }
 canvas:active {
@@ -84,107 +84,161 @@ canvas:active {
 #notice {
   position: absolute;
   z-index: 2;
-  top: 5px;
   inset-inline: 6px;
   margin: auto;
-  max-width: 324px;
-  color: #382247;
-  background: #fffaf6;
-  border: 1.5px solid #513960;
-  box-shadow: 0 3px 0 #49315440;
-  border-radius: 18px;
+  max-width: 312px;
   font:
-    600 13px/1.5 'Microsoft YaHei UI',
+    500 14px/20px 'Microsoft YaHei UI',
     sans-serif;
-  padding: 7px 10px 10px;
+  background: #fffdf8;
+  color: #33294e;
+  padding: 9px 12px;
+  border: 1.5px solid #66547d;
+  border-radius: 17px;
+  box-shadow: 0 3px 0 #43365738;
 }
 #notice:after {
   content: '';
   position: absolute;
   bottom: -6px;
-  left: 42%;
+  left: 45%;
   width: 10px;
   height: 10px;
-  background: #fffaf6;
-  border: solid #513960;
+  background: #fffdf8;
+  border: solid #66547d;
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-#notice header,
-#notice footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-#notice header b {
-  color: #883d70;
-  letter-spacing: 0.15px;
-}
-#notice header b:before {
-  content: '✦ ';
-  color: #ba5888;
-}
-#notice header span {
-  margin-left: auto;
-  font-size: 11px;
-  color: #735973;
+#notice.below:after {
+  top: -6px;
+  transform: rotate(225deg);
 }
 #notice button {
-  cursor: pointer;
-  padding: 5px 8px;
-  background: #f4e6ef;
-  color: #5a355e;
   font:
-    600 12px/16px 'Microsoft YaHei UI',
+    600 12px/18px 'Microsoft YaHei UI',
     sans-serif;
-  border: 0;
-  border-radius: 10px;
-  white-space: nowrap;
-}
-#notice header button {
-  background: transparent;
-  font: 18px/18px sans-serif;
-  padding: 2px 5px;
+  color: #584577;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 8px;
 }
 #notice button:hover {
-  background: #efd0dc;
+  background: #eee8fb;
+}
+#notice button:focus-visible {
+  outline: 2px solid #7653b8;
 }
 #notice button:active {
   transform: translateY(1px);
 }
-#notice footer {
-  margin-top: 8px;
-  justify-content: flex-end;
+#notice header {
+  display: flex;
+  align-items: center;
+  padding-right: 16px;
+  gap: 6px;
+  min-height: 19px;
+  margin-bottom: 3px;
 }
-#notice button.primary {
-  background: #704278;
-  color: white;
-  margin-left: auto;
-  min-width: 36px;
+#notice header[hidden],
+#notice footer:empty {
+  display: none;
 }
-#notice button.primary:hover {
-  background: #924e83;
+#notice header b {
+  font: 600 11px/17px 'Microsoft YaHei UI';
+  background: #ece5fb;
+  border-radius: 6px;
+  padding: 0 5px;
+  color: #695099;
+  flex: none;
 }
-#notice .target {
-  color: #745f76;
-  font-weight: 400;
+#notice header button {
   font-size: 11px;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
   direction: rtl;
-  text-align: left;
+  text-overflow: ellipsis;
+  padding: 1px 2px;
+}
+#notice [data-action='close'] {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 23px;
+  font: 18px/18px 'Segoe UI';
+  padding: 2px;
+  color: #7e718d;
 }
 #notice .message {
-  margin-top: 4px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: min(140px, 35vh);
-  overflow: auto;
+  white-space: pre-wrap;
+  text-wrap: balance;
+  font-weight: 600;
+}
+#notice header[hidden] ~ .message {
+  padding-right: 12px;
+}
+#notice.sample-line header {
+  float: left;
+  padding: 0;
+  margin: 1px 6px 0 0;
+}
+#notice.sample-line .message {
+  padding-right: 12px;
+  text-wrap: pretty;
+}
+#notice.sample-line footer {
+  clear: both;
+}
+#notice footer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+#notice footer [data-action='back'] {
+  margin-right: auto;
+}
+#notice footer [data-action='next'] {
+  color: #6743a0;
+  background: #eee7fb;
+}
+#notice .primary {
+  background: #694e99;
+  color: white;
+  padding-inline: 13px;
+}
+#notice .primary:hover {
+  background: #553587;
 }
 #notice .state:not(:empty),
 #notice small {
-  font-size: 11px;
-  color: #96466c;
+  display: block;
+  font: 600 12px/17px 'Microsoft YaHei UI';
   margin-top: 4px;
+  color: #833b61;
+}
+#notice small[hidden] {
+  display: none;
+}
+#notice .target {
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  max-height: 48px;
+  overflow: auto;
+  user-select: text;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #notice:not([hidden]) {
+    animation: appear 0.16s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.3;
+      transform: translateY(4px);
+    }
+  }
 }

@@ -45,10 +45,31 @@ let companion,
   visible = true,
   ready = false,
   sleeping = false
+// The saved bounds describe the original pet + quote area, independent of notifications.
+let above = 0,
+  below = 0
+function petBounds() {
+  const b = win.getBounds()
+  return { ...b, y: b.y + above, height: b.height - above - below }
+}
+function layout(base = petBounds()) {
+  const area = screen.getDisplayMatching(base).workArea
+  const old = above + below
+  above = below = 0
+  if (companion?.hasNotice()) {
+    const room = Math.max(0, base.y - area.y)
+    if (room < 110 && area.y + area.height - base.y - base.height >= 200) below = 200
+    else above = Math.min(114, room)
+  }
+  const bounds = { ...base, y: base.y - above, height: base.height + above + below }
+  if (old !== above + below || Object.entries(bounds).some(([k, v]) => win.getBounds()[k] !== v))
+    win.setBounds(bounds)
+  send('layout', { above, below })
+}
 function save() {
   clearTimeout(timer)
   if (!win || win.isDestroyed()) return
-  const { x, y } = win.getBounds()
+  const { x, y } = petBounds()
   Object.assign(s, { x, y })
   fs.writeFileSync(config, JSON.stringify(s, null, 2))
 }
@@ -89,12 +110,12 @@ function change(k) {
   persist()
 }
 function resize(h) {
-  const b = win.getBounds(),
+  const b = petBounds(),
     area = screen.getDisplayMatching(b).workArea
   s.height = settings({ height: h }).height
   const r = fit(s, area, b)
   s.height = r.height - 86
-  win.setBounds(r)
+  layout(r)
   persist()
   refresh()
 }
@@ -103,7 +124,7 @@ function reset() {
   delete s.y
   s.height = 344
   s.pass = false
-  win.setBounds(fit(s, screen.getPrimaryDisplay().workArea))
+  layout(fit(s, screen.getPrimaryDisplay().workArea))
   show(true)
   pointerPolicy()
   send('settings', s)
@@ -129,16 +150,6 @@ function refresh() {
   ]
   const divider = { type: 'separator' }
   menu = Menu.buildFromTemplate([
-    {
-      label: '猫猫猜到了 · 重播演示',
-      click: () => {
-        if (!visible) show(true)
-        companion.deck.replay()
-      },
-    },
-    { label: '预测与 Codex 设置…', click: () => companion.open() },
-    { label: '聚焦气泡 · Tab 采纳', enabled: visible && !s.pass, click: () => companion.focus() },
-    divider,
     { label: visible ? '隐藏猫猫' : '显示猫猫', click: () => show(!visible) },
     {
       label: '逗逗她',
@@ -146,41 +157,49 @@ function refresh() {
       submenu: reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
     },
     {
-      label: '播放模式',
+      label: '桌面与互动',
       submenu: [
-        ['互动待机', false],
-        ['完整 v3 循环 · 20 秒', true],
-      ].map(([label, v]) => ({
-        label,
-        type: 'radio',
-        checked: s.loop === v,
-        click: () => {
-          if (s.loop !== v) change('loop')
+        {
+          label: '播放模式',
+          submenu: [
+            ['互动待机', false],
+            ['完整 v3 循环 · 20 秒', true],
+          ].map(([label, v]) => ({
+            label,
+            type: 'radio',
+            checked: s.loop === v,
+            click: () => {
+              if (s.loop !== v) change('loop')
+            },
+          })),
         },
-      })),
+        divider,
+        toggle('保持置顶', 'top'),
+        toggle('全部点击穿透', 'pass'),
+        toggle('目光跟随鼠标', 'follow', !s.loop),
+        toggle('星光和爱心特效', 'sparkles', !s.loop),
+        toggle('闲置三分钟后打盹', 'sleep', !s.loop),
+        toggle('点击显示语录', 'bubbles'),
+        { label: '编辑语录…', click: () => shell.openPath(quotes) },
+        divider,
+        {
+          label: '大小 · ' + s.height + ' px',
+          submenu: [196, 220, 280, 344, 440, 560, 720].map((h) => ({
+            label: h + ' px',
+            click: () => resize(h),
+          })),
+        },
+        { label: '恢复默认大小和位置', click: reset },
+      ],
     },
-    divider,
-    toggle('保持置顶', 'top'),
-    toggle('全部点击穿透', 'pass'),
-    toggle('目光跟随鼠标', 'follow', !s.loop),
-    toggle('星光和爱心特效', 'sparkles', !s.loop),
-    toggle('闲置三分钟后打盹', 'sleep', !s.loop),
-    toggle('点击显示语录', 'bubbles'),
-    { label: '编辑语录…', click: () => shell.openPath(quotes) },
-    divider,
+    ...(visible && !s.pass && companion.hasNotice()
+      ? [{ label: '聚焦气泡', click: () => companion.focus() }]
+      : []),
+    { label: '设置…', click: () => companion.open() },
     {
-      label: '大小 · ' + s.height + ' px',
-      submenu: [220, 280, 344, 440, 560, 720].map((h) => ({
-        label: h + ' px',
-        click: () => resize(h),
-      })),
-    },
-    { label: '恢复默认大小和位置', click: reset },
-    divider,
-    {
-      label: 'Gemini 娘 · 角色与参考图',
+      label: '关于与署名',
       submenu: [
-        { label: '社区同人角色，非 Google 官方角色', enabled: false },
+        { label: 'Gemini 娘 · 社区同人角色，非 Google 官方角色', enabled: false },
         {
           label: '角色原案 · ZipZipPipe',
           click: () => shell.openExternal('https://space.bilibili.com/4168597'),
@@ -228,12 +247,11 @@ function endDrag() {
   const moved = drag.moved
   drag = null
   if (moved) {
-    const b = win.getBounds()
-    const target = fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea)
-    if (target.x !== b.x || target.y !== b.y || Math.abs(b.height - target.height) > 3)
-      win.setBounds(target)
+    const b = petBounds()
+    layout(fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea))
     persist()
   }
+  if (!moved) layout()
   pointerPolicy()
 }
 function trayImage() {
@@ -298,7 +316,20 @@ async function start() {
   })
   if (smoke) win.webContents.on('console-message', (e) => console.log(e.message))
   win.setMenu(null)
-  companion = require('./companion.cjs')({ win, data, send, smoke })
+  companion = require('./companion.cjs')({
+    win,
+    data,
+    send,
+    smoke,
+    show,
+    menuChanged() {
+      if (!ready || win.isDestroyed() || !tray || tray.isDestroyed()) return
+      if (!drag) layout()
+      hover = false
+      pointerPolicy()
+      refresh()
+    },
+  })
   tray = new Tray(icon)
   tray.setToolTip('CatIdle · 右键设置，左键显示或隐藏')
   tray.on('click', () => show(!visible))
@@ -319,6 +350,7 @@ async function start() {
         break
       case 'ready':
         ready = true
+        layout()
         companion.deck.paint()
         if (!smoke && visible) win.showInactive()
         cursor()
@@ -374,6 +406,7 @@ async function start() {
   app.on('before-quit', () => {
     clearInterval(dragTimer)
     save()
+    ready = false
     companion.dispose()
     tray.destroy()
   })

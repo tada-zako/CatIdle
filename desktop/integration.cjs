@@ -19,9 +19,9 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     assert.equal(req.headers.authorization, 'Bearer fixture')
     assert.equal(JSON.parse(body).messages[1].content, 'Synthetic result')
     const content = JSON.stringify({
-      summary: '测试摘要',
-      speech: '喵',
-      suggestions: ['<em>纯文本</em> 检查结果。'],
+      kind: 'open',
+      line: '测试摘要',
+      suggestion: { text: '<em>纯文本</em> 检查结果。', evidence: 'Synthetic result' },
     })
     res.end(JSON.stringify({ choices: [{ message: { content } }] }))
   })
@@ -39,7 +39,7 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     )
     const result = spawn(
       process.execPath,
-      [path.join(__dirname, 'hook.cjs'), '--catidle-v4', prefs.get().project.id],
+      [path.join(__dirname, 'hook.cjs'), '--catidle-v4', prefs.get().projects[0].id],
       {
         cwd: project,
         windowsHide: true,
@@ -68,24 +68,28 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     .load('user32.dll')
     .func('uintptr_t __stdcall GetForegroundWindow()')
   try {
-    prefs.attach(project)
-    await prefs.apply({
+    const id = prefs.attach(project)
+    const input = {
       url,
       style: 'sweet',
       model: 'fixture',
       key: 'fixture',
-      share: true,
-      enabled: true,
+      projects: [{ id, enabled: true, share: true }],
+      auto: true,
       predict: true,
       keys: 'Ctrl+Alt',
-    })
+    }
+    await prefs.apply(input)
+    await prefs.apply({ ...input, key: '' })
     restart()
     await wait(180)
     const settings = await open()
     const read = () =>
-      settings.webContents.executeJavaScript("document.querySelector('#status').textContent")
+      settings.webContents.executeJavaScript(
+        "document.querySelector('#status').textContent+document.querySelector('#generation').textContent",
+      )
     await wait(200)
-    assert.match(await read(), /等待接收/)
+    assert.match(await read(), /尚未收到/)
     await send(false, 'one')
     await wait(100)
     assert.match(await read(), /UserPromptSubmit/)
@@ -96,13 +100,12 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     await wait(180)
     assert.equal(calls, 1)
     assert.match(await noticeText(), /测试摘要/)
-    assert.match(await read(), /Stop · 摘要已生成/)
+    assert.match(await read(), /Stop.*摘要已生成/)
     assert.equal(win.isFocused(), false)
     assert.ok(initial && initial === foreground(), 'Foreground window changed during notification')
     const registered = globalShortcut.isRegistered('Ctrl+Alt+Right')
     assert.ok(registered || (await noticeText()).includes('快捷键冲突'))
     console.log('Foreground unchanged. Shortcut:', registered ? 'registered' : 'conflict fallback')
-    await click('next')
     await click('next')
     assert.match(await noticeText(), /<em>纯文本<\/em>/)
     assert.equal(await run("document.querySelector('#notice em')===null"), true)
@@ -118,7 +121,7 @@ module.exports = async function ({ win, config, click, run, noticeText, prefs, r
     assert.ok(!globalShortcut.isRegistered('Ctrl+Alt+Right'))
   } finally {
     win.hide()
-    prefs.detach()
+    prefs.detach(prefs.get().projects[0].id)
     restart()
     server.close()
   }
