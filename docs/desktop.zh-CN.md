@@ -1,4 +1,4 @@
-# CatIdle · Windows 桌宠 v0.5.0 · 本地试用
+# CatIdle · Windows 桌宠 v0.5.1 · 本地试用
 
 **Gemini 娘**是社区同人角色，非 Google 官方角色。
 

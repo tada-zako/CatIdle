@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { settings, fit, pick } from '../desktop/window.cjs'
+import { settings, fit, petFrame, pick } from '../desktop/window.cjs'
 import { startDrag } from '../desktop/drag.cjs'
 import { Pet, zone } from '../packages/core/motion.mjs'
 import { springScale, rigPoint } from '../packages/core/effects.mjs'
@@ -217,6 +217,22 @@ test('size, restored location, negative coordinates and disconnected monitor', (
   assert.ok(d.height <= 480 && d.y >= 0)
   assert.equal(settings({ top: 'yes', height: 1, pass: 'true' }).pass, false)
 })
+test('reserved space leaves the pet at its saved location above and below the bubble', () => {
+  const area = { x: -1200, y: -90, width: 1200, height: 1000 }
+  for (const y of [-90, -30, 200, 500]) {
+    const base = fit(settings({ x: -450, y, height: 196 }), area)
+    const {
+      bounds,
+      insets: { above, below },
+    } = petFrame(base, area)
+    assert.equal(below, y < 0 ? 200 : 0)
+    assert.equal(above, y < 0 ? 0 : 114)
+    assert.equal(bounds.y + above, base.y)
+    assert.equal(bounds.y + bounds.height - below, base.y + base.height)
+    assert.ok(bounds.y >= area.y && bounds.y + bounds.height <= area.y + area.height)
+  }
+})
+
 test('quotes ignore empty and comment lines, and rotate without adjacent duplicates', () => {
   assert.equal(
     pick(['', '# comment', 'one', 'two'], 'one', () => 0),

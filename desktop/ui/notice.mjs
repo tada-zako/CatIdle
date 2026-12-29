@@ -1,4 +1,4 @@
-export function mountNotice(show) {
+export function mountNotice(insets, show) {
   const box = document.querySelector('#notice')
   const get = (s) => box.querySelector(s)
   const actions = get('footer')
@@ -88,13 +88,15 @@ export function mountNotice(show) {
     box.style.top =
       (below ? innerHeight - below + 10 : Math.max(4, above + 86 - box.offsetHeight - 10)) + 'px'
   }
-  window.desktop.on('layout', (layout) => {
+  function applyLayout(layout) {
     ;({ above, below } = layout)
     document.body.style.setProperty('--below', below + 'px')
-    document.body.style.setProperty('--pad', above + below + 'px')
+    document.body.style.setProperty('--above', above + 'px')
     box.classList.toggle('below', !!below)
     position()
-  })
+  }
+  applyLayout(insets)
+  window.desktop.on('layout', applyLayout)
   new ResizeObserver(position).observe(box)
   window.addEventListener('resize', position)
   window.desktop.on('conflicts', (keys) => {

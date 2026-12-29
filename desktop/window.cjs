@@ -36,8 +36,20 @@ function fit(s, area, anchor) {
     height,
   }
 }
+// Reserve the notification area while the pet is idle too. Moving a visible
+// transparent HWND on arrival can present the previous WebGL frame at its new origin.
+function petFrame(base, area) {
+  const room = Math.max(0, base.y - area.y)
+  const below = room < 110 && area.y + area.height - base.y - base.height >= 200 ? 200 : 0
+  const above = below ? 0 : Math.min(114, room)
+  return {
+    bounds: { ...base, y: base.y - above, height: base.height + above + below },
+    insets: { above, below },
+  }
+}
+
 function pick(lines, last, rng = Math.random) {
   const choices = lines.map((t) => t.trim()).filter((t) => t && !t.startsWith('#') && t !== last)
   return choices[Math.floor(rng() * choices.length)] || last || '喵？'
 }
-module.exports = { settings, fit, pick }
+module.exports = { settings, fit, petFrame, pick }

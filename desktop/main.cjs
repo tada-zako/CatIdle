@@ -14,7 +14,7 @@ const {
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os')
-const { settings, fit, pick } = require('./window.cjs')
+const { settings, fit, petFrame, pick } = require('./window.cjs')
 const { nativeMover, startDrag } = require('./drag.cjs')
 const smoke = process.argv.includes('--pet-smoke')
 const data = smoke
@@ -46,33 +46,20 @@ let companion,
   ready = false,
   sleeping = false
 // The saved bounds describe the original pet + quote area, independent of notifications.
-let above = 0,
-  below = 0,
-  baseBounds
+let baseBounds, frame
 function petBounds() {
-  // Do not accumulate rounded DIP coordinates as bubbles open and close.
   const { x, y } = win.getBounds()
-  if (Math.abs(x - baseBounds.x) < 3 && Math.abs(y + above - baseBounds.y) < 3) return baseBounds
-  return { ...baseBounds, x, y: y + above }
+  // Avoid feeding fractional-DPI rounding back into the stored pet position.
+  if (Math.abs(x - frame.bounds.x) < 3 && Math.abs(y - frame.bounds.y) < 3) return baseBounds
+  return { ...baseBounds, x, y: y + frame.insets.above }
 }
-function layout(base = petBounds()) {
+function layout(base) {
   baseBounds = base
-  const area = screen.getDisplayMatching(base).workArea
-  const old = above + below
-  above = below = 0
-  if (companion?.hasNotice()) {
-    const room = Math.max(0, base.y - area.y)
-    if (room < 110 && area.y + area.height - base.y - base.height >= 200) below = 200
-    else above = Math.min(114, room)
-  }
-  const bounds = { ...base, y: base.y - above, height: base.height + above + below }
+  frame = petFrame(base, screen.getDisplayMatching(base).workArea)
   const current = win.getBounds()
-  if (
-    old !== above + below ||
-    Object.entries(bounds).some(([k, v]) => Math.abs(current[k] - v) > 2)
-  )
-    win.setBounds(bounds)
-  send('layout', { above, below })
+  if (Object.entries(frame.bounds).some(([k, v]) => Math.abs(current[k] - v) > 2))
+    win.setBounds(frame.bounds)
+  send('layout', frame.insets)
 }
 function save() {
   clearTimeout(timer)
@@ -259,7 +246,6 @@ function endDrag() {
     layout(fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea))
     persist()
   }
-  if (!moved) layout()
   pointerPolicy()
 }
 function trayImage() {
@@ -294,8 +280,9 @@ async function start() {
   ).workArea
   const icon = trayImage()
   baseBounds = fit(s, area)
+  frame = petFrame(baseBounds, area)
   win = new BrowserWindow({
-    ...baseBounds,
+    ...frame.bounds,
     title: 'CatIdle',
     icon,
     frame: false,
@@ -333,9 +320,6 @@ async function start() {
     show,
     menuChanged() {
       if (!ready || win.isDestroyed() || !tray || tray.isDestroyed()) return
-      if (!drag) layout()
-      hover = false
-      pointerPolicy()
       refresh()
     },
   })
@@ -344,7 +328,9 @@ async function start() {
   tray.on('click', () => show(!visible))
   refresh()
   pointerPolicy()
-  ipcMain.handle('init', (e) => (e.sender === win.webContents ? { ...s, smoke } : null))
+  ipcMain.handle('init', (e) =>
+    e.sender === win.webContents ? { ...s, smoke, insets: frame.insets } : null,
+  )
   ipcMain.on('pet', (event, action, val) => {
     if (event.sender !== win.webContents) return
     switch (action) {
@@ -359,7 +345,7 @@ async function start() {
         break
       case 'ready':
         ready = true
-        layout()
+        send('layout', frame.insets)
         companion.deck.paint()
         if (!smoke && visible) win.showInactive()
         cursor()
