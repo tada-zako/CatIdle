@@ -17,13 +17,19 @@ const dirs = Object.fromEntries(['A', 'B', 'C'].map((name) => [name, path.join(r
 for (const dir of Object.values(dirs)) fs.mkdirSync(path.join(dir, '.git'), { recursive: true })
 const { A, B, C } = dirs
 let hold
+const requests = []
 const server = createServer(async (req, res) => {
-  req.resume()
+  if (!req.url.startsWith('/v1/')) return
   if (req.method !== 'POST') {
     res.writeHead(404)
     res.end()
     return
   }
+  let raw = ''
+  for await (const chunk of req) raw += chunk
+  const body = JSON.parse(raw)
+  requests.push(body)
+  const answer = JSON.stringify(body.input).includes('只回复 CATIDLE_OK') ? 'CATIDLE_OK' : 'Demo OK'
   if (hold) await hold
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const item = {
@@ -31,12 +37,12 @@ const server = createServer(async (req, res) => {
     id: 'msg_1',
     role: 'assistant',
     phase: 'final_answer',
-    content: [{ type: 'output_text', text: 'Demo OK' }],
+    content: [{ type: 'output_text', text: answer }],
   }
   for (const data of [
     { type: 'response.created', response: { id: 'resp_1' } },
     { type: 'response.output_item.added', item: { ...item, content: [] } },
-    { type: 'response.output_text.delta', delta: 'Demo OK' },
+    { type: 'response.output_text.delta', delta: answer },
     { type: 'response.output_item.done', item },
     { type: 'response.completed', response: { id: 'resp_1', status: 'completed', output: [item] } },
   ])
@@ -118,7 +124,7 @@ async function connect(proxy = false) {
   if (ws) ws.onmessage = (e) => receive(e.data)
   else createInterface({ input: proc.stdout }).on('line', receive)
   const init = await call('initialize', {
-    clientInfo: { name: 'catidle_probe', version: '0.5' },
+    clientInfo: { name: 'catidle_probe', version: '0.6' },
     capabilities: { experimentalApi: true },
   })
   send({ method: 'initialized' })
@@ -291,7 +297,11 @@ async function shared() {
   console.log('B unchanged')
 }
 try {
-  if (!process.argv.includes('--shared-only')) {
+  if (process.argv.includes('--stop'))
+    await (
+      await import('./stop-probe.mjs')
+    ).probeStop({ root, A, server, connect, start, turn, finish, requests })
+  else if (!process.argv.includes('--shared-only')) {
     await install(B)
     const client = await connect()
     console.log('static B only', describe(await hooks(client, { cwds: [A, B, C] })))
@@ -309,7 +319,7 @@ try {
     both.proc.kill()
     console.log('H1 OK')
   }
-  await shared()
+  if (!process.argv.includes('--stop')) await shared()
 } finally {
   close?.()
   for (const p of clients) p.kill()
