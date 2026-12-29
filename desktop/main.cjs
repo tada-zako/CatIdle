@@ -312,6 +312,9 @@ async function start() {
   })
   if (smoke) win.webContents.on('console-message', (e) => console.log(e.message))
   win.setMenu(null)
+  // Windows can widen a newly created hidden window at fractional DPI.
+  // Apply the same bounds as a reset before the renderer measures its canvas.
+  win.setBounds(frame.bounds)
   companion = require('./companion.cjs')({
     win,
     data,
