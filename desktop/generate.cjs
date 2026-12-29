@@ -58,12 +58,25 @@ function plain(value, max) {
   const s = value.trim()
   return s && Array.from(s).length <= max && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s) ? s : ''
 }
+// A compact mixed result may lose the failed subject during paraphrasing.
+// Only quote a complete, short status clause. Never truncate a qualifier.
+function missedFailure(source, message) {
+  const short = plain(source, 46)
+  const mixed = short.match(
+    /^[\p{L}\p{N}_. -]+(?:已完成|已通过|已修复)[，,；;。]\s*(([\p{L}\p{N}_.-]+?)\s*(?:仍然?|依然)?(?:失败|未通过)(?:[；;，,]\s*(?:可复现于|仅限于|发生在|原因是)[\p{L}\p{N}_.% -]+)?[。.]?)$/u,
+  )
+  if (mixed && (!message.includes(mixed[2]) || !/失败|未通过/.test(message)))
+    return mixed[1]
+}
+
 function validate(value, predict, source) {
   const { kind, line, suggestion } = value
   if (kind === 'chat') return quiet()
   const message = plain(line, Math.min(46, Array.from(source.trim()).length))
   if (!message || !['answer', 'done', 'open', 'blocked'].includes(kind))
     throw new SyntaxError('Invalid reply')
+  const failure = missedFailure(source, message)
+  if (failure) return bubble(failure)
   if (/无法解决|没法解决|无解/.test(message) && !/无法解决|没法解决|无解/.test(source))
     throw new SyntaxError('Unfounded claim')
   if (!predict || !['open', 'blocked'].includes(kind) || !suggestion || Array.isArray(suggestion))

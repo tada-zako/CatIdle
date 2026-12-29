@@ -76,6 +76,20 @@ for (const [source, kind, line, suggestion] of [
     }
   })
 }
+test('retain the failed subject and condition if a short mixed result loses either subject or failure', () => {
+  const source = '打包已通过，导入仍失败；可复现于 150% 缩放。'
+  for (const line of ['缩放 150% 还是不行哦。', '导入好了。']) {
+    const suggestion = { evidence: '打包已通过', text: '请重新打包。' }
+    assert.deepEqual(validate({ kind: 'open', line, suggestion }, true, source), {
+      mode: 'bubble',
+      line: '导入仍失败；可复现于 150% 缩放。',
+      suggestions: [],
+    })
+  }
+  const qualified = '打包已通过，导入仍失败的说法有误。'
+  assert.equal(validate({ kind: 'done', line: '打包通过。' }, true, qualified).line, '打包通过。')
+})
+
 test('code point budget, malformed and ungrounded predictions, unknown fields', () => {
   assert.equal(validate({ ...sample, line: '🐈' }, true, '🐈').line, '🐈')
   for (const line of ['abc', 'ab\nc', '😺😺😺', '\u202e', ' '])
