@@ -1,6 +1,6 @@
 # 开发与验证
 
-当前为 v0.6 本地试用版的实现记录。日用候选版按 [根计划](../PLAN.md) 执行，未验收的功能不要提前写成已实现。优先从[续跑交接](handoff.md)找到下一项，再读对应模块。
+本文说明日用候选版的实现和验证入口。范围以[根计划](../PLAN.md)为准。先从[续跑交接](handoff.md)核实当前分支、程序提交和验证进度。
 
 ## 现在该看哪里
 
@@ -12,7 +12,7 @@
 | 当前分支、完成证据和未解决项 | [交接表](handoff.md) |
 | 复查过去的结论 | 本文末尾历史索引，按需查阅 |
 
-本轮沿用 v0.6 成果，启动时不读取用户自己的桌宠数据做验证。现有版本只为 Stop 记请求，UserPromptSubmit 不带正文。候选版的统一人设、四类陪伴请求、三层记忆、可选提问和只读周额度提醒见[计划第 4～10 节](../PLAN.md)，验证用回环服务与模拟 App Server。下文为当前实现与可用命令，**不需要逐条执行历史实验**。
+日常生成与项目授权各自独立，周额度单独只读。验证只用临时目录、虚构输入、回环服务、模拟 App Server 和已有离线模型。保留个人配置、Hook、账号、系统剪贴板和前台任务原状。
 
 ## 模块
 
@@ -27,10 +27,15 @@
 | `desktop/companion.cjs` | 托盘动作、设置窗口、条件注册的组合键与主进程协调 |
 | `desktop/hooks.cjs`、`desktop/hook.cjs` | 项目级与用户级 Hook 合并、修复与撤销、进程间命名管道、异步命令入口 |
 | `desktop/trust.cjs` | 用户触发的 Codex 命令与审核状态核对 |
-| `desktop/preferences.cjs`、`desktop/generate.cjs` | 外发授权、系统加密凭据、Chat Completions 请求与校验 |
-| `desktop/history.cjs`、`desktop/ui/history.mjs` | 按 Stop 建立仅内存的调用记录、脱敏、筛选与清空 |
-| `desktop/notices.cjs`、`desktop/ui/notice.mjs` | 按线程作废、消息队列、分页与暂存、纯文本渲染 |
-| `desktop/files.cjs` | 桌面协议和封装脚本共用的渲染资源白名单 |
+| `desktop/preferences.cjs`、`desktop/ui/settings.mjs` | 人设与旧配置迁移、服务地址、系统加密凭据、独立的陪伴和项目授权 |
+| `desktop/context.cjs`、`desktop/privacy.cjs`、`desktop/generate.cjs`、`desktop/facts.cjs` | 按来源选择并清理模型字段、一次性 Chat Completions 请求、口述与建议校验 |
+| `desktop/daily.cjs`、`desktop/lines.cjs`、`desktop/chatter.cjs`、`desktop/ui/wheel.mjs` | 陪伴事件、离线台词、近期互动、随机闲聊与每日问候、轮盘命中 |
+| `desktop/questions.cjs`、`desktop/notices.cjs`、`desktop/ui/notice.mjs` | 线程和轮次的提问配对、单气泡调度、段落动作、标记、暂存和复制 |
+| `desktop/todos.cjs`、`desktop/reminders.cjs`、`desktop/todo-panel.cjs`、`desktop/ui/todos.mjs` | 清单、时区与日期、批次、提醒是否已显示、编辑窗口与窄接口 |
+| `desktop/store.cjs`、`desktop/memory.cjs`、`desktop/ui/memory.mjs` | 便签和记忆各自的原子存储、总结原文、长期记录的来源与权限、修正与清空 |
+| `desktop/history.cjs`、`desktop/ui/history.mjs` | 仅内存的五来源事件、请求和展示记录、脱敏、筛选与清空 |
+| `desktop/quota-client.cjs`、`desktop/quota.cjs` | 独立的标准流读取客户端、周窗口识别、更新合并、失效和提醒去重 |
+| `desktop/files.cjs`、`scripts/portable-files.mjs` | 前者仅公开可渲染资源。后者为 Windows 包增加主进程、预加载、原生依赖、署名和自检入口 |
 | `vendor/psd2live/` | 已核对的 Web 播放器、WASM 及许可 |
 | `tests/` | 无界面测试，可在没有模型时运行 |
 | `scripts/` | 模型校验、打包、站点生成与发布验证 |
@@ -61,39 +66,92 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 - `npm run test:model` 核对模型 SHA-256 并执行真实 WASM 测试。请保留角色原案与参考图署名、模型说明和模型对应的参数映射。
 - `npm run smoke` 使用独立的临时配置与隐藏窗口。截图写入 `smoke/`。有 FFmpeg 时可用 `npm run smoke -- --pet-preview` 录制交互短片。
 - 升级运行时请复核许可、第三方依赖和运行时校验值。不要直接加载任意模型目录中的脚本。
-- `npm run build` 后执行 `npm run verify:release`，验证 ZIP 的校验和、模型与作者署名。
+- 本地验证使用下方独立目录命令。在同一目录执行 `npm run build` 与 `npm run verify:release`，验证 ZIP、依赖、模型与署名。
 
-## v0.6 桌面集成
+## 日用候选版桌面集成
 
 ### 数据和权限
 
-- 操作步骤见[桌宠指南](desktop.zh-CN.md)。`companion.json` 使用 v2。读取 v1 时在内存迁移，首次成功写入再落盘。损坏或未知版本保留原件。项目列表只能由主进程的目录选择、修复和撤销操作改变。保存时按现有 ID 全量匹配开关，新根默认仅本地。密钥用 Electron safeStorage 加密，界面只知道是否已保存。切换服务地址撤销所有外发授权并清除旧凭据。只接受 HTTPS 或回环 HTTP，禁止跳转。
-- 逐项目模式在每个根的 `.codex/hooks.json` 追加两组异步命令。保留 `--catidle-v4` 安装标记，以便识别旧命令。检查并发修改和路径，失败回滚。暂停只改变接收开关。修复和撤销只改所选 ID。移动程序后先修复再由用户审核，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
+- 操作步骤见[桌宠指南](desktop.zh-CN.md)。`companion.json` 仍用 v2。v1 在内存迁移，旧版性格在缺少人设时转换为一份文本，首次成功写入再落盘。新装低频搭话，开每日问候。升级保留原问候和项目选择，新增外发和周额度默认关。损坏或未知版本保留原件。项目列表只能由主进程的目录选择、修复和撤销操作改变。保存时按现有 ID 全量匹配开关，新根默认仅本地。密钥用 Electron safeStorage 加密，界面只知道是否已保存。切换服务地址撤销所有外发授权并清除旧凭据。只接受 HTTPS 或回环 HTTP，禁止跳转。
+- 逐项目模式在每个根的 `.codex/hooks.json` 追加两组异步命令。保留 `--catidle-v4` 安装标记，以便识别旧命令。检查并发修改和路径，失败回滚。暂停保留本机 Hook，停止接收并取消该根提问授权。修复和撤销只改所选 ID。移动程序后先修复再由用户审核，参见 [Codex Hooks](https://learn.chatgpt.com/docs/hooks)。
 - 统一接入由用户选择 Node 的绝对路径，在有效 CODEX_HOME 写入两组异步命令，安装 ID 与项目 ID 分开。旧目录继续用原命令，统一入口只回传该已授权目录的两种验证信号，不传正文。用户切换前要求本次运行收到两种信号，重新检查静态信任，再提示确认。批量添加仅修改授权表。统一入口用 PowerShell 调用，用户提供的运行程序应可信。撤销统一安装前要求先切回或移除对应目录。
 - 诊断分为安装文件、CLI 静态审核、最近收到的事件和生成结果。点核对后短暂启动 `codex.exe app-server`，用 `hooks/list({cwds:[path]})` 核对来源、两类命令、启用及信任。不能确认则保留未知。实际线程加载需同一持有者的 `hooks/list({threadId})`，仅在隔离实验中查询。不要据静态结果推断现有桌面会话已加载命令。
-- 监听期间共用临时命名管道。Hook 和接收端核对安装 ID 与会话 cwd，按完整路径段取最深根，再检查暂停及外发。拒绝无法可靠归属的链接或别名。子根暂停时仍占位。UserPromptSubmit 不传正文，Stop 只在授权时携带最终回复末尾最多 6000 字符。一次授权覆盖这个 cwd 下的整段回复。无离线队列，诊断不落盘。
+- 监听期间共用临时命名管道。Hook 和接收端核对安装 ID 与会话 cwd，按完整路径段取最深根，再检查暂停及外发。拒绝无法可靠归属的链接或别名。子根暂停时仍占位。每个根单独保存接收、发送最终回复及同时发送本轮提问的选择。无离线队列，诊断不落盘。
 
-### 生成和交互
+### 生成、提醒和显示
 
-- `generate` 先检查授权、取消及空文本。已授权的整句问候等可本地静默。其余最多一次兼容 Chat Completions 的请求，25 秒超时，响应文本超过 64000 字符拒绝。口述最多 6 段，各 80 码点，合计不超过 320 码点。旧 line 可转单段。只保留白名单动作和至多一条有连续原文证据的建议。保持纯文本显示。失败仅报轮次结束。证据和模型控制字段不传给气泡。
-- 通过根和轮次检查后为每个 Stop 绑定一行。设置页经校验的 IPC 读取快照，按行 ID 保持展开状态。记录启动调用、HTTP 头、usage 和最终状态的回调仅能改原行，行被清除或淘汰后回调失效。仅存最近 100 条，不向磁盘写内容。记录开关单独写入偏好，不重启监听器。
-- 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，一轮按语义段和排版页浏览。小窗口优先按标点分屏，返回保持阅读位置。段落首次显示时才触发动效，触摸与循环优先。Auto 按可见页字数等待 2.6～8 秒，悬停和回看暂停。建议页不自动采纳。采纳只在内存暂存。没有生产回写通道。
-- v0.5.1 用 `petFrame` 在隐藏窗口创建时预留透明通知区，靠近屏幕顶边且下方空间足够时改在下方。设置文件只保留角色和语录区的基准坐标。气泡开合、翻页和暂存仅更新内容，此时调用 `setBounds` 会让旧画面短暂出现在新位置。缩放、复位或拖动后再根据基准区域重算边界，同时检查画布、命中、视线和透明穿透。快捷键仅在可用时注册，Tab 需气泡聚焦。
+- `UserPromptSubmit` 与 `Stop` 以项目 ID、线程及轮次配对。只有该项目同时允许接收、发送回复与发送提问时，Hook 才向本地管道交付提问前 4000 字符。授权回复取末尾 6000 字符。接收端与发送前重验权限，子 Agent 与验证信号不带入生成。同一轮只消费一次。提问只在内存保留，最长 2 小时、至多 32 份。允许提问而结果先到时最多等 300 毫秒，之后仅用已有事实。参见 [Codex Hooks 的 UserPromptSubmit](https://learn.chatgpt.com/docs/hooks#userpromptsubmit)。
+- 每条模型消息只组装该来源需要的字段。Hook 在截断前先清常见鉴权串与系统路径。主进程按实际密钥和截断边界再清理，服务鉴权仅进 HTTP 头。更换密钥后，本次运行用带随机盐的 HMAC 识别再次粘贴的旧值，不持久保存旧密钥。任意无标识的未知密钥和私人信息无法可靠识别。接口只接受 HTTPS 或回环 HTTP，拒绝重定向。
+- 四种陪伴事件先备好本地话术。动作立刻反馈，轮盘、搭话、每日问候、便签到期的生成预算依次为 2.5、5、5、2 秒。无配置或失败用一次本地反馈。普通触摸、展开轮盘、清单、固定演示、回看和额度提醒不生成。随机延迟和概率见[试用指南](desktop.zh-CN.md)。挂起清计时器，恢复重新安排。问候按本地日期在可用时占位。
+- 有权生成的 Codex 轮次最多一次请求，预算 25 秒，响应超过 64000 字符拒绝。整句寒暄可本地静默。口述最多 6 段、单段 80、总计 320 码点。动作限白名单。只有进行中或受阻且有连续原文依据的后续动作才可给一条建议。遇到对象、否定、计划或未测条件错配，优先保留可核对的原句，必要时仅提示本轮结束。无依据的建议与记忆各自丢弃。
+- 记录覆盖 `codex / idle / wheel / greeting / reminder`，只在内存保留最近 100 条。一个事件一行，区分本地过滤、已发、响应、展示、回退、取消和过期。清空、关闭和淘汰后旧回调无效。只记元数据，排查请求时用虚构样例核对回环服务收包。项目权限、日志开关、陪伴模式互相独立。
+- 主进程按事件 ID 与页版本校验动作。普通队列至多 8 条，问候与搭话不排队。到期提醒和额度不占普通队列。切去处理提醒时保留原阅读位置，回页重验线程、轮次与授权。暂存只留内存，显式复制成功才显示回执。段落首次可见时才触发动效及空语音接口，回看不重播。Auto 按可见页字数等待 2.6～8 秒，悬停与回看暂停。快捷键只在可用时注册，Tab 需气泡聚焦。
+- 创建窗口时用 `petFrame` 预留透明区，贴顶改在下方，矮工作区用紧凑半环。气泡、翻页和暂存仅更新内容。在这些步骤调用 `setBounds` 会让旧画面短暂出现在新位置。缩放、复位或拖动后才按角色基准重算边界。布局复测需看 Win32 边界、角色不透明像素、透明区穿透和编辑焦点。
 
-### 本次持续执行的验证路径
+### 本地数据与周额度
 
-- Windows x64、Node 24。先用 `node --test tests/story.test.mjs` 等直接相关测试定位问题。新增用例使用注入的时钟、随机数、临时存储和虚构输入。离线交互收包应为零。生成场景按服务器收包数对账。
-- `npm run smoke` 走 `--pet-smoke` 临时目录。新增设置、便签和记忆模块必须共用传入的临时目录，避免在模块导入时直接读写个人 AppData。启动真实主程序的 `npm start` 留给用户试用。设置中的重播属于固定演示，不能当成真实生成效果。
-- 集成测试用回环服务、临时快捷键和非激活测试窗口。测试完成释放窗口、注册、监听和定时器。保留 v0.6 的焦点、命中、录屏与缩放检查，加入 [C7 验收](../PLAN.md)的混合场景。截图只包含测试界面，证据留在 `smoke/` 等忽略目录。
-- `node scripts/probe-codex.mjs --unified` 是已存在的隔离统一入口检查。仅在触及接入路由且隔离环境满足时运行。默认命令末尾会执行共享写入实验，不作为本次常规验证。
-- `node scripts/probe-voice.mjs --offline` 仅打印演示，不会验证真实模型。无参数会访问回环 28147 端口。只有确认已有本地 Ollama、模型已装、无云端转发且使用虚构内容时才任选抽测，不取用个人配置。不得为测试新开收费服务。
-- 最终在源码外完整解压，使用包内程序 `--pet-smoke --pet-integration`。必要时增加隔离升级用例验证重启与旧配置。按实际程序提交记录证据。构建脚本会重写同名 ZIP 与 `dist/SHA256SUMS.txt`，保留用户原有产物，新产物使用独立位置。
+- `todos.json` 保存本地日期与解析后的提醒时刻。夏令时缺失或歧义拒绝。清单使用记录 ID、修订号和独立提醒 ID。调度器在启动、恢复、修改、空闲及定时复查时筛选，合并同批有效事项。展示前核对版本，实际显示或用户查看相应到期清单后再确认。落盘失败允许重试。退出期间由下一次启动补报。
+- 近期 12 条互动只在内存，完成事件不带便签正文。`memory.json` 按项目 ID 存 30 份有效总结原文，优先按授权与服务筛选，再召回最近 3 份。长期偏好、重要节点每个范围最多 50 条，单次最多 4 条。保留来源及派生权限。手工修正、删除、清空或撤权会让旧请求失去写回资格。两类存储各自校验版本、原子替换，出错保留原件并在界面报告。
+- [Codex App Server](https://learn.chatgpt.com/docs/app-server) 的只读连接只在用户启用时启动。标准流握手后用 `account/read`（不刷新令牌）核对账号，再用 `account/rateLimits/read` 读取。轮询 5 分钟，读数 15 分钟过期，重置与账号切换均需复核。推送按额度项合并，旧连接与迟到回包无效。只接受可归属 codex 且唯一的 10080 分钟窗口，原值剩余 ≤ 30% 才提醒。真正显示后 `quota.json` 仅存账号、额度项、重置和阈值的去重摘要与到期时刻。缺重置时仅本连接去重。关闭释放本连接和计时器。
 
 ### Windows 复测命令
 
-- `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png` 和 `smoke/v06-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
-- `npm run smoke -- --pet-integration` 额外短暂显示非激活窗口，使用临时配置、回环 HTTP、独立目录、合成 Hook 输入和临时 Ctrl+Alt 组合键。测试时避免切窗。解压 ZIP 后在可写目录运行 `CatIdle.exe --pet-smoke --pet-integration` 并等待退出，检查工作目录的 `smoke/result.json`。
-- `npm run smoke -- --pet-integration --force-device-scale-factor=2 --pet-replay-frames` 还会把演示过程中收到的桌宠窗口合成帧保存到 `smoke/replay-*/`。不加 `--pet-replay-frames` 也会在集成测试中检查 Win32 窗口边界与模型下部不透明像素。前者捕捉窗口瞬移，后者检查半身截断。另用 196 和 344 高度核对开合与点击穿透。
+在 Windows x64、Node 24 和锁文件依赖下先跑相关用例，例如 `node --test tests/todos.test.mjs tests/arbitration.test.mjs`。Hook 路由测试会在临时目录创建联接点。虚拟时钟见 `tests/lifecycle.test.mjs`，四来源回环失败矩阵见 `tests/daily-cross.test.mjs`。固定重播、可控服务响应和真实离线抽测应分别计数。
+
+`--pet-smoke` 在初始化时创建临时 userData。接入目录与密钥均为虚构数据，剪贴板使用替身。集成额外短暂显示非激活窗口、注册临时组合键、拉起回环 HTTP 服务和模拟 App Server 标准流子进程。各档串行执行，避免切换前台。不要用 `npm start` 代替隔离检查。设置 `CATIDLE_SMOKE_DIR` 后会在 `smoke/` 下分目录保存报告和本应用截图，省略则直接写入 `smoke/`。以下示例在新的 PowerShell 会话中运行。每次选择未用过的目录名。
+
+```powershell
+npm run test:model
+$env:CATIDLE_SMOKE_DIR = 'daily-check-basic'
+npm run smoke
+$env:CATIDLE_SMOKE_DIR = 'daily-check-100'
+npm run smoke -- --pet-integration --force-device-scale-factor=1
+$env:CATIDLE_SMOKE_DIR = 'daily-check-150'
+npm run smoke -- --pet-integration --force-device-scale-factor=1.5
+$env:CATIDLE_SMOKE_DIR = 'daily-check-200'
+npm run smoke -- --pet-integration --force-device-scale-factor=2 --pet-replay-frames
+Remove-Item Env:CATIDLE_SMOKE_DIR
+```
+
+每步等进程正常退出。核对各目录 `result.json` 的 `passed`、实际缩放、窗口边界和回环账目。集成包含两种角色高度与顶边、底边、矮工作区，核对建议与轮盘页画布像素尺寸，检查重播时的 Win32 边界与角色下部不透明像素。`--pet-replay-frames` 追加保存测试窗口的合成帧。`--pet-cross-only` 可配合集成参数定位混合场景，仅写 `cross.json`，完整验收仍用上述命令。可选 `--pet-upgrade` 在隔离配置写入虚构 v0.6 偏好，只与冒烟、集成一起生效。源码另可用 `--pet-menu` 查看本进程菜单。
+
+触及 Hook 路由时，在核实 `scripts/probe-codex.mjs` 使用临时 CODEX_HOME、用户目录和虚构回环服务后，只运行 `node scripts/probe-codex.mjs --unified`。无参数会附带旧实验。隔离检查不修改个人信任或接管会话。
+
+可选 `node scripts/probe-daily.mjs` 只适用于本机已安装的 Gemma 3 和兼容的 Ollama runner。本机验证环境为 Ollama 0.9.6。脚本仅复制已有 GGUF 到临时目录，用独立本地 runner 与回环适配服务测试虚构样例，退出时回收进程和权重副本，不拉取模型。输出 `smoke/daily-offline-*.json` 供对照原始返回与最终口述。内部参数随版本变化，参考 [Ollama runner](https://github.com/ollama/ollama/blob/v0.9.6/runner/ollamarunner/runner.go) 和 [加载端](https://github.com/ollama/ollama/blob/v0.9.6/llm/server.go)。
+
+### 生成和独立运行便携包
+
+`CATIDLE_OUTPUT` 是 `dist/` 内的单层子目录名。构建和校验使用同一值，省略时仍写 `dist/` 并覆盖同名包。用最后一个程序提交区分同版本产物。校验器从 ZIP 读取清单、SHA-256、程序文件、原生依赖、模型、指南与署名，拒绝额外条目和路径越界。在临时目录独立解压，使用包内程序运行两遍。以下示例中 `$revision` 应取本次程序提交。
+
+```powershell
+$revision = git log -1 --format=%h -- desktop scripts packages package.json package-lock.json docs/desktop.zh-CN.md
+$env:CATIDLE_OUTPUT = "daily-$revision"
+$target = Join-Path 'dist' $env:CATIDLE_OUTPUT
+if (Test-Path -LiteralPath $target) { throw '请为本次验证选用空目录' }
+npm run build
+if ($LASTEXITCODE) { throw '构建失败' }
+npm run verify:release
+if ($LASTEXITCODE) { throw '校验失败' }
+$zip = Get-ChildItem -LiteralPath $target -Filter '*.zip' -File
+$base = Join-Path $env:TEMP ('CatIdle-check-' + [guid]::NewGuid())
+foreach ($mode in 'fresh', 'upgrade') {
+  $dir = Join-Path $base $mode
+  $work = Join-Path $dir 'run'
+  New-Item -ItemType Directory -Path $work | Out-Null
+  tar.exe -xf $zip.FullName -C $dir
+  if ($LASTEXITCODE) { throw '解压失败' }
+  $exe = Join-Path (Join-Path $dir $zip.BaseName) 'CatIdle.exe'
+  $flags = @('--pet-smoke', '--pet-integration')
+  if ($mode -eq 'upgrade') { $flags += '--pet-upgrade' }
+  $p = Start-Process -FilePath $exe -ArgumentList $flags -WorkingDirectory $work -WindowStyle Hidden -PassThru -Wait
+  if ($p.ExitCode) { throw '进程失败' }
+  $report = Get-Content -Raw -Encoding UTF8 (Join-Path $work 'smoke/result.json') | ConvertFrom-Json
+  if (!$report.passed -or !$report.companion.integration) { throw '缺少通过证据' }
+  $report
+}
+```
+
+核对两个工作目录的 `smoke/result.json`、升级断言、角色及便签截图。共享资源清单有改动时另在干净副本运行 `npm run build:web`，检查 `dist/site/` 无桌面文件或个人数据。此步骤仅做本地回归。
 
 ## 历史验证索引
 
