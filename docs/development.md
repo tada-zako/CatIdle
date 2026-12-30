@@ -159,9 +159,9 @@ if ($LASTEXITCODE) { throw '跨进程存储复测失败' }
 ## 维护者发布流程
 
 1. 确认 Git 提交身份和邮箱适合公开，检查源码、预览和模型的跟踪清单。不要附带私信、原插画、生产工程或本地配置。确认 [二创说明](../assets/models/README.md) 与发布用途一致。
-2. 在 GitHub 仓库的 Pages 设置中选择 GitHub Actions。主分支推送和拉取请求触发 [构建检查](../.github/workflows/check.yml)，不会发布。
-3. 核对 package.json、锁文件和 [版本说明](release.md)。推送与版本一致的标签（例如 `v0.7.0`）后，[Windows 工作流](../.github/workflows/release.yml) 会构建便携 ZIP 与 SHA256SUMS.txt 并创建草稿。检查文件和署名，确认主分支包含相同改动后再手动发布 Release。
-4. 若要更新演示页，另行通过 Actions 手动运行 [Deploy CatIdle demo](../.github/workflows/pages.yml)。它只部署静态目录，不上传桌面 ZIP。若同版本 Release 还没有公开或缺少对应附件，网页会隐藏下载入口。发布附件后可以重新运行。
-5. 公开后核对站点的模型、交互、作者链接和下载，按约定把项目链接告知参考图作者 SHINO。
+2. 统一 package.json、锁文件、[桌宠指南](desktop.zh-CN.md)与[版本说明](release.md)里的版本。按上文从同一份源码构建并验证 Windows ZIP 和 SHA256SUMS.txt。确认分支合并未改变已测试的文件。
+3. 先推送 develop 时，可在 GitHub 创建草稿，目标指定已验证的完整提交号，附上这两个文件。也可以推送版本标签，由 [Windows 工作流](../.github/workflows/release.yml) 自动构建并创建草稿。同一版本只走一条路径，避免重复建稿。
+4. 核对草稿的目标、附件、校验值与署名，待主分支包含同样的改动再手动公开。拉取请求和主分支推送只触发[构建检查](../.github/workflows/check.yml)。
+5. 如需更新演示页，在 Pages 设置中选择 GitHub Actions，手动运行 [Deploy CatIdle demo](../.github/workflows/pages.yml)。它只部署静态内容，同版公开附件可用时才添加下载链接。部署后检查模型、互动、作者链接和下载。
 
 [GitHub Pages 工作流文档](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) · [GitHub Release 草稿](https://cli.github.com/manual/gh_release_create)
