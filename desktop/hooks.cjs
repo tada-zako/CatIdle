@@ -91,11 +91,14 @@ function readProject(project, global = false) {
 }
 function inspect(project, global) {
   if (project.unified) project = global
-  const commands = events.map((name) => ({
-    name,
-    command: commandFor(project.id, project.node),
-    state: 'missing',
-  }))
+  let command
+  try {
+    command = commandFor(project.id, project.node)
+  } catch {
+    // 解压位置变化后仍要允许打开设置并撤销原来的统一接入
+    return { install: 'unavailable', commands: [] }
+  }
+  const commands = events.map((name) => ({ name, command, state: 'missing' }))
   if ((project.node && !fs.existsSync(project.node)) || !fs.existsSync(project.path))
     return { install: 'unavailable', commands }
   try {
@@ -131,7 +134,7 @@ function updateHooks(project, id, enable, node) {
   const { dir, file, original, config } = readProject(project, !!node)
   if (enable && /["$%\x60!\r\n]/.test(helper)) throw Error('Unsafe command path')
   const tag = (node ? ' --catidle-unified ' : ' --catidle-v4 ') + id
-  const command = commandFor(id, node)
+  const command = enable ? commandFor(id, node) : undefined
   let found = false
   for (const name of events) {
     const groups = config.hooks[name] ?? []
