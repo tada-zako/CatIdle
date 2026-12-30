@@ -6,6 +6,14 @@
 
 ![Gemini 娘托腮趴在云端的 CatIdle 互动网页](docs/images/preview.zh.png)
 
+## 选择你的猫猫
+
+| 🐾 CatIdle Classic | ✨ CatIdle |
+| --- | --- |
+| **我只是想养一只猫猫。** | **我想养一只会记住我的猫猫。** |
+| 摸摸头，看她追着鼠标转，或是趴在桌角打盹。完全离线，打开就能玩。 | 她会主动找你搭话，记住你的小习惯，提醒你别忘了待办。还可以按需接入 AI 和 Codex。 |
+| [下载经典版 v0.3.0](https://github.com/tada-zako/CatIdle/releases/tag/v0.3.0) | [查看发布列表](https://github.com/tada-zako/CatIdle/releases) · v0.7.0 及后续版本 |
+
 ## 在 Windows 上使用
 
 从 [Releases](https://github.com/tada-zako/CatIdle/releases) 下载 Windows x64 ZIP，完整解压后双击 `CatIdle.exe`。猫猫会出现在主屏右下角。便携版未签名，离线互动和便签无需安装 Node.js 或配置 API。

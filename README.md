@@ -6,6 +6,14 @@
 
 ![Gemini-chan resting on clouds in CatIdle’s interactive demo](docs/images/preview.png)
 
+## Choose your companion
+
+| 🐾 CatIdle Classic | ✨ CatIdle |
+| --- | --- |
+| **I just want a cat on my desktop.** | **I want a cat who remembers me.** |
+| Pet her, watch her chase your cursor, or let her nap in the corner. Fully offline, with no setup. | Set reminders, choose how often she stops by, and edit what she remembers. AI replies and Codex integration are optional. |
+| [Download Classic v0.3.0](https://github.com/tada-zako/CatIdle/releases/tag/v0.3.0) | [Browse releases](https://github.com/tada-zako/CatIdle/releases) · v0.7.0 and later |
+
 ## Using on Windows
 
 Download the Windows x64 ZIP from [Releases](https://github.com/tada-zako/CatIdle/releases), extract the entire folder and run `CatIdle.exe`. Gemini-chan starts at the bottom right. The portable build is unsigned. It works offline without an API key or a separate Node.js installation.
