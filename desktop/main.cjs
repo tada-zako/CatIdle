@@ -332,10 +332,12 @@ async function start() {
   refresh()
   pointerPolicy()
   ipcMain.handle('init', (e) =>
-    e.sender === win.webContents ? { ...s, smoke, insets: frame.insets } : null,
+    e.sender === win.webContents && e.senderFrame === e.sender.mainFrame
+      ? { ...s, smoke, insets: frame.insets }
+      : null,
   )
   ipcMain.on('pet', (event, action, val) => {
-    if (event.sender !== win.webContents) return
+    if (event.sender !== win.webContents || event.senderFrame !== event.sender.mainFrame) return
     switch (action) {
       case 'error':
         return fail(String(val))
@@ -355,7 +357,11 @@ async function start() {
         cursor()
         break
       case 'notice':
-        if (!s.pass && visible) companion.deck.action(val?.action, val?.rev)
+        if (!s.pass && visible && typeof val?.id === 'string')
+          companion.deck.action(val.action, val.rev, val.id)
+        break
+      case 'marker':
+        if (!s.pass && visible && typeof val === 'string') companion.deck.openMarker(val)
         break
       case 'hover':
         hover = !!val

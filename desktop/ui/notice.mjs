@@ -4,7 +4,7 @@ export function mountNotice(insets, show) {
   const actions = get('footer')
   let page
   function act(action) {
-    if (page) window.desktop.send('notice', { action, rev: page.rev })
+    if (page) window.desktop.send('notice', { action, rev: page.rev, id: page.id })
   }
   box.onpointerenter = () => act('enter')
   box.onpointerleave = () => act('leave')
@@ -36,6 +36,9 @@ export function mountNotice(insets, show) {
     page = next
     box.hidden = !page
     if (!page) return
+    requestAnimationFrame(() => {
+      if (page === next) act('shown')
+    })
     show(page.playCue ? page.cue : null)
     if (box.matches(':hover')) act('enter')
 
@@ -73,6 +76,15 @@ export function mountNotice(insets, show) {
       .join(' · ')
     actions.replaceChildren()
     if (expanded) {
+      position()
+      return
+    }
+    if (page.origin === 'reminder') {
+      if (page.canBack) add('back', '‹')
+      if (page.more) add('next', '▼')
+      add('list', '清单')
+      if (page.single) add('complete', '完成')
+      add('close', '知道了', true)
       position()
       return
     }
@@ -115,8 +127,24 @@ export function mountNotice(insets, show) {
     get('small').hidden = !keys.length
     get('small').textContent = keys.length ? '快捷键冲突，请点击操作' : ''
   })
+  const badges = document.getElementById('markers')
+  window.desktop.on('markers', (items) => {
+    badges.replaceChildren()
+    for (const { kind, id } of items) {
+      const button = document.createElement(kind === 'reminder' ? 'button' : 'span')
+      button.textContent = kind === 'reminder' ? '便签到期' : '周额度'
+      if (kind === 'reminder') button.onclick = () => window.desktop.send('marker', id)
+      badges.append(button)
+    }
+  })
   return {
     visible: () => !!page,
-    hit: (x, y) => !!page && box.contains(document.elementFromPoint(x, y)),
+    hit: (x, y) => {
+      const target = document.elementFromPoint(x, y)
+      return (
+        (!!page && box.contains(target)) ||
+        (target?.parentElement === badges && target.tagName === 'BUTTON')
+      )
+    },
   }
 }

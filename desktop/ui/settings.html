@@ -17,6 +17,12 @@
     </nav>
     <main>
       <section id="pet">
+        <label class="row"
+          ><span>陪伴 LLM 模式<small id="serviceHint"></small></span
+          ><input type="checkbox" id="llm"
+        /></label>
+        <button data-panel="service" id="dailyConfigure">去配置模型服务 ›</button>
+        <p id="scopeHint"></p>
         <h2>猫猫的性格</h2>
         <div class="modes">
           <label><input type="radio" name="style" value="sweet" checked />乖巧</label>
@@ -43,7 +49,7 @@
           ><input type="checkbox" id="auto"
         /></label>
         <label class="row"
-          ><span>启动时打招呼<small>每天最多一次，仅用本地台词</small></span
+          ><span>每日问候<small>每天最多一次</small></span
           ><input type="checkbox" id="greet"
         /></label>
         <details>
@@ -125,8 +131,11 @@
           <button id="openLog">请求记录 ›</button>
         </div>
         <p id="recent"></p>
-        <h2>预测服务</h2>
-        <p>兼容 Chat Completions。每个工作目录单独授权。</p>
+        <h2>模型服务</h2>
+        <p>
+          兼容 Chat
+          Completions。陪伴模式和项目独立授权。发送前会遮盖已配置的密钥、常见鉴权串和系统路径，无法可靠识别任意未知密钥。
+        </p>
         <label class="field"
           >完整地址<input
             type="url"
@@ -138,7 +147,7 @@
           >模型名称<input id="model" maxlength="150" placeholder="服务提供的模型 ID"
         /></label>
         <p id="changed" class="warn" hidden>
-          更改地址会清除旧密钥，并关闭所有目录的外发。保存后请重新授权。
+          更改地址会清除旧密钥，关闭陪伴模式、便签正文与所有项目外发。保存后请重新授权。
         </p>
         <div class="group">
           <h3>API 密钥</h3>
@@ -163,11 +172,19 @@
           <button id="clearLog" class="danger">清空全部</button>
         </div>
         <label class="row"
-          ><span>记录调用情况<small>仅本次运行最近 100 轮，不保存正文。关闭即清空。</small></span
+          ><span>记录调用情况<small>本次运行最近 100 次事件，不保存正文。关闭即清空。</small></span
           ><input type="checkbox" id="logging"
         /></label>
         <div class="filters">
           <select id="projectFilter" aria-label="项目"></select>
+          <select id="sourceFilter" aria-label="来源">
+            <option value="">全部来源</option>
+            <option value="codex">Codex</option>
+            <option value="idle">主动搭话</option>
+            <option value="wheel">轮盘互动</option>
+            <option value="greeting">每日问候</option>
+            <option value="reminder">便签到期</option>
+          </select>
           <select id="phaseFilter" aria-label="状态">
             <option value="all">全部</option>
             <option value="started">已发起</option>

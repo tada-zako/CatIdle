@@ -79,6 +79,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
           if (!signal.aborted) report(cfg.project.id, { generation, detail })
         },
       }),
+    markers: (items) => send('markers', items),
     render(page) {
       const changed = !!active !== !!page
       active = page
@@ -90,6 +91,12 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       shortcuts()
       if (changed) menuChanged?.()
     },
+  })
+  const daily = require('./daily.cjs').daily({
+    config: prefs.get,
+    history,
+    deck,
+    secret: prefs.secret,
   })
   function shortcuts() {
     const prefix = prefs.get().keys
@@ -137,14 +144,20 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
 
   let prior
   function restart(resetId) {
-    stop?.()
-    stop = null
-    failed = false
     const next = prefs.get()
     const { projects } = next
-    const changed =
+    const reroute =
       !prior ||
-      ['url', 'model', 'cipher', 'predict', 'style', 'detail'].some((k) => prior[k] !== next[k])
+      resetId ||
+      prior.global?.id !== next.global?.id ||
+      JSON.stringify(prior.projects) !== JSON.stringify(projects)
+    const changed =
+      !prior || ['url', 'model', 'cipher', 'predict', 'detail'].some((k) => prior[k] !== next[k])
+    if (prior) {
+      const service = ['url', 'model', 'cipher'].some((k) => prior[k] !== next[k])
+      if (service || (prior.llm && !next.llm)) daily.cancel(() => true, true)
+      else if (prior.todoText && !next.todoText) daily.cancel((e) => e.source === 'reminder', true)
+    }
     const affected = (id) => {
       if (changed || id === resetId || !id) return true
       const p = projects.find((p) => p.id === id),
@@ -154,6 +167,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         !old ||
         p.enabled !== old.enabled ||
         p.share !== old.share ||
+        p.prompt !== old.prompt ||
         p.unified !== old.unified
       )
     }
@@ -176,6 +190,11 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         report(p.id, { generation: 'idle' })
     }
     prior = next
+    shortcuts()
+    if (!reroute) return
+    stop?.()
+    stop = null
+    failed = false
     if (projects.some((p) => p.enabled))
       stop = listen(
         data,
@@ -402,6 +421,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     open,
     onReady,
     deck,
+    daily,
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,
     fixture: smoke ? { prefs, restart, history } : null,
@@ -413,11 +433,13 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     },
     visible(value) {
       visible = value
+      if (!value) daily.cancel((e) => e.source !== 'reminder')
       deck.visible(value)
     },
     dispose() {
       stop?.()
       visible = false
+      daily.cancel()
       deck.clear()
     },
   }

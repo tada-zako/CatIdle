@@ -161,7 +161,7 @@ canvas:active {
   text-overflow: ellipsis;
   padding: 1px 2px;
 }
-#notice [data-action='close'] {
+#notice > [data-action='close'] {
   position: absolute;
   top: 5px;
   right: 5px;
@@ -263,3 +263,25 @@ canvas:active {
   font-size: 11px;
   line-height: 14px;
 }
+#markers {
+  position: absolute;
+  top: calc(var(--above, 0px) + 102px);
+  left: 6px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+#markers > * {
+  background: #fff0d8;
+  color: #743550;
+  border: 1px solid #ad6381;
+  border-radius: 11px;
+  padding: 4px 8px;
+  font: 600 12px/17px 'Microsoft YaHei UI';
+}
+#markers button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+#markers button:hover { background: #ffdfb6 }

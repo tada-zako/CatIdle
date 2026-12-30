@@ -7,6 +7,10 @@ const defaults = {
   version: 2,
   projects: [],
   style: 'sweet',
+  llm: false,
+  todoText: false,
+  quota: false,
+  frequency: 'low',
   predict: true,
   keys: '',
   auto: true,
@@ -39,14 +43,32 @@ function decode(value) {
   const auto = version === 1 ? true : value.auto
   const projects = version === 2 ? value.projects : value.project === null ? [] : [value.project]
   const { detail = 'auto', greet = false, greeted = '', logging = true } = value
+  const { llm = false, todoText = false, quota = false, frequency = 'low' } = value
   if (
+    ![llm, todoText, quota].every((v) => typeof v === 'boolean') ||
+    !['off', 'low', 'medium', 'high'].includes(frequency) ||
     !['auto', 'brief'].includes(detail) ||
     typeof greet !== 'boolean' ||
     typeof logging !== 'boolean' ||
     typeof greeted !== 'string'
   )
     throw Error('Invalid preferences')
-  const base = { style, predict, keys, auto, url, model, detail, greet, greeted, logging }
+  const base = {
+    style,
+    predict,
+    keys,
+    auto,
+    url,
+    model,
+    detail,
+    greet,
+    greeted,
+    logging,
+    llm,
+    todoText,
+    quota,
+    frequency,
+  }
   checkBase(base)
   if (!Array.isArray(projects)) throw Error('Invalid projects')
   const ids = new Set(),
@@ -62,7 +84,7 @@ function decode(value) {
       throw Error('Invalid global installation')
     base.global = { id: global.id, path: global.path, node: global.node }
   }
-  const roots = projects.map(({ id, path: folder, enabled, share, unified }) => {
+  const roots = projects.map(({ id, path: folder, enabled, share, prompt = false, unified }) => {
     if (unified && (!global || unified !== true)) throw Error('Invalid root mode')
     const canonical = keyFor(folder)
     if (
@@ -72,12 +94,20 @@ function decode(value) {
       paths.has(canonical) ||
       typeof enabled !== 'boolean' ||
       typeof share !== 'boolean' ||
+      typeof prompt !== 'boolean' ||
       (share && (!url || !model.trim()))
     )
       throw Error('Invalid root')
     ids.add(id)
     paths.add(canonical)
-    return { id, path: folder, enabled, share, ...(unified ? { unified: true } : {}) }
+    return {
+      id,
+      path: folder,
+      enabled,
+      share,
+      prompt: enabled && share && prompt,
+      ...(unified ? { unified: true } : {}),
+    }
   })
   return { version: 2, ...base, cipher, projects: roots }
 }
@@ -121,10 +151,16 @@ function preferences(data, storage, write = atomic) {
       if (
         typeof p?.enabled !== 'boolean' ||
         typeof p.share !== 'boolean' ||
+        (p.prompt !== undefined && typeof p.prompt !== 'boolean') ||
         Object.hasOwn(p, 'path')
       )
         throw Error('Invalid root update')
-      return { ...root, enabled: p.enabled, share: !changed && p.share }
+      return {
+        ...root,
+        enabled: p.enabled,
+        share: !changed && p.share,
+        prompt: !changed && (p.prompt ?? root.prompt),
+      }
     })
     let cipher = changed || forget ? '' : state.cipher
     if (key.trim()) {
@@ -135,6 +171,10 @@ function preferences(data, storage, write = atomic) {
       ...state,
       detail: input.detail ?? state.detail,
       greet: input.greet ?? state.greet,
+      llm: changed && state.url ? false : (input.llm ?? state.llm),
+      todoText: !changed && !!url && (input.todoText ?? state.todoText),
+      quota: input.quota ?? state.quota,
+      frequency: input.frequency ?? state.frequency,
       projects: roots,
       style,
       predict,

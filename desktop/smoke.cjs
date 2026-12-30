@@ -273,6 +273,31 @@ module.exports = async ({
     await wait(100)
     assert.match(await noticeText(), /已暂存，未发送/)
     await verify('saved')
+    const dueId = 'due-' + h
+    let shown = 0
+    companion.deck.offer({
+      kind: 'reminder',
+      id: dueId,
+      single: true,
+      result: {
+        mode: 'bubble',
+        beats: [{ text: '到点啦，记得给薄荷浇水。', cue: 'nod' }],
+        suggestions: [],
+      },
+      onShown: () => shown++,
+    })
+    await wait(100)
+    assert.match(await noticeText(), /已暂存/)
+    assert.equal(shown, 0)
+    await capture(win, 'daily-' + dpi + '-' + h + '-marker')
+    await run("document.querySelector('#markers button').click()")
+    await wait(160)
+    assert.match(await noticeText(), /薄荷/)
+    await capture(win, 'daily-' + dpi + '-' + h + '-reminder')
+    assert.equal(shown, 1)
+    await click('close')
+    assert.match(await noticeText(), /已暂存/)
+    assert.deepEqual(mover.bounds(), native)
     if (h === 196) {
       await run("document.querySelector('#notice .message').textContent='验'.repeat(45)")
       await wait(100)

@@ -34,6 +34,7 @@ const address = () => {
 }
 const changed = () => address() !== saved.url
 const fields = () => ({
+  llm: $('llm').checked,
   detail: $('detail').value,
   greet: $('greet').checked,
   style: style(),
@@ -51,7 +52,7 @@ function dirty() {
   return (
     v.key ||
     v.forget ||
-    ['detail', 'greet', 'style', 'predict', 'keys', 'auto', 'model', 'url'].some(
+    ['llm', 'detail', 'greet', 'style', 'predict', 'keys', 'auto', 'model', 'url'].some(
       (k) => v[k] !== saved[k],
     ) ||
     roots.some(
@@ -64,6 +65,15 @@ function hint(message, error = false) {
   output.classList.toggle('warn', error)
 }
 function sync() {
+  const configured = saved.url && saved.model && !changed()
+  $('serviceHint').textContent = configured
+    ? new URL(saved.url).host + ' · ' + saved.model + '，调用可能产生费用'
+    : '尚未配置，将使用本地台词'
+  $('dailyConfigure').hidden = !!configured
+  $('llm').disabled = !!saved.url && changed()
+  $('scopeHint').textContent = $('llm').checked
+    ? '轮盘、搭话、问候和到期提醒会使用人设、近期互动或相关记忆。提醒只发时间、重要程度和数量。'
+    : '日常互动使用本地台词。Codex 由项目单独授权。'
   $('line').textContent = saved.previews[style()][0]
   $('shortcuts').hidden = !$('keys').value
   $('changed').hidden = !changed() || !saved.url
@@ -181,7 +191,7 @@ function load(value, preserve) {
   for (const s of value.statuses) statuses.set(s.rootId, s)
   if (!preserve) {
     for (const k of ['url', 'keys', 'model', 'detail']) $(k).value = value[k]
-    for (const k of ['auto', 'predict', 'greet']) $(k).checked = value[k]
+    for (const k of ['auto', 'predict', 'greet', 'llm']) $(k).checked = value[k]
     for (const e of document.querySelectorAll('[name=style]')) e.checked = e.value === value.style
     keyMode = 'keep'
     $('key').value = ''
@@ -283,6 +293,7 @@ document.oninput = (e) => {
   if (e.target.closest('#history')) return
   if (e.target === $('url')) {
     if (changed()) for (const p of roots) p.share = false
+    if (changed() && saved.url) $('llm').checked = false
     keyMode = 'keep'
     $('key').value = ''
   }
