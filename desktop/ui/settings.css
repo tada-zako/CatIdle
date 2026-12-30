@@ -133,7 +133,8 @@ p {
 #personaLength {
   margin-left: auto;
 }
-#persona {
+#persona,
+#memoryText {
   display: block;
   margin: 10px 0 4px;
   width: 100%;
@@ -372,4 +373,77 @@ footer {
 }
 #checkRoot {
   margin-bottom: 10px;
+}
+.pocket {
+  background: #f5f0fc;
+  border-radius: 13px;
+  padding: 11px 13px;
+  margin: 10px 0 14px;
+  font-weight: 600;
+}
+.pocket button {
+  background: #fff;
+}
+#memoryInfo,
+#lastSummary {
+  overflow-wrap: anywhere;
+}
+#lastSummary {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 13px;
+}
+#layers {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 12px;
+}
+#layers button {
+  flex: 1;
+  padding: 8px 2px;
+}
+#layers [aria-pressed='true'],
+#saveMemory,
+#confirmMemory {
+  background: var(--iris);
+  color: white;
+}
+#memoryScope {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+#memoryError {
+  font-size: 12px;
+  margin-block: 6px;
+}
+#memoryStatus:not(:empty) {
+  display: block;
+  margin-top: 8px;
+}
+#memories article {
+  padding: 12px 1px;
+  border-bottom: 1px solid var(--rule);
+}
+#memories p {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 14px;
+}
+#memories button {
+  font-size: 12px;
+  padding: 4px 9px;
+  margin-right: 5px;
+}
+#memories .moment {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#memories .moment p {
+  margin: 0;
+}
+#memoryText {
+  max-height: 160px;
+  resize: vertical;
+  margin-bottom: 8px;
 }

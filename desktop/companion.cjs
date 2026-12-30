@@ -307,6 +307,19 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     )
       return
     if (op === 'get') return view()
+    if (op === 'memory') return memory.view()
+    if (op === 'manageMemory') {
+      if (busy) return { problem: '请等设置保存完成。' }
+      try {
+        memory.change(input)
+        deck.revoke()
+        daily.cancel((e) => e.source !== 'reminder')
+        daily.cancel((e) => e.source === 'reminder', true)
+        return memory.view()
+      } catch (error) {
+        return { ...memory.view(), problem: error.public || '记忆修改失败，请重新查看。' }
+      }
+    }
     if (op === 'history') return history.view()
     if (op === 'clearHistory') {
       history.clear()

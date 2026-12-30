@@ -134,6 +134,7 @@ function summary(p, s) {
 }
 function list() {
   const p = current()
+  memories.summary()
   const unified = !!saved.global
   $('home').textContent = (saved.global?.path || saved.home) + '/hooks.json'
   $('globalState').textContent = unified
@@ -227,6 +228,7 @@ function load(value, preserve) {
   list()
   sync()
   logs.refresh()
+  memories.refresh()
 }
 api.onStatus((s) => {
   if (!statuses.has(s.rootId)) return
@@ -313,7 +315,7 @@ for (const [id, mode] of [
     if (keyMode === 'replace') $('key').focus()
   }
 document.oninput = (e) => {
-  if (e.target.closest('#history')) return
+  if (e.target.closest('#history,#memory')) return
   if (e.target === $('url')) {
     if (changed()) for (const p of roots) p.share = false
     if (changed() && saved.url) $('llm').checked = false
@@ -325,6 +327,8 @@ document.oninput = (e) => {
   edited()
 }
 import { mountHistory } from './history.mjs'
+import { mountMemory } from './memory.mjs'
+const memories = mountMemory(api, () => roots, current, compact)
 const logs = mountHistory(
   api,
   () => roots,

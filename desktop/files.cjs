@@ -3,6 +3,7 @@ module.exports = {
   'desktop/ui/settings.html': 'text/html',
   'desktop/ui/settings.css': 'text/css',
   'desktop/ui/history.mjs': 'text/javascript',
+  'desktop/ui/memory.mjs': 'text/javascript',
   'desktop/ui/settings.mjs': 'text/javascript',
   'desktop/ui/notice.mjs': 'text/javascript',
   'desktop/ui/wheel.mjs': 'text/javascript',

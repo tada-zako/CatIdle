@@ -132,6 +132,7 @@ module.exports = async function ({
     await wait(180)
     assert.equal(calls, 1)
     assert.match(await noticeText(), /测试摘要/)
+    await run("document.querySelector('#notice').dispatchEvent(new PointerEvent('pointerenter'))")
 
     assert.equal(win.isFocused(), false)
     assert.ok(initial && initial === foreground(), 'Foreground window changed during notification')
@@ -141,6 +142,52 @@ module.exports = async function ({
     settings = await open()
     await wait(240)
     assert.match(await read(), /Stop.*摘要已生成/)
+    assert.match(await ui("document.getElementById('lastSummary').textContent"), /测试摘要/)
+    await ui("document.getElementById('projectMemory').click()")
+    await wait(120)
+    assert.match(await ui("document.getElementById('memories').innerText"), /测试摘要/)
+    const shot = async (name) => {
+      await settings.webContents.capturePage(undefined, { stayHidden: true })
+      await wait(100)
+      const frame = await settings.webContents.capturePage(undefined, { stayHidden: true })
+      fs.writeFileSync(
+        path.resolve('smoke', 'daily-' + (await run('devicePixelRatio')) + '-' + name + '.png'),
+        frame.toPNG(),
+      )
+    }
+    const press = async (selector) => {
+      await ui(`document.querySelector('${selector}').click()`)
+      await wait(100)
+    }
+    await shot('project-memory')
+    await press('[data-memory=edit]')
+    await ui(
+      "document.getElementById('memoryText').value='修正过的项目总结。\\n第二段，保留标点！'",
+    )
+    await press('#saveMemory')
+    assert.equal(
+      (await ui('window.preferences.memory()')).summaries[0].summary,
+      '修正过的项目总结。\n第二段，保留标点！',
+    )
+    await press('[data-memory=delete]')
+    await press('#confirmMemory')
+    assert.equal((await ui('window.preferences.memory()')).summaries.length, 0)
+    await press('[data-layer=notes]')
+    await press('#addMemory')
+    await ui("document.getElementById('memoryText').value='喜欢先听结论'")
+    await press('#saveMemory')
+    await shot('preferences')
+    assert.equal((await ui('window.preferences.memory()')).notes[0].text, '喜欢先听结论')
+    await press('[data-layer=recent]')
+    assert.ok((await ui('window.preferences.memory()')).recent.length > 0)
+    await shot('recent')
+    const todos = fs.readFileSync(path.join(data, 'todos.json'), 'utf8')
+    await press('#forgetLayer')
+    await press('#confirmMemory')
+    assert.equal((await ui('window.preferences.memory()')).recent.length, 0)
+    assert.equal(fs.readFileSync(path.join(data, 'todos.json'), 'utf8'), todos)
+    assert.equal((await ui('window.preferences.history()')).rows.length, 1)
+    await press('#memoryReturn')
     await ui("document.querySelector('#projectLog').click()")
     await wait(120)
     const snapshot = await ui('window.preferences.history()')
@@ -153,6 +200,7 @@ module.exports = async function ({
       "document.querySelector('#phaseFilter').value='error';document.querySelector('#phaseFilter').dispatchEvent(new Event('change'))",
     )
     assert.match(await ui("document.querySelector('#records').innerText"), /没有符合/)
+    await run("document.querySelector('#notice').dispatchEvent(new PointerEvent('pointerleave'))")
     await click('next')
     assert.match(await noticeText(), /<em>纯文本<\/em>/)
     assert.equal(await run("document.querySelector('#notice em')===null"), true)

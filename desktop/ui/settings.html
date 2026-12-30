@@ -30,6 +30,10 @@
           placeholder="平时怎么称呼你，喜欢怎样的语气？"
         ></textarea>
         <p id="personaHelp">日常与 Codex 口述共用。保存后下次生成生效，离线使用预设台词。</p>
+        <div class="group pocket">
+          <span>记忆<small id="memoryInfo">近期互动、项目总结与长期记忆</small></span>
+          <button id="openMemory">查看与修正 ›</button>
+        </div>
         <label class="row"
           ><span>陪伴 LLM 模式<small id="serviceHint"></small></span
           ><input type="checkbox" id="llm"
@@ -127,6 +131,17 @@
           <p id="scope">
             外发涵盖该根目录会话的整段最终回复，最多取末尾 6000 字符，可能包含其他目录的私密内容。
           </p>
+          <div class="pocket">
+            <div class="group">
+              <h3>上次进度</h3>
+              <button id="projectMemory">查看项目记忆 ›</button>
+            </div>
+            <p id="lastSummary"></p>
+            <small
+              >允许发送最终回复后，会保存最近 30 次总结，后续请求带最近 3
+              次。停用或换服务后不再使用对应记录。</small
+            >
+          </div>
           <details id="diagnostics">
             <summary>诊断详情</summary>
             <p id="status"></p>
@@ -142,6 +157,38 @@
           <button id="switchMode"></button><button id="projectLog">查看此项目记录</button>
           <button class="danger" id="detach">撤销此目录接入</button>
         </div>
+      </section>
+      <section id="memory" hidden>
+        <div class="group">
+          <button id="memoryReturn" data-panel="pet">‹ 陪伴</button>
+          <h2>记忆</h2>
+          <button id="forgetLayer" class="danger">清空本层</button>
+        </div>
+        <div id="layers">
+          <button data-layer="recent">近期互动</button>
+          <button data-layer="summaries">项目总结</button>
+          <button data-layer="notes">长期记忆</button>
+        </div>
+        <select id="memoryScope" aria-label="记忆范围"></select>
+        <p id="memoryRule"></p>
+        <div id="memoryError" class="warn" role="alert"></div>
+        <button id="reloadMemory" hidden>恢复文件后重新载入</button>
+        <button id="addMemory">＋ 写一条通用偏好</button>
+        <div id="memoryEdit" class="pocket" hidden>
+          <label for="memoryText" id="memoryLabel"></label>
+          <textarea id="memoryText" rows="4"></textarea>
+          <div class="group">
+            <button id="cancelEdit">取消</button><button id="saveMemory">保存记忆</button>
+          </div>
+        </div>
+        <div id="verifyMemory" class="pocket" hidden>
+          <p id="memoryQuestion"></p>
+          <div class="group">
+            <button id="cancelMemory">取消</button><button id="confirmMemory">确认</button>
+          </div>
+        </div>
+        <output id="memoryStatus" role="status"></output>
+        <div id="memories"></div>
       </section>
       <section id="service" hidden>
         <div class="group">
