@@ -355,6 +355,34 @@ module.exports = async function ({
     assert.equal(companion.hasNotice(), false)
     assert.ok(await run("document.querySelector('#notice').hidden"))
     assert.equal(current().recent.length, 0)
+    report.recall = await require('./recall-smoke.cjs')({
+      app: () => companion,
+      restart: () => {
+        companion = restartCompanion()
+      },
+      configure,
+      send,
+      page,
+      current,
+      history,
+      elapsed,
+      rootIds,
+      base,
+      date,
+      dir,
+      url,
+      calls,
+      route: (fn) => {
+        route = fn
+      },
+      answer,
+      run,
+      win,
+      click,
+      capture,
+      until,
+    })
+    assert.deepEqual(errors, [])
     console.log('Daily cross', JSON.stringify(report))
     return report
   } finally {

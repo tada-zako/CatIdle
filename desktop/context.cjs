@@ -20,10 +20,10 @@ function companionPrompt(source) {
     '只有明确的稳定偏好或重要节点才可额外返回 preference 或 milestone 短字符串。不要把当前动作写成长期偏好。',
   ].join('\n')
 }
-function fields(config, event, key) {
+function fields(config, event, key, hide = (v) => v) {
   const { source } = event
   const { moments = [], notes = [], summaries = [] } = config.context ?? {}
-  const scrub = (s) => clean(s, key)
+  const scrub = (s) => clean(hide(s, key), key)
   const data = { persona: scrub(config.persona), source }
   if (source === 'wheel' && moments.at(-1)?.event !== actions[event.action])
     data.action = actions[event.action]
@@ -46,13 +46,19 @@ function fields(config, event, key) {
     }))
   }
   if (source === 'codex') {
-    const result = clipped(event.text, 6000, true, key, !!config.truncated)
+    const result = clipped(hide(event.text, key), 6000, true, key, !!config.truncated)
     data.project = scrub(config.project.alias || '当前项目')
     data.summaries = summaries.slice(-3).map(scrub)
     data.final = result.text
     if (result.truncated) data.finalTruncated = true
     if (config.project.prompt && config.question) {
-      const question = clipped(config.question, 4000, false, key, !!config.questionTruncated)
+      const question = clipped(
+        hide(config.question, key),
+        4000,
+        false,
+        key,
+        !!config.questionTruncated,
+      )
       data.question = question.text
       if (question.truncated) data.questionTruncated = true
     }

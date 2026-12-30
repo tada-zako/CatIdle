@@ -240,7 +240,7 @@ async function once(config, event, fallback, signal, secret, options, record) {
   async function request() {
     const key = await secret?.()
     limit.throwIfAborted()
-    data = fields(config, event, key)
+    data = fields(config, event, key, secret?.hide)
     record('context', {
       memories:
         (data.moments?.length ?? 0) + (data.notes?.length ?? 0) + (data.summaries?.length ?? 0),
@@ -275,8 +275,9 @@ async function once(config, event, fallback, signal, secret, options, record) {
       }
     }
     if (result.mode !== 'quiet') {
-      for (const b of result.beats) b.text = clean(b.text, key)
-      result.suggestions = result.suggestions.filter((s) => clean(s, key) === s)
+      const safe = (text) => clean(secret?.hide?.(text, key) ?? text, key)
+      for (const b of result.beats) b.text = safe(b.text)
+      result.suggestions = result.suggestions.filter((s) => safe(s) === s)
       if (config.context?.ticket) {
         const optional = extracted(value, data, key)
         if (!codex) result.memory = optional

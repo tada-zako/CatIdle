@@ -214,6 +214,24 @@ module.exports = async ({
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
   }
   const dpi = await run('window.devicePixelRatio')
+  const checkCross = () =>
+    require('./cross-smoke.cjs')({
+      companion,
+      restartCompanion,
+      win,
+      mover,
+      config,
+      run,
+      click,
+      noticeText,
+      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
+    })
+  if (companion.integration && process.argv.includes('--pet-cross-only')) {
+    const cross = await checkCross()
+    fs.writeFileSync(path.join(out, 'cross.json'), JSON.stringify(cross, null, 2))
+    app.quit()
+    return
+  }
   if (!app.isPackaged && process.argv.includes('--pet-menu'))
     await require('../scripts/menu-preview.cjs')(menu, win, out, dpi)
   const shoot = (w, name) => capture(w, 'v05-' + dpi + '-' + name)
@@ -605,17 +623,7 @@ module.exports = async ({
     report.companion.integration = true
     report.companion.gatewayCalls = integration.calls
     report.quota = integration.quota
-    report.cross = await require('./cross-smoke.cjs')({
-      companion,
-      restartCompanion,
-      win,
-      mover,
-      config,
-      run,
-      click,
-      noticeText,
-      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
-    })
+    report.cross = await checkCross()
   }
   console.log(report.companion)
   resize(440)

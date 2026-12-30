@@ -12,7 +12,7 @@ import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { generate, companionReply } from '../desktop/generate.cjs'
 import { history } from '../desktop/history.cjs'
-import { clean, clipped } from '../desktop/privacy.cjs'
+import { clean, clipped, retiredKeys } from '../desktop/privacy.cjs'
 
 const signal = () => new AbortController().signal
 const secret = () => 'Imaginary.375'
@@ -124,6 +124,12 @@ test('C0 全部来源先去凭据和绝对路径再裁剪，普通问题与网�
     'file:///C:/PrivateDir/cat',
     'file://localhost/home/PrivateDir/cat',
     '"C:\\Program Files\\PrivateDir\\cat.txt"',
+    'C:\\Program Files (x86)\\PrivateDir\\cat.txt',
+    '%APPDATA%\\App Data\\PrivateDir\\cat.txt',
+    'file:///D:/My Work/PrivateDir/cat.txt',
+    '\\\\server\\Shared Drive\\PrivateDir\\cat.txt',
+    'D:/Demo/Imaginary.375/PrivateDir/cat.txt',
+    '/home/me/Folder With Spaces/PrivateDir/cat.txt',
     'Bearer PrivateDir',
     'Authorization: Basic PrivateDir',
     'x-api-key: PrivateDir',
@@ -139,6 +145,15 @@ test('C0 全部来源先去凭据和绝对路径再裁剪，普通问题与网�
   }
   const normal = '把图 A/B 和 1/3 解释给我，API Key 缺失时怎么办？https://example.invalid/guide'
   assert.equal(clean(normal), normal)
+  for (const hint of [
+    'A/B',
+    'or A/B',
+    '1/3',
+    'https://example.invalid/guide',
+    '换个说法解释给我',
+  ]) {
+    assert.equal(clean('E:/Program Files/PrivateDir/cat.txt ' + hint), '[路径] ' + hint)
+  }
   assert.equal(clean('<em>纯文本</em> 检查结果。'), '<em>纯文本</em> 检查结果。')
   const text = '甲'.repeat(3996) + 'Imaginary.375' + '乙'.repeat(5996)
   for (const [n, tail] of [
@@ -150,6 +165,18 @@ test('C0 全部来源先去凭据和绝对路径再裁剪，普通问题与网�
     assert.doesNotMatch(value, /Imag|\.375/)
     assert.equal(Array.from(value).length, n)
   }
+})
+test('X9 同次运行撤回的密钥不能换个服务再发，重叠片段、中文和相邻值也遮盖', () => {
+  const masks = retiredKeys()
+  masks.retire('Old.Sample.77')
+  masks.retire('示例二')
+  const actual = masks.hide(
+    '保留 Old.Sample.777XYZ，示例二、Old.Sample.77Old.Sample.77',
+    'Old.Sample.777XYZ',
+  )
+  assert.equal(actual, '保留 [已隐去密钥]，[已隐去密钥]、[已隐去密钥][已隐去密钥]')
+  assert.equal(masks.hide('Old.Sample.78 A/B'), 'Old.Sample.78 A/B')
+  assert.equal(retiredKeys().hide('Old.Sample.77'), 'Old.Sample.77')
 })
 test('C0 仅四类事件可外发，提醒正文与历史按场景选取、控制字段无效', async (t) => {
   const { receipts, cfg } = await service(t)

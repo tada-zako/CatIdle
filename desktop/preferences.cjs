@@ -2,6 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { endpoint } = require('./generate.cjs')
+const { retiredKeys } = require('./privacy.cjs')
 const legacy = {
   sweet: '你在意对方，留心他能松口气的细节，也替他惦记没做完的事。轻声说，别泛泛鼓励。',
   imp: '你是爱发现反差的小恶魔。可以打趣菜单或自己的小脾气，别拿人的失误开玩笑。',
@@ -58,10 +59,7 @@ function decode(value) {
   const { detail = 'auto', greet = false, greeted = '', logging = true } = value
   const { llm = false, todoText = false, quota = false, frequency = 'low' } = value
   const serviceId = value.serviceId ?? (url ? 'legacy' : 'initial')
-  if (
-    typeof serviceId !== 'string' ||
-    !/^(initial|legacy|[a-f0-9-]{36})$/.test(serviceId)
-  )
+  if (typeof serviceId !== 'string' || !/^(initial|legacy|[a-f0-9-]{36})$/.test(serviceId))
     throw Error('Invalid service')
   if (
     ![llm, todoText, quota].every((v) => typeof v === 'boolean') ||
@@ -132,6 +130,13 @@ function decode(value) {
   return { version: 2, ...base, cipher, projects: roots }
 }
 function preferences(data, storage, write = atomic) {
+  const retired = retiredKeys()
+  async function secret() {
+    return state.cipher
+      ? (await storage.decryptStringAsync(Buffer.from(state.cipher, 'base64'))).result
+      : ''
+  }
+  secret.hide = retired.hide
   const file = path.join(data, 'companion.json')
   let state = defaults,
     invalid = false
@@ -182,6 +187,17 @@ function preferences(data, storage, write = atomic) {
         prompt: !changed && (p.prompt ?? root.prompt),
       }
     })
+    const replace = changed || forget || !!key.trim()
+    let previous
+    if (state.cipher && (replace || persona !== state.persona)) {
+      try {
+        previous = await secret()
+      } catch {
+        // 即使系统无法解密，也允许用户清除或替换失效的密钥
+        if (!replace) throw Error('Cannot check credentials')
+      }
+    }
+    const safePersona = retired.hide(persona, previous, key.trim())
     let cipher = changed || forget ? '' : state.cipher
     if (key.trim()) {
       if (!(await storage.isAsyncEncryptionAvailable())) throw Error('No encryption')
@@ -197,7 +213,7 @@ function preferences(data, storage, write = atomic) {
       frequency: input.frequency ?? state.frequency,
       projects: roots,
       serviceId: changed && state.url ? randomUUID() : state.serviceId,
-      persona,
+      persona: safePersona,
       predict,
       keys,
       auto,
@@ -205,6 +221,7 @@ function preferences(data, storage, write = atomic) {
       model,
       cipher,
     })
+    if (replace && previous && previous !== key.trim()) retired.retire(previous)
   }
   function change(project, projects, enable, global = state.global) {
     if (invalid) throw Error('Unavailable')
@@ -290,10 +307,7 @@ function preferences(data, storage, write = atomic) {
       return true
     },
     get: () => state,
-    secret: async () =>
-      state.cipher
-        ? (await storage.decryptStringAsync(Buffer.from(state.cipher, 'base64'))).result
-        : '',
+    secret,
   }
 }
 module.exports = { preferences }

@@ -97,6 +97,41 @@ const form = (p) => {
     projects: projects.map(({ id, enabled, share }) => ({ id, enabled, share })),
   }
 }
+test('X9 误贴密钥不会保存在人设，清除或更换后只在当前进程识别旧值', async (t) => {
+  for (const mode of ['forget', 'replace', 'endpoint']) {
+    const root = temp(t)
+    const token = 'Local.Fiction.887'
+    const engine = { ...storage, decryptStringAsync: async () => ({ result: token }) }
+    const p = preferences(root, engine)
+    await p.apply({
+      ...form(p),
+      url: 'http://127.0.0.1/first',
+      model: 'demo',
+      key: token,
+      persona: '叫我店长，' + token,
+    })
+    assert.equal(p.get().persona, '叫我店长，[已隐去密钥]')
+    const change =
+      mode === 'forget'
+        ? { forget: true }
+        : mode === 'replace'
+          ? { key: token + 'XYZ' }
+          : { url: 'http://127.0.0.1/second' }
+    await p.apply({
+      ...form(p),
+      persona: '不要再发 ' + token + (mode === 'replace' ? 'XYZ' : ''),
+      ...change,
+    })
+    assert.equal(p.view().hasKey, mode === 'replace')
+    assert.equal(p.secret.hide('请先看' + token + '谢谢'), '请先看[已隐去密钥]谢谢')
+    assert.equal(p.get().persona, '不要再发 [已隐去密钥]')
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(root, 'companion.json'), 'utf8'),
+      /Local\.Fiction|XYZ|tags|salt/,
+    )
+    if (mode !== 'replace') assert.equal(await p.secret(), '')
+  }
+})
 test('migrate v1 only on write, reject forged grants, switch endpoints, detach independently', async (t) => {
   const root = temp(t),
     file = path.join(root, 'companion.json'),
