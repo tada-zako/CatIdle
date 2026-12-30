@@ -1,6 +1,18 @@
 # 开发与验证
 
-接手新一轮开发时，先看[当前进度与试用目标](handoff.md)和[陪伴交互约定](companion.md)。本文记录已实现的模块与验证方式。
+当前为 v0.6 本地试用版的实现记录。日用候选版按 [根计划](../PLAN.md) 执行，未验收的功能不要提前写成已实现。优先从[续跑交接](handoff.md)找到下一项，再读对应模块。
+
+## 现在该看哪里
+
+| 需要 | 入口 |
+| --- | --- |
+| 目标、排除项、测试权限、停止条件 | [PLAN.md](../PLAN.md) 第 1～3、10 节 |
+| 用户如何和桌宠相处 | [陪伴交互约定](companion.md) |
+| 当前版本如何运行、接入或撤销 | [桌宠指南](desktop.zh-CN.md) |
+| 当前分支、完成证据和未解决项 | [交接表](handoff.md) |
+| 复查过去的结论 | 本文末尾历史索引，按需查阅 |
+
+本轮开发分支沿用 v0.6 成果，启动时不读取用户自己的桌宠数据做验证。下文为当前实现与可用命令，**不需要逐条执行历史实验**。
 
 ## 模块
 
@@ -68,16 +80,32 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 - 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，一轮按语义段和排版页浏览。小窗口优先按标点分屏，返回保持阅读位置。段落首次显示时才触发动效，触摸与循环优先。Auto 按可见页字数等待 2.6～8 秒，悬停和回看暂停。建议页不自动采纳。采纳只在内存暂存。没有生产回写通道。
 - v0.5.1 用 `petFrame` 在隐藏窗口创建时预留透明通知区，靠近屏幕顶边且下方空间足够时改在下方。设置文件只保留角色和语录区的基准坐标。气泡开合、翻页和暂存仅更新内容，此时调用 `setBounds` 会让旧画面短暂出现在新位置。缩放、复位或拖动后再根据基准区域重算边界，同时检查画布、命中、视线和透明穿透。快捷键仅在可用时注册，Tab 需气泡聚焦。
 
-### Windows 复测
+### 本次持续执行的验证路径
+
+- Windows x64、Node 24。先用 `node --test tests/story.test.mjs` 等直接相关测试定位问题。新增用例使用注入的时钟、随机数、临时存储和虚构输入。离线交互收包应为零。生成场景按服务器收包数对账。
+- `npm run smoke` 走 `--pet-smoke` 临时目录。新增设置、便签和记忆模块必须共用传入的临时目录，避免在模块导入时直接读写个人 AppData。启动真实主程序的 `npm start` 留给用户试用。设置中的重播属于固定演示，不能当成真实生成效果。
+- 集成测试用回环服务、临时快捷键和非激活测试窗口。测试完成释放窗口、注册、监听和定时器。保留 v0.6 的焦点、命中、录屏与缩放检查，加入 [C6 验收](../PLAN.md)的混合场景。截图只包含测试界面，证据留在 `smoke/` 等忽略目录。
+- `node scripts/probe-codex.mjs --unified` 是已存在的隔离统一入口检查。仅在触及接入路由且隔离环境满足时运行。默认命令末尾会执行共享写入实验，不作为本次常规验证。
+- `node scripts/probe-voice.mjs --offline` 仅打印演示，不会验证真实模型。无参数会访问回环 28147 端口。只有确认已有本地 Ollama、模型已装、无云端转发且使用虚构内容时才任选抽测，不取用个人配置。不得为测试新开收费服务。
+- 最终在源码外完整解压，使用包内程序 `--pet-smoke --pet-integration`。必要时增加隔离升级用例验证重启与旧配置。按实际程序提交记录证据。构建脚本会重写同名 ZIP 与 `dist/SHA256SUMS.txt`，保留用户原有产物，新产物使用独立位置。
+
+### Windows 复测命令
 
 - `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png` 和 `smoke/v06-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
 - `npm run smoke -- --pet-integration` 额外短暂显示非激活窗口，使用临时配置、回环 HTTP、独立目录、合成 Hook 输入和临时 Ctrl+Alt 组合键。测试时避免切窗。解压 ZIP 后在可写目录运行 `CatIdle.exe --pet-smoke --pet-integration` 并等待退出，检查工作目录的 `smoke/result.json`。
 - `npm run smoke -- --pet-integration --force-device-scale-factor=2 --pet-replay-frames` 还会把演示过程中收到的桌宠窗口合成帧保存到 `smoke/replay-*/`。不加 `--pet-replay-frames` 也会在集成测试中检查 Win32 窗口边界与模型下部不透明像素。前者捕捉窗口瞬移，后者检查半身截断。另用 196 和 344 高度核对开合与点击穿透。
-- `node scripts/probe-codex.mjs` 需要 Node 24、Codex CLI 和本机回环连接。独立 CODEX_HOME、临时目录和模拟 Responses 服务，仅给临时命令写入测试信任。先验证 A/B/C 的静态发现、线程加载与事件，再以两个客户端连接同一个带认证的本机测试服务。加 `--shared-only` 只做后半段。该脚本不打包。协议见 [App Server](https://developers.openai.com/codex/app-server/)，实测限制见[执行报告](execution-v0.6.md)。
-- 同一探针带 `--stop` 测试同步 Stop，`--unified` 测试临时用户级 Hook，`--cli` 测试独立 CLI 与模拟模型。CLI 适配器只在开发脚本里。源码冒烟用 `scripts/cue-probe.cjs` 测试单动作，未安装任何 Skill。测试窗口通过异步剪贴板替身验证写入，不触碰系统内容。
-- `node scripts/probe-voice.mjs --offline` 仅打印三种故事。去掉参数会把虚构样本送到固定本机端口 28147 的 Ollama 兼容服务，需预先有 gemma3:latest。测试时单独启动本地服务，关闭云端功能。
 
-## 维护者发布流程
+## 历史验证索引
+
+| 基线 | 适用证据 |
+| --- | --- |
+| v0.4 / v0.4.1 | [接入与双线程实验](execution-v0.4.md)，含路径匹配和安装诊断 |
+| v0.5 / v0.5.1 | [当时规范](plan-v0.5.md)和[执行报告](execution-v0.5.md)，多根、菜单、窗口回归。单句要求已由 v0.6 自适应口述替代 |
+| v0.6 | [当时规范](plan-v0.6.md)、[接入实验](integration-v0.6.md)、[执行报告](execution-v0.6.md)，含日志对账、口述、缩放、统一 Hook 和未开放的实验 |
+
+v0.6 旧探针 `--stop`、`--shared-only`、`--cli` 分别用于同步等待、共享线程写入与独立 CLI。它们只作历史证据。本次计划不以这些探针或安装 Skill 为验收条件。源码冒烟内置单动作替身可照常运行。
+
+## 维护者发布流程（本次本地交付不执行）
 
 1. 确认 Git 提交身份和邮箱适合公开，检查源码、预览和模型的跟踪清单。不要附带私信、原插画、生产工程或本地配置。确认 [二创说明](../assets/models/README.md) 与发布用途一致。
 2. 在 GitHub 仓库的 Pages 设置中选择 GitHub Actions。主分支推送和拉取请求触发 [构建检查](../.github/workflows/check.yml)，不会发布。
