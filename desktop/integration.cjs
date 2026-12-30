@@ -8,6 +8,7 @@ const { globalShortcut } = require('electron')
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 module.exports = async function ({
+  out,
   win,
   config,
   click,
@@ -156,7 +157,7 @@ module.exports = async function ({
       await wait(100)
       const frame = await settings.webContents.capturePage(undefined, { stayHidden: true })
       fs.writeFileSync(
-        path.resolve('smoke', 'daily-' + (await run('devicePixelRatio')) + '-' + name + '.png'),
+        path.join(out, 'daily-' + (await run('devicePixelRatio')) + '-' + name + '.png'),
         frame.toPNG(),
       )
     }
@@ -243,7 +244,7 @@ module.exports = async function ({
     await wait(160)
     const pic = await settings.webContents.capturePage(undefined, { stayHidden: true })
     fs.writeFileSync(
-      path.resolve('smoke', 'v06-' + (await run('devicePixelRatio')) + '-history.png'),
+      path.join(out, 'v06-' + (await run('devicePixelRatio')) + '-history.png'),
       pic.toPNG(),
     )
     await ui("document.querySelector('#clearLog').click()")

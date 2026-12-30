@@ -22,7 +22,14 @@ module.exports = async ({
   restartCompanion,
   ignoring,
 }) => {
-  const out = path.resolve('smoke')
+  const folder = process.env.CATIDLE_SMOKE_DIR || ''
+  if (
+    folder &&
+    (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(folder) ||
+      /^(?:con|nul|aux|prn|com\d|lpt\d)$/i.test(folder))
+  )
+    throw Error('无效的 CATIDLE_SMOKE_DIR 子目录名')
+  const out = path.resolve('smoke', folder)
   fs.mkdirSync(out, { recursive: true })
   const run = (code) => win.webContents.executeJavaScript(code)
   for (let i = 0; i < 100 && !ready(); i++) await wait(150)
@@ -656,6 +663,7 @@ module.exports = async ({
   report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
   if (companion.integration) {
     const integration = await require('./integration.cjs')({
+      out,
       win,
       config,
       click,

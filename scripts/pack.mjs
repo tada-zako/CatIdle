@@ -5,101 +5,38 @@ import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { NtExecutable, NtExecutableResource, Data, Resource } from 'resedit'
 import bitmap from '../desktop/icon.cjs'
+import {
+  appFiles,
+  checkArchive,
+  guide,
+  label,
+  locale,
+  manifest,
+  notices,
+  output as outputDir,
+  runtime,
+} from './portable-files.mjs'
 const require = createRequire(import.meta.url)
-const { version, name, productName, main, type } = require('../package.json')
-const files = require('../desktop/files.cjs')
+const { version, productName } = require('../package.json')
 const electron = require('electron')
 const base = path.dirname(electron)
-const output = path.resolve('dist')
-const label = 'CatIdle-Pet-' + version + '-win-' + process.arch
+if (process.platform !== 'win32') throw Error('Build this edition on Windows')
+const output = outputDir(process.env.CATIDLE_OUTPUT)
 fs.mkdirSync(output, { recursive: true })
-// Stage in a fresh directory so leftover files cannot leak into a new ZIP.
+// 每次在独立目录中组装，旧文件不会混入新包
 const staging = fs.mkdtempSync(path.join(output, 'build-'))
 const dest = path.join(staging, label)
 const bundle = path.join(dest, 'resources/app')
-if (process.platform !== 'win32') throw Error('Build this edition on Windows')
 fs.mkdirSync(bundle, { recursive: true })
-for (const f of fs.readdirSync(base)) {
-  if (f === 'resources' || f === 'electron.exe') continue
-  fs.cpSync(path.join(base, f), path.join(dest, f), { recursive: true })
+for (const f of runtime) fs.cpSync(path.join(base, f), path.join(dest, f))
+for (const file of fs.readdirSync(path.join(base, 'locales'))) {
+  const rel = 'locales/' + file
+  if (locale.test(rel)) fs.cpSync(path.join(base, rel), path.join(dest, rel))
 }
-for (const f of [
-  ...Object.keys(files),
-  ...[
-    'main.cjs',
-    'companion.cjs',
-    'preferences.cjs',
-    'settings-preload.cjs',
-    'generate.cjs',
-    'facts.cjs',
-    'context.cjs',
-    'daily.cjs',
-    'lines.cjs',
-    'chatter.cjs',
-    'store.cjs',
-    'memory.cjs',
-    'questions.cjs',
-    'todos.cjs',
-    'reminders.cjs',
-    'todo-panel.cjs',
-    'todos-preload.cjs',
-    'privacy.cjs',
-    'history.cjs',
-    'notices.cjs',
-    'hook.cjs',
-    'hooks.cjs',
-    'trust.cjs',
-    'quota-client.cjs',
-    'quota.cjs',
-    'files.cjs',
-    'window.cjs',
-    'drag.cjs',
-    'icon.cjs',
-    'preload.cjs',
-    'smoke.cjs',
-    'wheel-smoke.cjs',
-    'todos-smoke.cjs',
-    'quota-smoke.cjs',
-    'cross-smoke.cjs',
-    'recall-smoke.cjs',
-    'edge-smoke.cjs',
-    'upgrade-smoke.cjs',
-    'integration.cjs',
-    'quotes.txt',
-  ].map((x) => 'desktop/' + x),
-])
-  fs.cpSync(f, path.join(bundle, f))
-for (const f of [
-  'LICENSE',
-  'THIRD_PARTY_NOTICES.md',
-  'assets/models/README.md',
-  'vendor/psd2live/LICENSE',
-  'vendor/psd2live/licenses',
-]) {
-  fs.cpSync(f, path.join(dest, 'notices', f), { recursive: true })
-}
-for (const f of [
-  'package.json',
-  'index.cjs',
-  'src/koffi/index.cjs',
-  'src/koffi/src/static.cjs',
-  'LICENSE.txt',
-]) {
-  const file = path.join('node_modules/koffi', f)
-  fs.cpSync(file, path.join(bundle, file))
-}
-const nativeModule = path.join('node_modules/@koromix', 'koffi-win32-' + process.arch)
-fs.cpSync(nativeModule, path.join(bundle, nativeModule), { recursive: true })
-fs.writeFileSync(
-  path.join(bundle, 'package.json'),
-  JSON.stringify({ version, name, productName, main, type }),
-)
-fs.writeFileSync(
-  path.join(dest, 'README.md'),
-  fs
-    .readFileSync('docs/desktop.zh-CN.md', 'utf8')
-    .replace('../assets/models/README.md', 'notices/assets/models/README.md'),
-)
+for (const f of appFiles) fs.cpSync(f, path.join(bundle, f))
+for (const f of notices) fs.cpSync(f, path.join(dest, 'notices', f))
+fs.writeFileSync(path.join(bundle, 'package.json'), manifest)
+fs.writeFileSync(path.join(dest, 'README.md'), guide())
 function icon(size) {
   const pixels = bitmap(size),
     row = Math.ceil(size / 32) * 4
@@ -146,18 +83,7 @@ fs.writeFileSync(path.join(dest, 'CatIdle.exe'), Buffer.from(exe.generate()))
 console.log(dest)
 execFileSync('tar.exe', ['-a', '-cf', path.join(output, label + '.zip'), label], { cwd: staging })
 const list = execFileSync('tar.exe', ['-tf', label + '.zip'], { cwd: output, encoding: 'utf8' })
-for (const file of [
-  '/CatIdle.exe',
-  ...Object.keys(files).map((name) => '/resources/app/' + name),
-  '/notices/THIRD_PARTY_NOTICES.md',
-  '/notices/assets/models/README.md',
-  '/notices/vendor/psd2live/LICENSE',
-  '/LICENSES.chromium.html',
-  '/koffi/LICENSE.txt',
-  '/quotes.txt',
-  '/koffi.node',
-])
-  if (!list.includes(file)) throw Error(file + ' not packaged')
+checkArchive(list.trimEnd().split(/\r?\n/))
 const digest = createHash('sha256')
 for await (const chunk of fs.createReadStream(path.join(output, label + '.zip')))
   digest.update(chunk)
