@@ -12,7 +12,8 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
       '(' +
         function () {
           const rect = (q) => document.querySelector(q).getBoundingClientRect()
-          const canvas = testPet.p.canvas.getBoundingClientRect()
+          const surface = testPet.p.canvas
+          const canvas = surface.getBoundingClientRect()
           const buttons = [...document.querySelectorAll('#wheel button')].map((b) =>
             b.getBoundingClientRect(),
           )
@@ -32,6 +33,10 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
             above: buttons.every((b) => b.bottom <= canvas.top + 1),
             below: buttons.every((b) => b.top >= canvas.bottom - 1),
             canvas: [canvas.top, canvas.bottom],
+            buffer: [surface.width, surface.height],
+            expected: [surface.clientWidth, surface.clientHeight].map((v) =>
+              Math.round(v * devicePixelRatio),
+            ),
             card: [box.top, box.bottom],
             complete:
               fit(box) &&
@@ -65,11 +70,13 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
       assert.equal(prior.stage, 'saved')
       await screenshot('saved')
       const box = await geometry()
+      assert.deepEqual(box.buffer, box.expected, JSON.stringify({ where, height, box }))
       assert.ok(box.complete, JSON.stringify({ where, height, box }))
       assert.ok(box.noticeFree, JSON.stringify({ where, height, box }))
       await openWheel()
       await screenshot('wheel')
       const b = await geometry()
+      assert.deepEqual(b.buffer, b.expected, JSON.stringify({ where, height, b }))
       assert.equal(b.buttons, 6)
       assert.ok(b.visible && b.separate, JSON.stringify({ where, height, b }))
       if (where === 'top-left') assert.ok(b.below)
@@ -98,6 +105,7 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
         height,
         where,
         workHeight: location.height,
+        buffer: b.buffer,
         above: b.above,
         below: b.below,
         stable: true,

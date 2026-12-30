@@ -220,6 +220,15 @@ async function boot() {
     }
   pet.tick(0)
   draw()
+  // 布局变化可能早于下一次动画帧，静止时也要按当前像素尺寸重画，防止旧画面被拉伸
+  const size = new ResizeObserver(() => {
+    if (!active) return
+    const w = Math.round(canvas.clientWidth * devicePixelRatio)
+    const h = Math.round(canvas.clientHeight * devicePixelRatio)
+    if (w && h && (canvas.width !== w || canvas.height !== h)) draw()
+  })
+  size.observe(canvas)
+  window.addEventListener('pagehide', () => size.disconnect(), { once: true })
   send('ready')
   if (!settings.smoke) animation = requestAnimationFrame(frame)
 }
