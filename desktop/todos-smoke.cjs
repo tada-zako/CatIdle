@@ -63,10 +63,20 @@ module.exports = async function ({
   await tap('#active li:last-child .check')
   await tap('#active li:first-child button:nth-child(3)')
   await run("field('title','复查菜单在 150% 缩放下的间距')")
+  assert.ok(
+    await run("document.querySelector('#active li:first-child .check').disabled"),
+    '编辑中的事项还能被完成',
+  )
+  assert.ok(
+    await run("document.querySelector('#active li:first-child .danger').disabled"),
+    '编辑中的事项还能被删除',
+  )
   await capture(w, 'daily-' + dpi + '-todos-edit')
   assert.ok(await run('document.body.scrollWidth<=innerWidth'))
   await tap('#save')
   assert.match(store.view().items[0].text, /150%/)
+  assert.ok(await run("!document.querySelector('#active li:first-child .check').disabled"))
+  assert.ok(await run("!document.querySelector('#active li:first-child .danger').disabled"))
   await run("field('title','临时事项')")
   await tap('#save')
   await tap('#active li:last-child .danger')

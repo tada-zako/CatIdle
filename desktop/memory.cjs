@@ -53,6 +53,25 @@ function topic(text) {
     if (match.test(text)) return name
   return undefined
 }
+// 摘录连续原话也可能截掉否定、过去式和条件，连同前后语境一起核对
+function supported(text, candidate, pref) {
+  if (typeof text !== 'string') return false
+  return text.split(/[。！；;\r\n]/).some((sentence) => {
+    const at = sentence.indexOf(candidate)
+    if (at < 0 || /[？?]|说法有误|并不属实|并非事实|记错|猜测|假设/.test(sentence)) return false
+    const earlier = sentence.slice(0, at).split(/[，,]/).at(-1)
+    if (/(?:不|没|不再|并非|并非真的|从未|不要|反对|拒绝|并没有)\s*$/.test(earlier)) return false
+    if (/以前|当时|从前|曾经|过去|之前/.test(earlier)) return false
+    if (
+      !pref &&
+      /计划|预计|希望|准备|将要|如果|假如|尚未|未完成|还未|尚无|没有|取消|失败|待定|推迟|延期/.test(
+        sentence,
+      )
+    )
+      return false
+    return true
+  })
+}
 // 只采纳本轮可核对的长期信息，近期动作永远留在内存
 function extracted(value, data, key) {
   const result = {}
@@ -71,13 +90,13 @@ function extracted(value, data, key) {
         : !/首次|第一次|生日|纪念|发布|上线|里程碑|达成|完成了/.test(s)
     )
       continue
-    const evidence = [
-      data.persona,
-      data.final,
-      ...(pref ? [data.question, ...(data.items ?? []).map((v) => v.text)] : []),
-    ]
+    // 提醒的标题不是用户对偏好的声明，不能摘录进日常记忆
+    const evidence = [data.persona, data.final, pref ? data.question : undefined]
     const candidate = s.trim().replace(/[。.!！]$/, '')
-    if (Array.from(candidate).length < 4 || !evidence.some((text) => text?.includes(candidate)))
+    if (
+      Array.from(candidate).length < 4 ||
+      !evidence.some((text) => supported(text, candidate, pref))
+    )
       continue
     result[kind] = s.trim()
   }
@@ -124,7 +143,9 @@ function memory({
         ? notes.filter(
             (n) =>
               eligible(n) &&
-              (same ? n.rootId === rootId || (!n.rootId && n.kind === 'preference') : !n.rootId),
+              (same
+                ? !n.usedTodoText && (n.rootId === rootId || (!n.rootId && n.kind === 'preference'))
+                : !n.rootId),
           )
         : []
     const chosen = candidates

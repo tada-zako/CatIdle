@@ -201,6 +201,34 @@ test('C4 便签正文依赖、主题更新和自动记忆依据，不保留动�
   assert.deepEqual(db.snapshot({ source: 'codex', rootId: A.id }).notes, [])
   assert.equal(db.view().notes.length, 1)
 })
+test('C4 不截掉偏好里的否定，不把计划写成节点，便签正文不能借偏好进入项目', (t) => {
+  for (const persona of [
+    '不喜欢先听结论',
+    '我并不喜欢先听结论',
+    '喜欢先听结论的说法有误',
+    '以前喜欢先听结论，现在更爱先听细节',
+  ]) {
+    assert.deepEqual(extracted({ preference: '喜欢先听结论' }, { persona }, ''), {})
+  }
+  assert.deepEqual(
+    extracted({ preference: '不喜欢先听结论' }, { persona: '我不喜欢先听结论' }, ''),
+    { preference: '不喜欢先听结论' },
+  )
+  for (const final of [
+    '计划首次发布',
+    '还未首次发布',
+    '第一次发布仍未完成',
+    '如果第一次发布能成功',
+  ]) {
+    const milestone = final.includes('首次') ? '首次发布' : '第一次发布'
+    assert.deepEqual(extracted({ milestone }, { final }, ''), {})
+  }
+  const title = '喜欢周末去郊游'
+  assert.deepEqual(extracted({ preference: title }, { items: [{ text: title }] }, ''), {})
+  const { db, put, get } = harness(t)
+  put(db.snapshot({ source: 'reminder' }).ticket, { preference: title })
+  assert.deepEqual(get().notes, [])
+})
 test('C4 回包已重排也保存通过校验的原始顺序，兜底、静默和无效输出不记', async (t) => {
   const { get, cfg, db } = harness(t)
   const signal = new AbortController().signal

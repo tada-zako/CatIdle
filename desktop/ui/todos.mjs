@@ -64,6 +64,11 @@ function draft(item) {
   preview()
 }
 function modified() {
+  if (editing && !dirty) {
+    // 不重建列表或表单，保留输入法组词与光标位置
+    for (const button of document.querySelectorAll('li[data-id="' + editing.id + '"] button'))
+      button.disabled = true
+  }
   dirty = true
   preview()
   if (data.error) hint(data.error, true)
@@ -77,6 +82,7 @@ function button(text, click, cls) {
 }
 function row(item) {
   const li = el('li', '')
+  li.dataset.id = item.id
   const check = button(item.done ? '✓' : '', () => run('toggle', ref(item)), 'check')
   check.setAttribute('role', 'checkbox')
   check.setAttribute('aria-checked', item.done)
@@ -172,6 +178,10 @@ async function refresh(opened = false) {
 }
 async function run(op, input) {
   if (busy) return
+  if (dirty && editing && editing.id === input?.id && ['toggle', 'remove'].includes(op)) {
+    hint('请先保存或取消正在编辑的便签。', true)
+    return
+  }
   busy = true
   ++seq
   document.body.inert = true
