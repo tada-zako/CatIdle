@@ -49,6 +49,8 @@ for (const f of [
     'hook.cjs',
     'hooks.cjs',
     'trust.cjs',
+    'quota-client.cjs',
+    'quota.cjs',
     'files.cjs',
     'window.cjs',
     'drag.cjs',
