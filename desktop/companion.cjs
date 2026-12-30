@@ -59,7 +59,8 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   let suspended = false
   const recent = require('./lines.cjs').moments()
   const { chatter, period } = require('./chatter.cjs')
-  const canShow = () => visible && !choosing && !suspended && !blocked()
+  let tasks
+  const canShow = () => visible && !choosing && !suspended && !blocked() && !tasks?.editing()
   const deck = notices({
     canShow,
     config: prefs.get,
@@ -121,11 +122,22 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     return daily.dispatch(event, local, { valid: () => canShow() && !settingsWindow && !resting() })
   }
   const clock = chatter({ config: prefs.get, greetOnce: prefs.greetOnce, allowed, fire: automatic })
+  tasks = require('./todo-panel.cjs').todoPanel({
+    data,
+    smoke,
+    deck,
+    daily,
+    ready: canShow,
+    resume: check,
+    menuChanged,
+    completed: () => recent.add('complete'),
+  })
   function check() {
     if (!canShow()) {
       daily.cancel((e) => e.source === 'idle' || e.source === 'greeting')
       return
     }
+    tasks.check()
     deck.resume()
     clock.check()
   }
@@ -259,6 +271,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   }
   restart()
   function onReady() {
+    tasks.start()
     if (!smoke) clock.start()
   }
   const icon = require('./icon.cjs')(16)
@@ -452,9 +465,11 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     onReady,
     deck,
     daily,
+    tasks,
     choosing(value) {
       choosing = value
       deck.visible(visible && !choosing && !paused && !suspended)
+      if (!value) tasks.check()
     },
     modeChanged(value) {
       paused = value
@@ -466,11 +481,13 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     suspend() {
       suspended = true
       clock.suspend()
+      tasks.suspend()
       daily.cancel((e) => e.source !== 'reminder')
       deck.visible(false)
     },
     resume() {
       suspended = false
+      tasks.start()
       deck.visible(visible && !choosing && !paused)
       clock.resume()
       check()
@@ -504,6 +521,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       stop?.()
       visible = false
       clock.dispose()
+      tasks.dispose()
       daily.cancel()
       deck.clear()
     },

@@ -83,7 +83,7 @@ export function mountWheel(canvas, send, on) {
   }
   bind(star, 'open')
   bind(close, 'close')
-  for (const action of ['hello', 'love', 'bonk', 'bye']) {
+  for (const action of ['hello', 'love','todos', 'bonk', 'bye']) {
     const b = document.createElement('button')
     b.dataset.wheel = action
     b.title = labels[action]

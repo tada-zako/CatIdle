@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>CatIdle · 便签</title>
+    <link rel="stylesheet" href="todos.css" />
+  </head>
+  <body>
+    <header>
+      <h1><span aria-hidden="true">✦</span> 便签</h1>
+      <time id="today"></time>
+    </header>
+    <section id="editor" aria-label="新建便签">
+      <div class="compose">
+        <input
+          id="title"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="记一件小事…"
+          aria-label="便签内容"
+        />
+        <button id="save" class="primary">添加</button>
+      </div>
+      <div class="tools">
+        <button id="important" aria-pressed="false">☆ 重要</button>
+        <button id="schedule" aria-expanded="false" aria-controls="when">日期与提醒</button>
+        <button id="cancel" hidden>取消</button>
+        <span id="counter">0 / 200</span>
+      </div>
+      <div id="when" hidden>
+        <label>日期<input id="date" type="date" /></label>
+        <label>提醒<input id="time" type="time" /></label>
+        <button id="clearTime">清除提醒</button>
+        <small id="preview"></small>
+      </div>
+    </section>
+    <div class="status">
+      <output id="status" role="status"></output>
+      <button id="reload" hidden>重新载入</button>
+    </div>
+    <main>
+      <div class="group">
+        <h2 id="count"></h2>
+        <button id="due" hidden></button>
+      </div>
+      <p id="empty">还没有待办。写一句话，按回车就能记下。</p>
+      <ul id="active"></ul>
+      <details id="archive" hidden>
+        <summary id="finished"></summary>
+        <ul id="done"></ul>
+      </details>
+    </main>
+    <script type="module" src="./todos.mjs"></script>
+  </body>
+</html>

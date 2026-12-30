@@ -1,3 +1,10 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { reminders } from '../desktop/reminders.cjs'
+import { todoStore } from '../desktop/todos.cjs'
+import { daily } from '../desktop/daily.cjs'
+import { notices } from '../desktop/notices.cjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createServer } from 'node:http'
@@ -227,4 +234,43 @@ test('C0 断网、超时、非 JSON、空结果、错误动作、撤销和缺配
   assert.equal(receipts.length, 7)
   assert.equal(log.view().rows[0].outcome, 'cancelled')
   assert.equal(log.view().rows[0].phase, 'api_started')
+})
+test('C3 四种开关组合，服务只收已到期批次，时间与事项均由本地控制', async (t) => {
+  const { receipts, cfg } = await service(t)
+  for (const llm of [true, false])
+    for (const todoText of [true, false]) {
+      let now = new Date(2026, 3, 1, 8).getTime()
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'batch-'))
+      t.after(() => fs.rmSync(dir, { force: true, recursive: true }))
+      const store = todoStore(dir, { now: () => now })
+      for (const [text, time] of [
+        ['到期番茄', '09:31'],
+        ['未到期葡萄', '17:00'],
+      ])
+        store.save({ text, time, date: '2026-04-01', important: true })
+      const config = () => ({ ...cfg, llm, todoText, auto: true })
+      let page
+      const log = history()
+      const deck = notices({ config, render: (p) => (page = p) })
+      const flow = daily({ deck, config, history: log, secret })
+      const clock = reminders({ store, deck, daily: flow })
+      const previous = receipts.length
+      now += 7200000
+      clock.resume()
+      clock.check()
+      for (let i = 0; i < 100 && !page; i++) await delay(10)
+      assert.match(page.text, /09:31.*到期番茄/)
+      assert.equal(receipts.length - previous, +llm)
+      if (llm) {
+        assert.equal(receipts.at(-1).data.items.length, 1)
+        assert.equal(receipts.at(-1).data.items[0].text, todoText ? '到期番茄' : undefined)
+        assert.doesNotMatch(JSON.stringify(receipts.at(-1).messages), /葡萄/)
+      }
+      assert.doesNotMatch(JSON.stringify(log.view()), /番茄|葡萄/)
+      assert.equal(log.view().rows[0].source, 'reminder')
+      deck.action('shown', page.rev)
+      deck.action('close', page.rev)
+      clock.dispose()
+      assert.equal(todoStore(dir).view().items[0].done, false)
+    }
 })

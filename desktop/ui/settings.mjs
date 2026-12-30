@@ -34,6 +34,7 @@ const address = () => {
 const changed = () => address() !== saved.url
 const fields = () => ({
   llm: $('llm').checked,
+  todoText: $('todoText').checked,
   frequency: $('frequency').value,
   detail: $('detail').value,
   greet: $('greet').checked,
@@ -51,6 +52,7 @@ function dirty() {
   const v = fields()
   return (
     v.key ||
+    v.todoText !== saved.todoText ||
     v.forget ||
     [
       'frequency',
@@ -86,8 +88,13 @@ function sync() {
     : '尚未配置，将使用本地台词'
   $('dailyConfigure').hidden = !!configured
   $('llm').disabled = !!saved.url && changed()
+  $('todoText').disabled = !configured
+  $('todoTarget').textContent = configured
+    ? '仅到期这批，随提醒发往 ' + new URL(saved.url).host
+    : '配置并保存模型服务后可选'
   $('scopeHint').textContent = $('llm').checked
-    ? '轮盘、搭话、问候和到期提醒会使用人设、近期互动或相关记忆。提醒只发时间、重要程度和数量。'
+    ? '轮盘、搭话、问候和到期提醒会使用人设、近期互动或相关记忆。' +
+      ($('todoText').checked ? '提醒会附本批到期正文。' : '提醒只发时间、重要程度和数量。')
     : '日常互动使用本地台词。Codex 由项目单独授权。'
   const n = Array.from($('persona').value).length
   const invalid = !$('persona').value.trim() || n > 2000
@@ -212,7 +219,7 @@ function load(value, preserve) {
   for (const s of value.statuses) statuses.set(s.rootId, s)
   if (!preserve) {
     for (const k of ['url', 'keys', 'model', 'detail', 'frequency']) $(k).value = value[k]
-    for (const k of ['auto', 'predict', 'greet', 'llm']) $(k).checked = value[k]
+    for (const k of ['auto', 'predict', 'greet', 'llm', 'todoText']) $(k).checked = value[k]
     $('persona').value = value.persona
     keyMode = 'keep'
     $('key').value = ''
@@ -310,6 +317,7 @@ document.oninput = (e) => {
   if (e.target === $('url')) {
     if (changed()) for (const p of roots) p.share = false
     if (changed() && saved.url) $('llm').checked = false
+    if (changed()) $('todoText').checked = false
     keyMode = 'keep'
     $('key').value = ''
   }

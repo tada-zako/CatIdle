@@ -35,7 +35,11 @@ module.exports = async ({
   assert.equal(report.parameters, 49)
   assert.equal(report.meshes, 42)
   assert.ok(report.alpha && report.head && !report.corner && !report.air)
-  assert.ok(!tray.isDestroyed() && menu.items.length <= 7 && menu.items.length >= 6)
+  assert.ok(
+    !tray.isDestroyed() &&
+      menu.items.length === 7 &&
+      menu.items.some((i) => i.label.startsWith('便签')),
+  )
   const frameProbe = async () =>
     run(`(()=>{
     const {step,pet}=testPet
@@ -365,6 +369,16 @@ module.exports = async ({
   reset()
   resize(196)
   await wait(180)
+  report.todos = await require('./todos-smoke.cjs')({
+    companion,
+    menu,
+    config,
+    capture,
+    dpi,
+    win,
+    click,
+    noticeText,
+  })
   const options = await companion.open()
   const setup = (code) => options.webContents.executeJavaScript(code)
   const panel = async (id) => {

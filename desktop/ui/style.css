@@ -364,6 +364,9 @@ body.choosing #speech {
 #wheel [data-wheel='bye'] svg {
   fill: #b5d3ff;
 }
+#wheel [data-wheel='todos'] svg {
+  fill: #afebd6;
+}
 #wheel button:hover {
   background: #fff0cd;
   border-color: #7b5096;

@@ -60,7 +60,8 @@ function wheel(action = 'close') {
     send('wheel', null)
     companion.choosing(false)
     if (!visible || s.pass || s.loop || drag) return
-    if (['hello', 'love', 'bonk', 'bye'].includes(action)) {
+    if (action === 'todos') companion.tasks.open()
+    else if (['hello', 'love', 'bonk', 'bye'].includes(action)) {
       send('gesture', action)
       companion.interact(action, id)
     }
@@ -217,6 +218,7 @@ function refresh() {
     ...(visible && !s.pass && companion.hasNotice()
       ? [{ label: '聚焦气泡', click: () => companion.focus() }]
       : []),
+    { label: companion.tasks.label(), click: () => companion.tasks.open() },
     { label: '设置…', click: () => companion.open() },
     {
       label: '关于与署名',

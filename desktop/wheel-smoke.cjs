@@ -49,7 +49,7 @@ module.exports = async function ({
     const buttons=[...document.querySelectorAll('#wheel button')].map(b=>b.getBoundingClientRect())
     return buttons.map(b=>({x:b.x+b.width/2,y:b.y+b.height/2,inside:b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,above:b.bottom<=r.top,below:b.top>=r.bottom,overlap:buttons.some(c=>c!==b&&c.x<b.right&&c.right>b.x&&c.y<b.bottom&&c.bottom>b.y)}))
   })()`)
-  assert.equal(placement.length, 5)
+  assert.equal(placement.length, 6)
   assert.ok(
     placement.every((b) => b.inside && !b.overlap && (below ? b.below : b.above)),
     JSON.stringify(placement),
@@ -114,6 +114,17 @@ module.exports = async function ({
     assert.deepEqual(mover.bounds(), native)
   }
   assert.ok(!win.isFocused())
+  await open()
+  await select('todos')
+  await wait(240)
+  const panel = companion.tasks.fixture.window()
+  assert.ok(panel && !panel.isDestroyed())
+  assert.equal(
+    await panel.webContents.executeJavaScript("document.querySelector('#title').value"),
+    '',
+  )
+  panel.close()
+  await wait(80)
   assert.equal(history.view().rows.length, 4)
   assert.ok(
     history
