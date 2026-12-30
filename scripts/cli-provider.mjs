@@ -34,7 +34,10 @@ export function cliFixture({ home, env, executable = 'codex' }) {
       '--output-schema',
       file,
       ...[
-        'apps','multi_agent','goals','default_mode_request_user_input',
+        'apps',
+        'multi_agent',
+        'goals',
+        'default_mode_request_user_input',
         'hooks',
         'plugins',
         'shell_tool',

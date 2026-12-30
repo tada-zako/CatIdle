@@ -164,3 +164,57 @@ test('rows cannot be revived after erasure, disable, detach, eviction or restart
   assert.doesNotMatch(JSON.stringify(log.view()), /private|SECRET|full-thread|full-turn|other/)
   assert.equal(history().view().rows.length, 0)
 })
+test('missing CLI stays not_called, without a second provider', async (t) => {
+  const { cliFixture } = await import('../scripts/cli-provider.mjs')
+  const fs = await import('node:fs'),
+    os = await import('node:os'),
+    path = await import('node:path')
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-fixture-'))
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }))
+  const provider = cliFixture({ home, env: {}, executable: path.join(home, 'missing.exe') })
+  const log = history()
+  const record = log.begin({ ...config, thread: '1', turn: '2', provider: 'cli' })
+  await generate(
+    { ...config, provider: 'cli' },
+    'a synthetic task',
+    new AbortController().signal,
+    null,
+    { record, provider },
+  )
+  const [r] = log.view().rows
+  assert.equal(r.phase, 'not_called')
+  assert.equal(r.reason, 'cli_error')
+})
+test('discard a real late response after clearing, disabling or revoking a root', async (t) => {
+  let send
+  const server = createServer((req, res) => {
+    req.resume()
+    send = () =>
+      res.end(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ kind: 'chat' }) } }] }),
+      )
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  t.after(() => server.close())
+  const log = history()
+  for (const op of ['clear', 'stop', 'detach']) {
+    send = null
+    const record = log.begin({ ...config, thread: '1', turn: op })
+    const req = generate(
+      { ...config, url: 'http://127.0.0.1:' + server.address().port },
+      'a synthetic task',
+      new AbortController().signal,
+      () => '',
+      { record },
+    )
+    for (let i = 0; i < 100 && !send; i++) await wait(5)
+    assert.equal(log.view().rows[0].phase, 'api_started')
+    if (op === 'stop') {
+      log.set(false)
+      log.set(true)
+    } else log.clear(op === 'detach' ? project.id : undefined)
+    send()
+    await req
+    assert.equal(log.view().rows.length, 0)
+  }
+})

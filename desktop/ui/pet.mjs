@@ -23,9 +23,7 @@ async function boot() {
     hideTimer,
     lastWheel = 0,
     activeUntil = 0
-  const notice = mountNotice(settings.insets, (cue) => {
-    clearTimeout(hideTimer)
-    bubble.classList.remove('on')
+  function playCue(cue) {
     if (
       cue &&
       cue !== 'none' &&
@@ -33,8 +31,16 @@ async function boot() {
       !pet.loop &&
       pet.clock - (pet.touch?.at ?? -10) > 1.5 &&
       !pet.springActive
-    )
+    ) {
       pet.react(cue)
+      return true
+    }
+    return false
+  }
+  const notice = mountNotice(settings.insets, (cue) => {
+    clearTimeout(hideTimer)
+    bubble.classList.remove('on')
+    playCue(cue)
   })
   function frame(now) {
     if (!active) return
@@ -164,6 +170,7 @@ async function boot() {
   })
   if (settings.smoke)
     window.testPet = {
+      cue: playCue,
       pet,
       p,
       sparks,

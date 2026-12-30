@@ -27,7 +27,15 @@ module.exports = async function ({
     for await (const chunk of req) body += chunk
     calls++
     assert.equal(req.headers.authorization, 'Bearer fixture')
-    assert.equal(JSON.parse(body).messages[1].content, 'Synthetic result')
+    const text = JSON.parse(body).messages[1].content
+    if (text === 'Too many') {
+      res.writeHead(429)
+      return res.end('SECRET ERROR')
+    }
+    if (text === 'See you') {
+      return res.end(JSON.stringify({ choices: [{ message: { content: '{"kind":"chat"}' } }] }))
+    }
+    assert.equal(text, 'Synthetic result')
     const content = JSON.stringify({
       kind: 'open',
       line: '测试摘要',
@@ -46,7 +54,7 @@ module.exports = async function ({
   const url = 'http://127.0.0.1:' + server.address().port + '/v1/chat/completions'
   const appdata = path.join(data, 'test-profile')
   fs.mkdirSync(path.join(appdata, 'CatIdle'), { recursive: true })
-  async function send(stop, turn) {
+  async function send(stop, turn, reply = 'Synthetic result') {
     // Redirect only the helper's profile, never the installed desktop listener.
     fs.copyFileSync(
       path.join(data, 'listener.json'),
@@ -73,7 +81,7 @@ module.exports = async function ({
         turn_id: turn,
         hook_event_name: stop ? 'Stop' : 'UserPromptSubmit',
         prompt: 'private',
-        last_assistant_message: 'Synthetic result',
+        last_assistant_message: reply,
       }),
     )
     assert.equal((await closed)[0], 0)
@@ -140,13 +148,7 @@ module.exports = async function ({
     assert.equal(snapshot.rows[0].phase, 'http_response')
     assert.equal(snapshot.rows[0].inputTokens, 92)
     assert.doesNotMatch(JSON.stringify(snapshot), /Synthetic result|fixture|thread-A|\.codex|<em>/)
-    await ui("document.querySelector('#records details').open=true")
-    await wait(100)
-    const pic = await settings.webContents.capturePage(undefined, { stayHidden: true })
-    fs.writeFileSync(
-      path.resolve('smoke', 'v06-' + (await run('devicePixelRatio')) + '-history.png'),
-      pic.toPNG(),
-    )
+
     await ui(
       "document.querySelector('#phaseFilter').value='error';document.querySelector('#phaseFilter').dispatchEvent(new Event('change'))",
     )
@@ -163,6 +165,37 @@ module.exports = async function ({
     await wait(160)
     assert.match(await noticeText(), /已失效/)
     assert.match(await read(), /UserPromptSubmit/)
+    await click('close')
+    await ui("document.querySelector('#openLog').click()")
+    for (const [turn, reply] of [
+      ['two', 'Too many'],
+      ['three', 'See you'],
+      ['four', '谢谢！'],
+      ['five', 'Synthetic result'],
+      ['five', 'Synthetic result'],
+    ]) {
+      await send(true, turn, reply)
+      await wait(70)
+    }
+    const rows = (await ui('window.preferences.history()')).rows
+    assert.deepEqual(
+      rows.map((r) => r.reason || r.outcome),
+      ['ready', 'greeting', 'model_quiet', 'http_error', 'ready'],
+    )
+    assert.equal(rows.filter((r) => r.phase === 'http_response').length, calls)
+    assert.equal(calls, 4)
+    assert.doesNotMatch(JSON.stringify(rows), /SECRET|fixture|Synthetic|See you|Too many/)
+    await ui("document.querySelector('#records details').open=true")
+    await settings.webContents.capturePage(undefined, { stayHidden: true })
+    await wait(160)
+    const pic = await settings.webContents.capturePage(undefined, { stayHidden: true })
+    fs.writeFileSync(
+      path.resolve('smoke', 'v06-' + (await run('devicePixelRatio')) + '-history.png'),
+      pic.toPNG(),
+    )
+    await ui("document.querySelector('#clearLog').click()")
+    await wait(120)
+    assert.match(await ui("document.querySelector('#records').innerText"), /清空后暂无/)
     await ui(
       "document.querySelector('#model').value='unsaved';document.querySelector('#logging').click()",
     )
@@ -173,7 +206,7 @@ module.exports = async function ({
     await ui("document.querySelector('#logging').click()")
     await wait(120)
     settings.close()
-    assert.equal(calls, 1)
+    assert.equal(calls, 4)
     await click('close')
     assert.ok(!globalShortcut.isRegistered('Ctrl+Alt+Right'))
   } finally {

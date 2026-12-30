@@ -255,7 +255,10 @@ function notices({ render, copy, makeResult, config, received, history }) {
         result,
         demo: true,
         target: 'CatIdle · 示例 01',
-        fullTarget: 'CatIdle · 高 DPI 拖动验证 · 示例 01',
+        fullTarget:
+          sample === 'story'
+            ? 'CatIdle · 开发小故事 · 示例 01'
+            : 'CatIdle · 高 DPI 拖动验证 · 示例 01',
       })
       return result.mode
     },

@@ -197,19 +197,22 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       )
   }
   restart()
-  if (!smoke && prefs.get().greet) {
-    const when = new Date().toLocaleDateString('sv-SE')
+  let started = false
+  function onReady(paused) {
+    if (started) return
+    started = true
+    if (smoke || !prefs.get().greet) return
     try {
-      if (prefs.greetOnce(when))
-        setTimeout(() => {
-          if (
-            visible &&
-            !win.isDestroyed() &&
-            win.isVisible() &&
-            !prefs.get().projects.some((p) => !p.enabled)
-          )
-            deck.greet()
-        }, 1500)
+      if (!prefs.greetOnce(new Date().toLocaleDateString('sv-SE'))) return
+      if (
+        !paused &&
+        visible &&
+        win.isVisible() &&
+        !settingsWindow &&
+        !prefs.get().projects.some((p) => !p.enabled) &&
+        !Array.from(statuses.values()).some((s) => s.lastEvent)
+      )
+        deck.greet()
     } catch {}
   }
   const icon = require('./icon.cjs')(16)
@@ -397,6 +400,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
   }
   return {
     open,
+    onReady,
     deck,
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,

@@ -351,6 +351,7 @@ async function start() {
         send('layout', frame.insets)
         companion.deck.paint()
         if (!smoke && visible) win.showInactive()
+        companion.onReady(s.pass || s.loop)
         cursor()
         break
       case 'notice':

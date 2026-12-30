@@ -135,6 +135,7 @@ module.exports = async ({
   await pose('follow-right', 'for(let i=0;i<30;i++)pet.tick(1/30,{gx:1,gy:-1,near:true});draw(1)')
   report.spring = { press: press.h, rebound: rebound.h, rest: rest.h, star: sparkle.part }
   console.log(report.spring)
+  if (!app.isPackaged) await require('../scripts/cue-probe.cjs').probeCue(run)
   if (!app.isPackaged && process.argv.includes('--pet-preview'))
     await require('../scripts/preview.cjs')(run)
   await run(

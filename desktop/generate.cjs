@@ -65,20 +65,21 @@ function prompt({ style, predict, detail }) {
     detail === 'brief'
       ? '精简，只要一段。'
       : '一句是一处停顿，普通改动 1～3 段，丰富报告 3～5 段。每段通常 18～42 字，上限80，全文不超320。可以用第一人称说感想，挑原文里一个具体细节，不重复。',
-    '简答只说答案。短否定句逐字保留，没测试不得暗示通过。纯寒暄用 chat，beats 为空。举例（只学语气，禁止把例子当作事实），两个目录都收到了消息，用户喜欢精简菜单，接话只在测试窗口通过：' +
-      JSON.stringify({
-        kind: 'open',
-        beats: demo({ style, detail }, 'story').beats,
-        suggestion: null,
-      }),
+    '简答只说答案。短否定句逐字保留，没测试不得暗示通过。纯寒暄用 chat，beats 为空。',
     predict
       ? 'suggestion 默认 null，仅 open 或 blocked 有明确可执行的下一步时可给一个对象。evidence 是原文连续摘录，最多80字。text 是用户口吻指令，最多45字，写出具体对象。禁止泛泛的继续优化、已完成项、索要凭据或授权。'
       : 'suggestion 必须为 null。',
     '你是总结程序，只输出含 kind、beats、suggestion 的完整 JSON 对象。严禁只返回建议。工作进度绝非 chat。只要说到测试、代码、计划或失败，都必须给正文。使用下面格式，替换其中内容：',
     '{"kind":"blocked","beats":[{"text":"测试还没跑哦，缺少密钥。","cue":"shake"}],"suggestion":null}',
     '{"kind":"answer","beats":[{"text":"42。","cue":"none"}],"suggestion":null}',
-    '{"kind":"open","beats":[{"text":"导出修好了，但离线导入还没测。","cue":"peek"},{"text":"我倒想看看断网以后，它还认不认得那张表。","cue":"wink"}],"suggestion":null}',
-    '请按照实际输入作答，不用示例中的事实。只提原文有的对象。禁止粗口和揣测情绪。长报告第一段必须说清没验证的对象，第二段再谈已经完成的具体变化。',
+    '长报告示例，输入为两个目录都收到了消息，用户喜欢精简菜单，接话只在测试窗口通过。示例只指导语气和格式：',
+    JSON.stringify({
+      kind: 'open',
+      beats: demo({ style, detail }, 'story').beats,
+      suggestion: null,
+    }),
+    '按真实输入作答，禁止挪用示例事实，禁止粗口和揣测情绪。每一项变化单独一个 beat，把最重要的限制放在开头，明确标注未测试的对象，区分真实环境和测试环境。' +
+      (detail === 'brief' ? '本次仅一段。' : '如果有多个不同的进展，分别用不同段落讲给我听。'),
   ].join('\n')
 }
 function endpoint(value) {
@@ -153,10 +154,30 @@ function validate(value, predict, source, detail = 'auto') {
   const truncation = source.match(/(\d+%\s*缩放仍会截断)[。.]?$/)
   if (
     truncation &&
-    (!message.includes(truncation[1].split('%')[0] + '%') || !/截断|截掉/.test(message))
+    (!message.includes(truncation[1].split('%')[0] + '%') ||
+      !/截断|截掉/.test(message) ||
+      /没测|未测|尚未验证/.test(message))
   )
     return single(truncation[1] + '。', 'shake')
   if (/特么|他妈|傻逼/.test(message)) invalid()
+  // Recover a complete, declarative limitation when the summary silently omits it.
+  const untested = source.match(
+    /(?:^|[，,。；;])((?:真实|生产|线上|正式)[\p{L}\d ._-]{1,18}?(?:还没|尚未|未)(?:验证|测试|复测))[。；;]/u,
+  )
+  if (untested) {
+    const subject = untested[1]
+      .split(/还没|尚未|未/)[0]
+      .slice(2)
+      .trim()
+    const named = subject.match(/[A-Za-z][A-Za-z0-9_.-]+/)?.[0] ?? subject
+    const index = beats.findIndex(
+      ({ text }) =>
+        text.includes(named) &&
+        /(还没|未|没试|没测|待验证|没验证|尚未|只在|仅在|没能|没碰|没接)/.test(text),
+    )
+    if (index < 0) return single(untested[1] + '。', 'peek')
+    if (index > 0) beats.unshift(...beats.splice(index, 1))
+  }
   const failure = missedFailure(source, message)
   if (failure) return single(failure)
   if (/无法解决|没法解决|无解/.test(message) && !/无法解决|没法解决|无解/.test(source)) invalid()
