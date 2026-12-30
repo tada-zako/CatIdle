@@ -17,6 +17,7 @@ module.exports = async ({
   menu,
   ready,
   companion,
+  restartCompanion,
   ignoring,
 }) => {
   const out = path.resolve('smoke')
@@ -604,6 +605,17 @@ module.exports = async ({
     report.companion.integration = true
     report.companion.gatewayCalls = integration.calls
     report.quota = integration.quota
+    report.cross = await require('./cross-smoke.cjs')({
+      companion,
+      restartCompanion,
+      win,
+      mover,
+      config,
+      run,
+      click,
+      noticeText,
+      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
+    })
   }
   console.log(report.companion)
   resize(440)

@@ -50,11 +50,12 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   const registered = new Map()
   const integration = smoke && process.argv.includes('--pet-integration')
   // Smoke exercises the same asynchronous write contract without touching the system clipboard.
-  let copied
+  let copied, copyAck, observe
   const targetClipboard = smoke
     ? {
         async writeText(text) {
           copied = text
+          await copyAck?.(text)
         },
       }
     : clipboard
@@ -103,6 +104,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     render(page) {
       const changed = !!active !== !!page
       active = page
+      observe?.(page)
       if (!win.isDestroyed()) {
         if (!page || !win.isFocused()) win.setFocusable(false)
       }
@@ -560,6 +562,14 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
           recent,
           clock,
           automatic,
+          allowed,
+          current: () => active,
+          observe(fn) {
+            observe = fn
+          },
+          copyAck(fn) {
+            copyAck = fn
+          },
           memory,
           guard,
           quotaServer(start) {
@@ -580,6 +590,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       if (value) check()
     },
     dispose() {
+      ipcMain.removeHandler('preferences')
       stop?.()
       visible = false
       guard.dispose()

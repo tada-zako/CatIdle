@@ -347,7 +347,7 @@ async function start() {
   // Windows can widen a newly created hidden window at fractional DPI.
   // Apply the same bounds as a reset before the renderer measures its canvas.
   win.setBounds(frame.bounds)
-  companion = require('./companion.cjs')({
+  const mountCompanion = () => require('./companion.cjs')({
     win,
     data,
     send,
@@ -360,6 +360,7 @@ async function start() {
       refresh()
     },
   })
+  companion = mountCompanion()
   tray = new Tray(icon)
   tray.setToolTip('CatIdle · 右键设置，左键显示或隐藏')
   tray.on('click', () => show(!visible))
@@ -486,6 +487,12 @@ async function start() {
       menu,
       show,
       companion,
+      restartCompanion() {
+        companion.dispose()
+        companion = mountCompanion()
+        companion.onReady()
+        return companion
+      },
       ignoring: () => skip,
       ready: () => ready,
     })

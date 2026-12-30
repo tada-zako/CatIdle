@@ -9,7 +9,8 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     receipt,
     label = '便签…',
     stopped = false
-  const store = todoStore(data)
+  let testTime
+  const store = todoStore(data, smoke ? { now: () => testTime ?? Date.now() } : undefined)
   const editing = () => !!panel && !panel.isDestroyed() && !panel.isMinimized()
   const clock = reminders({ store, deck, daily, ready, open, completed, changed })
   function view() {
@@ -121,7 +122,16 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
       clock.dispose()
       ipcMain.removeHandler('todos')
     },
-    fixture: smoke ? { store, clock, window: () => panel } : undefined,
+    fixture: smoke
+      ? {
+          store,
+          clock,
+          window: () => panel,
+          time(value) {
+            testTime = value
+          },
+        }
+      : undefined,
   }
 }
 module.exports = { todoPanel }
