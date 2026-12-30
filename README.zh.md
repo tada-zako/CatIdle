@@ -8,10 +8,12 @@
 
 ## 在 Windows 上使用
 
-前往 [Releases](https://github.com/tada-zako/CatIdle/releases) 下载 `CatIdle-Pet-0.3.0-win-x64.zip`，完整解压后双击 `CatIdle.exe` 即可运行。
+公开版本可在 [Releases](https://github.com/tada-zako/CatIdle/releases) 下载。完整解压 Windows x64 ZIP 后双击 `CatIdle.exe`。
+
+本分支的日用候选版另有互动轮盘、主动搭话、便签提醒和可管理的记忆。可选模型口述、按项目接入 Codex 和只读周额度提醒。详见[试用与升级指南](docs/desktop.zh-CN.md)。候选包仅在本地验证。
 
 - 离线便携、免安装，无需配置 API、摄像头或麦克风，也不会自动开机启动。
-- 当前版本未签名；升级前请先从托盘退出旧版，位置、大小和语录等配置会自动保留。
+- 便携包未签名。升级前请从托盘退出旧版，备份 `%APPDATA%\CatIdle`，位置、大小和语录等配置会自动保留。
 
 > 默认出现在主屏幕右下角，透明区域自动穿透鼠标。
 

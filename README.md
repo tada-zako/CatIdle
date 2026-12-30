@@ -8,10 +8,12 @@
 
 ## Using on Windows
 
-Download `CatIdle-Pet-0.3.0-win-x64.zip` from [Releases](https://github.com/tada-zako/CatIdle/releases), extract the entire folder, and launch `CatIdle.exe`.
+Find public builds on [Releases](https://github.com/tada-zako/CatIdle/releases). Extract the entire Windows x64 ZIP and launch `CatIdle.exe`.
+
+The local candidate on this branch adds an interaction wheel, occasional greetings, reminders and editable memories. Model-generated summaries, per-project Codex integration and read-only weekly quota alerts are optional. See the [trial and upgrade guide in Chinese](docs/desktop.zh-CN.md).
 
 - Offline and portable—no installation, API key, camera, or microphone required, and it doesn't add itself to startup.
-- The build is unsigned. Quit any previous version from the system tray before upgrading; size, position, and quotes are preserved.
+- The build is unsigned. Before upgrading, quit the previous version from the system tray and back up `%APPDATA%\CatIdle`. Size, position and quotes are preserved.
 
 > She appears in the bottom-right corner of your main display by default, and transparent areas let clicks pass through.
 
