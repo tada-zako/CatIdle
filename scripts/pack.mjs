@@ -34,6 +34,7 @@ for (const f of [
     'context.cjs',
     'daily.cjs',
     'lines.cjs',
+    'chatter.cjs',
     'privacy.cjs',
     'history.cjs',
     'notices.cjs',

@@ -36,6 +36,19 @@
         /></label>
         <button data-panel="service" id="dailyConfigure">去配置模型服务 ›</button>
         <p id="scopeHint"></p>
+        <label class="row">
+          <span>主动搭话<small id="frequencyHint"></small></span>
+          <select id="frequency">
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+            <option value="off">关</option>
+          </select>
+        </label>
+        <label class="row"
+          ><span>每日问候<small>每天第一次见面时问好</small></span
+          ><input type="checkbox" id="greet"
+        /></label>
         <label class="row"
           >口述详略<select id="detail">
             <option value="auto">自动</option>
@@ -49,10 +62,6 @@
         <label class="row"
           ><span>自动翻页<small>悬停暂停，✦ 直达建议，▼ 手动翻页</small></span
           ><input type="checkbox" id="auto"
-        /></label>
-        <label class="row"
-          ><span>每日问候<small>每天最多一次</small></span
-          ><input type="checkbox" id="greet"
         /></label>
         <details>
           <summary>后台快捷键</summary>
@@ -74,6 +83,8 @@
         </div>
         <button data-sample="story" id="story">▷　听一段开发小故事</button>
         <div class="samples">
+          <button data-sample="idle">试播搭话</button>
+          <button data-sample="greeting">试播问候</button>
           <button data-sample="chat">一句问候</button><button data-sample="done">任务收尾</button
           ><button data-sample="open">还有一步</button>
         </div>

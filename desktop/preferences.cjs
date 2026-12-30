@@ -21,7 +21,7 @@ const defaults = {
   keys: '',
   auto: true,
   detail: 'auto',
-  greet: false,
+  greet: true,
   greeted: '',
   logging: true,
   url: '',

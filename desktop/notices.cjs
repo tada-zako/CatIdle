@@ -102,7 +102,7 @@ function notices({
       end(current)
       current = null
     }
-    if (!current) {
+    if (!current && (queue.length || held || offers.size || page)) {
       current = choose()
       paint()
     }
@@ -448,10 +448,6 @@ function notices({
       shown = value
       if (value && !current) current = choose()
       paint()
-    },
-    greet() {
-      if (!idle()) return
-      enqueue({ result: demo(config(), 'hello'), kind: 'greeting' })
     },
     replay(sample, options = config()) {
       const result = demo(options, sample)

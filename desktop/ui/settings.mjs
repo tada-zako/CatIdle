@@ -34,6 +34,7 @@ const address = () => {
 const changed = () => address() !== saved.url
 const fields = () => ({
   llm: $('llm').checked,
+  frequency: $('frequency').value,
   detail: $('detail').value,
   greet: $('greet').checked,
   persona: $('persona').value,
@@ -51,9 +52,18 @@ function dirty() {
   return (
     v.key ||
     v.forget ||
-    ['llm', 'detail', 'greet', 'persona', 'predict', 'keys', 'auto', 'model', 'url'].some(
-      (k) => v[k] !== saved[k],
-    ) ||
+    [
+      'frequency',
+      'llm',
+      'detail',
+      'greet',
+      'persona',
+      'predict',
+      'keys',
+      'auto',
+      'model',
+      'url',
+    ].some((k) => v[k] !== saved[k]) ||
     roots.some(
       (p, i) => p.enabled !== saved.projects[i].enabled || p.share !== saved.projects[i].share,
     )
@@ -65,6 +75,12 @@ function hint(message, error = false) {
 }
 function sync() {
   const configured = saved.url && saved.model && !changed()
+  $('frequencyHint').textContent = {
+    high: '每 8～15 分钟有 65% 机会',
+    medium: '每 20～35 分钟有 50% 机会',
+    low: '每 40～70 分钟有 40% 机会',
+    off: '不主动闲聊，仍可问候和提醒',
+  }[$('frequency').value]
   $('serviceHint').textContent = configured
     ? new URL(saved.url).host + ' · ' + saved.model + '，调用可能产生费用'
     : '尚未配置，将使用本地台词'
@@ -195,7 +211,7 @@ function load(value, preserve) {
   statuses.clear()
   for (const s of value.statuses) statuses.set(s.rootId, s)
   if (!preserve) {
-    for (const k of ['url', 'keys', 'model', 'detail']) $(k).value = value[k]
+    for (const k of ['url', 'keys', 'model', 'detail', 'frequency']) $(k).value = value[k]
     for (const k of ['auto', 'predict', 'greet', 'llm']) $(k).checked = value[k]
     $('persona').value = value.persona
     keyMode = 'keep'

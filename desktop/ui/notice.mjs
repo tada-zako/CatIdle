@@ -62,7 +62,9 @@ export function mountNotice(insets, show) {
       if (index > 0 && Array.from(text.slice(index)).length <= 13) {
         const clause = document.createElement('span')
         clause.textContent = text.slice(index)
-        message.replaceChildren(text.slice(0, index), clause)
+        const start = document.createElement('span')
+        start.textContent = text.slice(0, index)
+        message.replaceChildren(start, clause)
       }
     }
     message.hidden = !!expanded

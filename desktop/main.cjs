@@ -122,6 +122,7 @@ function change(k) {
   if (k === 'loop') sleeping = false
   pointerPolicy()
   send('settings', s)
+  if (k === 'pass' || k === 'loop') companion.modeChanged(s.pass || s.loop)
   refresh()
   persist()
 }
@@ -140,6 +141,7 @@ function reset() {
   delete s.y
   s.height = 344
   s.pass = false
+  companion.modeChanged(s.loop)
   layout(fit(s, screen.getPrimaryDisplay().workArea))
   show(true)
   pointerPolicy()
@@ -254,6 +256,7 @@ function beginDrag() {
   const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
   drag = startDrag(mover, scale)
   if (!drag) return
+  companion.check()
   // Also sample independently if a long WebGL frame delays pointer dispatch.
   if (!smoke) dragTimer = setInterval(updateDrag, 8)
   pointerPolicy()
@@ -272,6 +275,7 @@ function endDrag() {
     persist()
   }
   pointerPolicy()
+  companion.check()
 }
 function trayImage() {
   const buf = require('./icon.cjs')(32)
@@ -347,6 +351,8 @@ async function start() {
     send,
     smoke,
     show,
+    blocked: () => !ready || !!drag || s.loop || s.pass,
+    resting: () => !smoke && s.sleep && sleeping,
     menuChanged() {
       if (!ready || win.isDestroyed() || !tray || tray.isDestroyed()) return
       refresh()
@@ -380,7 +386,8 @@ async function start() {
         send('layout', frame.insets)
         companion.deck.paint()
         if (!smoke && visible) win.showInactive()
-        companion.onReady(s.pass || s.loop)
+        companion.modeChanged(s.pass || s.loop)
+        companion.onReady()
         cursor()
         break
       case 'notice':
@@ -409,6 +416,7 @@ async function start() {
         break
       case 'up':
         if (val === true) updateDrag()
+        if (val === true && drag?.moved && !s.loop) companion.touch('drag')
         endDrag()
         break
       case 'zoom':
@@ -419,6 +427,7 @@ async function start() {
         menu.popup({ window: win })
         break
       case 'quote': {
+        if (!s.pass && !s.loop && visible) companion.touch('tap')
         if (!s.bubbles) break
         let lines
         try {
@@ -430,6 +439,9 @@ async function start() {
         send('quote', lastQuote.slice(0, 42))
         break
       }
+      case 'stroke':
+        if (!s.pass && !s.loop && visible) companion.touch('stroke')
+        break
     }
   })
   win.on('blur', endDrag)
@@ -439,11 +451,17 @@ async function start() {
   }
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
+  const suspend = () => companion.suspend()
+  const resume = () => companion.resume()
+  powerMonitor.on('suspend', suspend)
+  powerMonitor.on('resume', resume)
   setInterval(() => {
     sleeping = powerMonitor.getSystemIdleTime() >= 180
   }, 500)
   setInterval(cursor, 32)
   app.on('before-quit', () => {
+    powerMonitor.removeListener('suspend', suspend)
+    powerMonitor.removeListener('resume', resume)
     clearInterval(dragTimer)
     save()
     ready = false

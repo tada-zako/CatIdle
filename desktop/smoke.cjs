@@ -383,10 +383,37 @@ module.exports = async ({
     assert.deepEqual(await editPersona(bad), [bad, 'true', true])
   const persona = '叫我店长。先说结论，再告诉我还有什么没有验证。'
   assert.deepEqual(await editPersona(persona), [persona, 'false', false])
+  assert.deepEqual(
+    await setup(
+      "[document.querySelector('#greet').checked, document.querySelector('#frequency').value,document.querySelector('#llm').checked]",
+    ),
+    [true, 'low', false],
+  )
+  for (const freq of ['high', 'off', 'medium']) {
+    await setup(
+      `(()=>{const f=document.querySelector('#frequency'); f.value='${freq}';f.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+    )
+    assert.equal(await setup("document.getElementById('persona').value"), persona)
+  }
   await setup("document.getElementById('apply').click()")
   await wait(180)
   assert.equal((await setup('window.preferences.get()')).persona, persona)
+  assert.equal((await setup('window.preferences.get()')).frequency, 'medium')
   await shoot(options, 'pet')
+  const beforeSample = companion.fixture.recent.view().map((v) => v.at)
+  for (const sample of ['idle', 'greeting']) {
+    await setup(`document.querySelector('[data-sample=${sample}]').click()`)
+    await wait(110)
+    assert.match(await noticeText(), /演示/)
+    await capture(win, 'daily-' + dpi + '-demo-' + sample)
+    await click('close')
+  }
+  assert.deepEqual(
+    companion.fixture.recent.view().map((v) => v.at),
+    beforeSample,
+  )
+  assert.equal(companion.fixture.history.view().rows.length, 0)
+  assert.equal(companion.fixture.prefs.get().greeted, '')
   await setup("document.querySelector('[data-sample=chat]').click()")
   await wait(80)
   assert.match(await setup("document.querySelector('#replayed').innerText"), /安静跳过/)
@@ -480,8 +507,31 @@ module.exports = async ({
       .includes('test-only'),
   )
   await shoot(options, 'service')
+  if (companion.integration) {
+    win.showInactive()
+    companion.fixture.clock.start()
+    companion.fixture.clock.check()
+    assert.equal(companion.fixture.prefs.get().greeted, '')
+  }
   options.close()
   await wait(120)
+  if (companion.integration) {
+    companion.fixture.clock.start()
+    companion.fixture.clock.check()
+    await run('testPet.draw()')
+    await capture(win, 'daily-' + dpi + '-greeting')
+    const { rows } = companion.fixture.history.view()
+    assert.deepEqual(
+      rows.map((r) => [r.source, r.phase, r.display]),
+      [['greeting', 'not_called', 'displayed']],
+    )
+    assert.ok(companion.fixture.prefs.get().greeted)
+    assert.doesNotMatch(await noticeText(), /演示/)
+    await click('close')
+    companion.fixture.clock.dispose()
+    companion.fixture.history.clear()
+    win.hide()
+  }
   companion.deck.replay('done')
   await wait(100)
   assert.doesNotMatch(await noticeText(), /看建议/)

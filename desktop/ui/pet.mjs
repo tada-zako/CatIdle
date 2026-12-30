@@ -25,6 +25,7 @@ async function boot() {
     lastWheel = 0,
     activeUntil = 0
   let gestureUntil = 0
+  let strokeEnd
   function playCue(cue) {
     if (
       cue &&
@@ -94,7 +95,12 @@ async function boot() {
       hover = hit
       send('hover', hit)
     }
+    const before = pet.lastRub
     input.stroke(now, x, y, hover && !onNotice && !onWheel && !wheel.opened(), settings.sparkles)
+    if (before !== pet.lastRub) {
+      clearTimeout(strokeEnd)
+      strokeEnd = setTimeout(() => send('stroke'), 3300)
+    }
   }
   on('cursor', (value) => {
     if (

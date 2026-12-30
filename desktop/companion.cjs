@@ -13,12 +13,13 @@ const { checkTrust } = require('./trust.cjs')
 const { listen, inspect } = require('./hooks.cjs')
 const { generate } = require('./generate.cjs')
 
-function companion({ win, data, send, smoke, menuChanged, show }) {
+function companion({ win, data, send, smoke, menuChanged, show, blocked, resting }) {
   const prefs = preferences(data, safeStorage)
   let stop,
     settingsWindow,
     active,
     choosing = false,
+    paused = false,
     visible = true,
     failed = false,
     lastKey = 0
@@ -55,7 +56,12 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         },
       }
     : clipboard
+  let suspended = false
+  const recent = require('./lines.cjs').moments()
+  const { chatter, period } = require('./chatter.cjs')
+  const canShow = () => visible && !choosing && !suspended && !blocked()
   const deck = notices({
+    canShow,
     config: prefs.get,
     history,
     async copy(text) {
@@ -97,12 +103,44 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     history,
     deck,
     secret: prefs.secret,
+    context: () => ({ moments: recent.view() }),
   })
   const lines = require('./lines.cjs').lines()
+  const allowed = (source) =>
+    canShow() &&
+    !resting() &&
+    !settingsWindow &&
+    win.isVisible() &&
+    !daily.busy() &&
+    deck.idle() &&
+    (source !== 'idle' || !recent.resting())
+  function automatic(event) {
+    const { source } = event
+    const local = lines(source, undefined, recent.view(), event.period)
+    local.beats[0].cue = source === 'greeting' ? 'peek' : 'nod'
+    return daily.dispatch(event, local, { valid: () => canShow() && !settingsWindow && !resting() })
+  }
+  const clock = chatter({ config: prefs.get, greetOnce: prefs.greetOnce, allowed, fire: automatic })
+  function check() {
+    if (!canShow()) {
+      daily.cancel((e) => e.source === 'idle' || e.source === 'greeting')
+      return
+    }
+    deck.resume()
+    clock.check()
+  }
   function shortcuts() {
     const prefix = prefs.get().keys
     const wanted = new Map()
-    if ((!smoke || integration) && visible && !choosing && prefix && active) {
+    if (
+      (!smoke || integration) &&
+      visible &&
+      !choosing &&
+      !paused &&
+      !suspended &&
+      prefix &&
+      active
+    ) {
       const allowed = available(active)
       for (const [key, name] of [
         ['Right', 'next'],
@@ -155,6 +193,8 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     const changed =
       !prior || ['url', 'model', 'cipher', 'predict', 'detail'].some((k) => prior[k] !== next[k])
     if (prior) {
+      if (prior.frequency !== next.frequency) daily.cancel((e) => e.source === 'idle')
+      if (!next.greet) daily.cancel((e) => e.source === 'greeting')
       const service = ['url', 'model', 'cipher'].some((k) => prior[k] !== next[k])
       if (service || (prior.llm && !next.llm)) daily.cancel(() => true, true)
       else if (prior.todoText && !next.todoText) daily.cancel((e) => e.source === 'reminder', true)
@@ -191,6 +231,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         report(p.id, { generation: 'idle' })
     }
     prior = next
+    clock.sync()
     shortcuts()
     if (!reroute) return
     stop?.()
@@ -217,23 +258,8 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       )
   }
   restart()
-  let started = false
-  function onReady(paused) {
-    if (started) return
-    started = true
-    if (smoke || !prefs.get().greet) return
-    try {
-      if (!prefs.greetOnce(new Date().toLocaleDateString('sv-SE'))) return
-      if (
-        !paused &&
-        visible &&
-        win.isVisible() &&
-        !settingsWindow &&
-        !prefs.get().projects.some((p) => !p.enabled) &&
-        !Array.from(statuses.values()).some((s) => s.lastEvent)
-      )
-        deck.greet()
-    } catch {}
+  function onReady() {
+    if (!smoke) clock.start()
   }
   const icon = require('./icon.cjs')(16)
   for (let i = 0; i < icon.length; i += 4) [icon[i], icon[i + 2]] = [icon[i + 2], icon[i]]
@@ -261,6 +287,18 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       return history.view()
     }
     if (op === 'replay') {
+      if (['idle', 'greeting'].includes(input?.sample)) {
+        if (!visible) show(true)
+        const result = require('./lines.cjs').lines()(
+          input.sample,
+          undefined,
+          [],
+          period(Date.now()),
+        )
+        result.beats[0].cue = input.sample === 'idle' ? 'nod' : 'peek'
+        deck.enqueue({ kind: 'demo', result })
+        return result.mode
+      }
       if (!['chat', 'done', 'open', 'story'].includes(input?.sample)) return
       if (input.sample !== 'chat' && !visible) show(true)
       return deck.replay(input.sample, {
@@ -380,6 +418,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       if (!smoke) settingsWindow.focus()
       return settingsWindow
     }
+    daily.cancel((e) => ['idle', 'greeting'].includes(e.source))
     settingsWindow = new BrowserWindow({
       title: 'CatIdle · 听我说嘛',
       width: 514,
@@ -402,6 +441,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     w.webContents.on('will-navigate', (e) => e.preventDefault())
     w.on('closed', () => {
       settingsWindow = null
+      check()
     })
     await w.loadURL('catidle://pet/desktop/ui/settings.html')
     if (!smoke && !w.isDestroyed()) w.show()
@@ -414,14 +454,40 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     daily,
     choosing(value) {
       choosing = value
-      deck.visible(visible && !choosing)
+      deck.visible(visible && !choosing && !paused && !suspended)
+    },
+    modeChanged(value) {
+      paused = value
+      deck.visible(visible && !paused && !choosing && !suspended)
+      if (paused) daily.cancel((e) => e.source !== 'reminder')
+      else check()
+    },
+    check,
+    suspend() {
+      suspended = true
+      clock.suspend()
+      daily.cancel((e) => e.source !== 'reminder')
+      deck.visible(false)
+    },
+    resume() {
+      suspended = false
+      deck.visible(visible && !choosing && !paused)
+      clock.resume()
+      check()
+    },
+    touch(type) {
+      recent.add(type)
     },
     interact(action, id) {
-      daily.dispatch({ id, source: 'wheel', at: Date.now(), action }, lines(action))
+      recent.add(action)
+      daily.dispatch(
+        { id, source: 'wheel', at: Date.now(), action },
+        lines(action, undefined, recent.view()),
+      )
     },
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,
-    fixture: smoke ? { prefs, restart, history } : null,
+    fixture: smoke ? { prefs, restart, history, recent, clock, automatic } : null,
     focus() {
       if (active && visible) {
         win.setFocusable(true)
@@ -431,11 +497,13 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     visible(value) {
       visible = value
       if (!value) daily.cancel((e) => e.source !== 'reminder')
-      deck.visible(value && !choosing)
+      deck.visible(value && !choosing && !paused && !suspended)
+      if (value) check()
     },
     dispose() {
       stop?.()
       visible = false
+      clock.dispose()
       daily.cancel()
       deck.clear()
     },

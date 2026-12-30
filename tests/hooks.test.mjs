@@ -275,6 +275,8 @@ test('unified setup, per-root migration, scope, rollback, uninstall and independ
 test('logging and startup greeting persist independently of grants', async (t) => {
   const root = temp(t)
   const p = preferences(root, storage)
+  assert.equal(p.view().greet, true)
+  await p.apply({ ...form(p), greet: false })
   assert.equal(p.greetOnce('2026-01-01'), false)
   await p.apply({ ...form(p), detail: 'brief', greet: true })
   p.logging(false)
