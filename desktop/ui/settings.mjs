@@ -1,7 +1,6 @@
 const $ = (id) => document.getElementById(id)
 const api = window.preferences,
   output = document.querySelector('output')
-const style = () => document.querySelector('input[name=style]:checked').value
 const labels = {
   stale: '安装位置已变',
   missing: '命令缺失',
@@ -37,7 +36,7 @@ const fields = () => ({
   llm: $('llm').checked,
   detail: $('detail').value,
   greet: $('greet').checked,
-  style: style(),
+  persona: $('persona').value,
   predict: $('predict').checked,
   keys: $('keys').value,
   auto: $('auto').checked,
@@ -52,7 +51,7 @@ function dirty() {
   return (
     v.key ||
     v.forget ||
-    ['llm', 'detail', 'greet', 'style', 'predict', 'keys', 'auto', 'model', 'url'].some(
+    ['llm', 'detail', 'greet', 'persona', 'predict', 'keys', 'auto', 'model', 'url'].some(
       (k) => v[k] !== saved[k],
     ) ||
     roots.some(
@@ -74,10 +73,16 @@ function sync() {
   $('scopeHint').textContent = $('llm').checked
     ? '轮盘、搭话、问候和到期提醒会使用人设、近期互动或相关记忆。提醒只发时间、重要程度和数量。'
     : '日常互动使用本地台词。Codex 由项目单独授权。'
-  $('line').textContent = saved.previews[style()][0]
+  const n = Array.from($('persona').value).length
+  const invalid = !$('persona').value.trim() || n > 2000
+  $('persona').setAttribute('aria-invalid', invalid)
+  $('personaLength').classList.toggle('warn', invalid)
+  $('personaLength').textContent =
+    (!$('persona').value.trim() ? '请填写人设' : n > 2000 ? '超过上限 · ' : '') +
+    (n ? ' ' + n + ' / 2000' : '')
   $('shortcuts').hidden = !$('keys').value
   $('changed').hidden = !changed() || !saved.url
-  $('apply').disabled = busy || saved.invalid || !dirty()
+  $('apply').disabled = busy || saved.invalid || invalid || !dirty()
   const keep = saved.hasKey && !changed() && keyMode === 'keep'
   $('keyActions').hidden = !saved.hasKey || changed()
   $('key').hidden = keep || keyMode === 'clear'
@@ -192,7 +197,7 @@ function load(value, preserve) {
   if (!preserve) {
     for (const k of ['url', 'keys', 'model', 'detail']) $(k).value = value[k]
     for (const k of ['auto', 'predict', 'greet', 'llm']) $(k).checked = value[k]
-    for (const e of document.querySelectorAll('[name=style]')) e.checked = e.value === value.style
+    $('persona').value = value.persona
     keyMode = 'keep'
     $('key').value = ''
   }
@@ -260,12 +265,7 @@ for (const b of document.querySelectorAll('[data-panel]'))
   }
 for (const b of document.querySelectorAll('[data-sample]'))
   b.onclick = async () => {
-    const mode = await api.replay(
-      b.dataset.sample,
-      style(),
-      $('predict').checked,
-      $('detail').value,
-    )
+    const mode = await api.replay(b.dataset.sample, $('predict').checked, $('detail').value)
     $('replayed').textContent = mode === 'quiet' ? '这句会安静跳过' : '演示将在猫猫身边显示'
     $('replayed').scrollIntoView({ block: 'nearest' })
   }

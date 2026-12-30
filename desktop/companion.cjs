@@ -11,7 +11,7 @@ const { preferences } = require('./preferences.cjs')
 const { notices, available } = require('./notices.cjs')
 const { checkTrust } = require('./trust.cjs')
 const { listen, inspect } = require('./hooks.cjs')
-const { generate, demo, styles } = require('./generate.cjs')
+const { generate } = require('./generate.cjs')
 
 function companion({ win, data, send, smoke, menuChanged, show }) {
   const prefs = preferences(data, safeStorage)
@@ -244,12 +244,6 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       icon: [...icon],
       failed,
       statuses: statusesForView(),
-      previews: Object.fromEntries(
-        Object.keys(styles).map((style) => [
-          style,
-          demo({ style }, 'story').beats.map((b) => b.text),
-        ]),
-      ),
     }
   }
   let busy = false
@@ -266,14 +260,9 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       return history.view()
     }
     if (op === 'replay') {
-      if (
-        !['chat', 'done', 'open', 'story'].includes(input?.sample) ||
-        !Object.hasOwn(styles, input.style)
-      )
-        return
+      if (!['chat','done','open','story'].includes(input?.sample)) return
       if (input.sample !== 'chat' && !visible) show(true)
       return deck.replay(input.sample, {
-        style: input.style,
         predict: input.predict === true,
         detail: input.detail,
       })

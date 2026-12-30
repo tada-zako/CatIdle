@@ -222,7 +222,7 @@ module.exports = async ({
     await wait(200)
     const dims = await run('testPet.p.canvas.clientHeight')
     const native = mover.bounds()
-    companion.deck.replay('story', { style: 'sweet', predict: true })
+    companion.deck.replay('story', { predict: true })
     await wait(200)
     await run('testPet.draw()')
     await capture(win, 'v06-' + dpi + '-' + h + '-story')
@@ -326,7 +326,7 @@ module.exports = async ({
   toTop()
   await wait(160)
   const upper = mover.bounds()
-  companion.deck.replay('story', { style: 'imp', predict: true })
+  companion.deck.replay('story', { predict: true })
   await wait(200)
   await run('testPet.draw()')
   await capture(win, 'v06-' + dpi + '-below')
@@ -355,6 +355,19 @@ module.exports = async ({
   }
   await wait(250)
   assert.ok(await setup("document.querySelector('#predict').checked"))
+  assert.equal(await setup("document.querySelectorAll('#persona').length"), 1)
+  assert.equal(await setup("document.querySelectorAll('[name=style]').length"), 0)
+  const editPersona = async (value) =>
+    setup(`(()=>{const box=document.getElementById('persona')
+    box.value=${JSON.stringify(value)};box.dispatchEvent(new Event('input',{bubbles:true}))
+    return [box.value,box.getAttribute('aria-invalid'),document.getElementById('apply').disabled]})()`)
+  for (const bad of ['   ', '星'.repeat(2001)])
+    assert.deepEqual(await editPersona(bad), [bad, 'true', true])
+  const persona = '叫我店长。先说结论，再告诉我还有什么没有验证。'
+  assert.deepEqual(await editPersona(persona), [persona, 'false', false])
+  await setup("document.getElementById('apply').click()")
+  await wait(180)
+  assert.equal((await setup('window.preferences.get()')).persona, persona)
   await shoot(options, 'pet')
   await setup("document.querySelector('[data-sample=chat]').click()")
   await wait(80)
@@ -391,7 +404,7 @@ module.exports = async ({
       frames++
     })
     try {
-      await setup("document.querySelector('[name=style][value=imp]').click()")
+      assert.equal(await setup("document.getElementById('persona').value"), persona)
       for (const sample of ['done', 'open', 'story']) {
         await setup(`document.querySelector('[data-sample=${sample}]').click()`)
         await wait(record ? 750 : 250)
@@ -401,13 +414,13 @@ module.exports = async ({
           await capture(win, 'v06-' + dpi + '-story')
           await click('jump')
           await click('back')
-          assert.match(await noticeText(), /哼哼/)
+          assert.match(await noticeText(), /两个项目/)
           for (let i = 0; i < 3; i++) {
             await click('next')
             await wait(record ? 950 : 80)
           }
           await click('next')
-          assert.match(await noticeText(), /独立桌面/)
+          assert.match(await noticeText(), /请在 150% 缩放下复现并修复菜单截断/)
           if (record) await wait(600)
         }
         if (sample === 'open') {

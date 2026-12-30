@@ -84,9 +84,9 @@ const storage = {
   decryptStringAsync: async () => ({ result: 'dummy' }),
 }
 const form = (p) => {
-  const { style, predict, keys, auto, url, model, projects } = p.view()
+  const { persona, predict, keys, auto, url, model, projects } = p.view()
   return {
-    style,
+    persona,
     predict,
     keys,
     auto,
@@ -124,7 +124,7 @@ test('migrate v1 only on write, reject forged grants, switch endpoints, detach i
   const id = p.attach(second)
   assert.throws(() => p.attach(path.toNamespacedPath(second)))
   assert.throws(() => p.detach('unknown'))
-  assert.deepEqual(p.view().projects[0], {...a,prompt:false})
+  assert.deepEqual(p.view().projects[0], { ...a, prompt: false })
   assert.equal(p.view().keys, 'Alt+Shift')
   assert.equal(p.view().projects[1].share, false)
   assert.equal(await p.secret(), 'dummy')
@@ -173,6 +173,52 @@ test('inactive desktop returns neutral JSON', (t) => {
   assert.equal(result.stdout, '{}')
   assert.equal(result.stderr, '')
 })
+test('C1 三种 v0.6 口吻迁移一次，重启保留唯一人设，错误输入不落盘', async (t) => {
+  const values = new Set()
+  for (const [style, phrase] of [
+    ['imp', '小恶魔'],
+    ['sweet', '轻声说'],
+    ['lazy', '等下班'],
+  ]) {
+    const root = temp(t)
+    const file = path.join(root, 'companion.json')
+    const old = {
+      version: 2,
+      projects: [],
+      auto: false,
+      style,
+      greet: false,
+      keys: 'Alt+Shift',
+      predict: true,
+      cipher: 'encrypted',
+      url: 'https://example.invalid/',
+      model: 'fixture',
+    }
+    fs.writeFileSync(file, JSON.stringify(old))
+    const p = preferences(root, storage)
+    assert.ok(p.view().persona.includes(phrase))
+    values.add(p.view().persona)
+    assert.ok(!Object.hasOwn(p.view(), 'style'))
+    assert.equal(p.view().llm, false)
+    assert.equal(p.view().greet, false)
+    assert.equal(JSON.parse(fs.readFileSync(file)).style, style)
+    for (const persona of ['', ' ', null, 1, '猫'.repeat(2001)])
+      await assert.rejects(p.apply({ ...form(p), persona }))
+    const persona = '🐈'.repeat(2000)
+    await p.apply({ ...form(p), persona })
+    const saved = JSON.parse(fs.readFileSync(file))
+    assert.ok(!Object.hasOwn(saved, 'style'))
+    assert.equal(saved.cipher, 'encrypted')
+    assert.equal(saved.frequency, 'low')
+    fs.writeFileSync(file, JSON.stringify({ ...saved, style }))
+    const restored = preferences(root, storage)
+    await restored.apply({ ...form(restored), frequency: 'high' })
+    assert.equal(restored.view().persona, persona)
+    assert.equal(restored.view().frequency, 'high')
+    assert.equal(restored.view().keys, 'Alt+Shift')
+  }
+  assert.equal(values.size, 3)
+})
 test('unified setup, per-root migration, scope, rollback, uninstall and independent logging', (t) => {
   const home = temp(t),
     folderA = temp(t),
@@ -180,8 +226,11 @@ test('unified setup, per-root migration, scope, rollback, uninstall and independ
     other = temp(t)
   const p = preferences(temp(t), storage)
   const id = p.attach(folderA)
-  const node = process.platform==='win32'?fs.realpathSync.native(process.execPath):path.join(home, 'node.exe')
-  if(process.platform!=='win32')fs.writeFileSync(node, '')
+  const node =
+    process.platform === 'win32'
+      ? fs.realpathSync.native(process.execPath)
+      : path.join(home, 'node.exe')
+  if (process.platform !== 'win32') fs.writeFileSync(node, '')
   const hooks = path.join(home, 'hooks.json')
   fs.writeFileSync(
     hooks,
@@ -236,30 +285,45 @@ test('logging and startup greeting persist independently of grants', async (t) =
   assert.equal(q.greetOnce('2026-01-01'), false)
   assert.equal(q.greetOnce('2026-01-02'), true)
 })
-test('C0 首次配置保留启用意图，换服务清除外发，频率和模型许可相互独立',async t=>{
-  const root=temp(t)
-  const p=preferences(root,storage)
-  const id=p.attach(folder(root,'demo'))
-  assert.equal(p.view().llm,false)
-  assert.equal(p.view().quota,false)
-  assert.equal(p.view().todoText,false)
-  assert.equal(p.view().projects[0].prompt,false)
-  await p.apply({...form(p),llm:true})
-  await p.apply({...form(p),url:'http://127.0.0.1/a',model:'demo',key:'example'})
-  assert.equal(p.view().llm,true)
-  const projects=[{id,enabled:true,share:true,prompt:true}]
-  await p.apply({...form(p),projects,todoText:true,frequency:'high'})
-  const restored=preferences(root,storage)
-  assert.equal(restored.view().projects[0].prompt,true)
-  assert.equal(restored.view().todoText,true)
-  assert.equal(restored.view().hasKey,true)
-  await restored.apply({...form(restored),frequency:'off',llm:false})
-  assert.equal(restored.view().projects[0].prompt,true)
-  assert.equal(restored.view().projects[0].share,true)
-  await restored.apply({...form(restored),url:'http://127.0.0.1/b',llm:true,todoText:true,projects})
-  const q=restored.view()
-  assert.deepEqual([q.llm,q.todoText,q.hasKey,q.projects[0].share,q.projects[0].prompt],[false,false,false,false,false])
-  assert.equal(q.frequency,'off')
-  for(const data of [{llm:'yes'},{quota:1},{frequency:'daily'},{todoText:1},{projects:[{...projects[0],prompt:2}]}])
-    await assert.rejects(restored.apply({...form(restored),...data}))
+test('C0 首次配置保留启用意图，换服务清除外发，频率和模型许可相互独立', async (t) => {
+  const root = temp(t)
+  const p = preferences(root, storage)
+  const id = p.attach(folder(root, 'demo'))
+  assert.equal(p.view().llm, false)
+  assert.equal(p.view().quota, false)
+  assert.equal(p.view().todoText, false)
+  assert.equal(p.view().projects[0].prompt, false)
+  await p.apply({ ...form(p), llm: true })
+  await p.apply({ ...form(p), url: 'http://127.0.0.1/a', model: 'demo', key: 'example' })
+  assert.equal(p.view().llm, true)
+  const projects = [{ id, enabled: true, share: true, prompt: true }]
+  await p.apply({ ...form(p), projects, todoText: true, frequency: 'high' })
+  const restored = preferences(root, storage)
+  assert.equal(restored.view().projects[0].prompt, true)
+  assert.equal(restored.view().todoText, true)
+  assert.equal(restored.view().hasKey, true)
+  await restored.apply({ ...form(restored), frequency: 'off', llm: false })
+  assert.equal(restored.view().projects[0].prompt, true)
+  assert.equal(restored.view().projects[0].share, true)
+  await restored.apply({
+    ...form(restored),
+    url: 'http://127.0.0.1/b',
+    llm: true,
+    todoText: true,
+    projects,
+  })
+  const q = restored.view()
+  assert.deepEqual(
+    [q.llm, q.todoText, q.hasKey, q.projects[0].share, q.projects[0].prompt],
+    [false, false, false, false, false],
+  )
+  assert.equal(q.frequency, 'off')
+  for (const data of [
+    { llm: 'yes' },
+    { quota: 1 },
+    { frequency: 'daily' },
+    { todoText: 1 },
+    { projects: [{ ...projects[0], prompt: 2 }] },
+  ])
+    await assert.rejects(restored.apply({ ...form(restored), ...data }))
 })

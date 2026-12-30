@@ -46,8 +46,7 @@ button:hover:not(:disabled) {
 button:active:not(:disabled) {
   transform: translateY(1px);
 }
-:focus-visible,
-.modes label:focus-within {
+:focus-visible {
   outline: 2px solid var(--iris);
   outline-offset: 2px;
 }
@@ -55,7 +54,6 @@ nav,
 footer,
 .group,
 .row,
-.preview,
 #keyActions {
   display: flex;
   align-items: center;
@@ -113,14 +111,12 @@ small {
 p {
   margin: 6px 0 10px;
 }
-.modes,
 .samples {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin: 12px 0;
 }
-.modes label,
 .samples button {
   border: 1px solid var(--rule);
   background: #fff;
@@ -130,36 +126,35 @@ p {
   cursor: pointer;
   font-weight: 600;
 }
-.modes label:has(:checked) {
-  background: var(--tint);
-  border-color: #9783c8;
-  color: var(--iris);
-}
-.modes input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-}
-.preview {
+.persona-title {
   justify-content: flex-start;
-  gap: 14px;
-  padding: 4px 5px 16px;
+  gap: 9px;
+}
+#personaLength {
+  margin-left: auto;
+}
+#persona {
+  display: block;
+  margin: 10px 0 4px;
+  width: 100%;
+  min-height: 84px;
+  max-height: 240px;
+  resize: vertical;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.65;
+  color: var(--ink);
+  border: 1px solid #cfc1e3;
+  background: #faf8ff;
+}
+#persona[aria-invalid='true'] {
+  border-color: var(--berry);
 }
 #cat {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   image-rendering: pixelated;
-}
-.preview span {
-  flex: 1;
-  background: #f1ecfb;
-  border-radius: 14px 14px 14px 3px;
-  padding: 10px 14px;
-  font-weight: 600;
-}
-.preview i {
-  color: #b57940;
-  font-style: normal;
 }
 .row {
   padding: 11px 0;
@@ -318,7 +313,7 @@ footer {
 }
 #story {
   width: 100%;
-  margin: -4px 0 12px;
+  margin: 10px 0 2px;
   background: var(--iris);
   color: white;
 }

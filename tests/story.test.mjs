@@ -75,10 +75,11 @@ test('layout pages retain punctuation, cue, queued thread and cancellation', asy
   act('close')
   assert.equal(page(), null)
 })
-test('voice A/B facts, cue allowlist, budgets and three brief styles', () => {
+test('voice A/B facts, cue allowlist, budgets and fixed brief demo across legacy styles', () => {
   for (const style of ['imp', 'sweet', 'lazy']) {
     const story = demo({ ...config, style }, 'story')
-    assert.ok(story.beats.length >= 3)
+    assert.equal(story.beats.length, 4)
+    assert.deepEqual(story, demo(config, 'story'))
     assert.equal(demo({ style, detail: 'brief' }, 'story').beats.length, 1)
   }
   const fixture = (beats, source = '这是一条工作情况汇报。') =>

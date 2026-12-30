@@ -94,7 +94,7 @@ module.exports = async function ({
     const id = prefs.attach(project)
     const input = {
       url,
-      style: 'sweet',
+      persona: '叫我老板，先告诉我结论。',
       model: 'demo-small',
       key: 'fixture',
       projects: [{ id, enabled: true, share: true }],

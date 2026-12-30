@@ -13,6 +13,28 @@ const tagged = '请保留这段普通中文 Imaginary.375 C:\\Data\\hidden.txt'
 const fallback = { mode: 'bubble', beats: [{ text: '本地预设', cue: 'nod' }], suggestions: [] }
 const project = { id: 'fixture', path: 'D:/private/Alpha', enabled: true, share: false }
 const wheel = { source: 'wheel', id: 'wheel-1', action: 'hello', at: 1000 }
+test('C1 五种来源使用同一人设，改口吻不改系统规则、不变更授权', async (t) => {
+  const { receipts, cfg } = await service(t)
+  for (const persona of ['叫我老板', '请叫我店长，少说喵']) {
+    const settings = { ...cfg, persona, project: { ...project, share: true }, llm: true }
+    for (const event of [
+      wheel,
+      { source: 'idle' },
+      { source: 'greeting' },
+      { source: 'reminder', items: [{ at: 100 }] },
+    ])
+      await companionReply(settings, event, fallback, signal(), secret)
+    await generate(settings, '需要汇报的情况。', signal(), secret)
+    assert.equal(settings.persona, persona)
+    assert.equal(settings.project.share, true)
+    assert.ok(receipts.slice(-5).every((r) => r.data.persona === persona))
+  }
+  assert.equal(receipts.length, 10)
+  for (let n = 0; n < 5; n++) {
+    assert.deepEqual(receipts[n].messages[0], receipts[n + 5].messages[0])
+    assert.doesNotMatch(receipts[n].messages[0].content, /叫我老板|请叫我店长/)
+  }
+})
 async function service(t, respond) {
   const receipts = []
   const server = createServer(async (req, res) => {

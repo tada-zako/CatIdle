@@ -231,7 +231,7 @@ test('demo offline, auto stop, manual back, stale revisions, repeated adoption a
   assert.equal(manual.page().kind, 'line')
   assert.equal(
     new Set(['sweet', 'imp', 'lazy'].map((style) => demo({ style }).beats[0].text)).size,
-    3,
+    1,
   )
 })
 test('quiet follows invalidation across roots, never competes with other threads', async () => {

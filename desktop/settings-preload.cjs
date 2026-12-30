@@ -15,6 +15,6 @@ contextBridge.exposeInMainWorld('preferences', {
   clearHistory: () => request('clearHistory'),
   logging: (value) => request('logging', value),
   onHistory: (fn) => ipcRenderer.on('history-changed', () => fn()),
-  replay: (sample, style, predict, detail) => request('replay', { sample, style, predict, detail }),
+  replay: (sample, predict, detail) => request('replay', { sample, predict, detail }),
   onStatus: (fn) => ipcRenderer.on('hook-status', (_event, status) => fn(status)),
 })

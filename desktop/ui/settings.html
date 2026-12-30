@@ -17,23 +17,25 @@
     </nav>
     <main>
       <section id="pet">
+        <div class="group persona-title">
+          <canvas id="cat" width="16" height="16" aria-hidden="true"></canvas>
+          <h2><label for="persona">猫猫人设</label></h2>
+          <small id="personaLength" aria-live="polite"></small>
+        </div>
+        <textarea
+          id="persona"
+          rows="3"
+          aria-describedby="personaHelp personaLength"
+          spellcheck="false"
+          placeholder="平时怎么称呼你，喜欢怎样的语气？"
+        ></textarea>
+        <p id="personaHelp">日常与 Codex 口述共用。保存后下次生成生效，离线使用预设台词。</p>
         <label class="row"
           ><span>陪伴 LLM 模式<small id="serviceHint"></small></span
           ><input type="checkbox" id="llm"
         /></label>
         <button data-panel="service" id="dailyConfigure">去配置模型服务 ›</button>
         <p id="scopeHint"></p>
-        <h2>猫猫的性格</h2>
-        <div class="modes">
-          <label><input type="radio" name="style" value="sweet" checked />乖巧</label>
-          <label><input type="radio" name="style" value="imp" />小恶魔</label>
-          <label><input type="radio" name="style" value="lazy" />摸鱼</label>
-        </div>
-        <div class="preview">
-          <canvas id="cat" width="16" height="16" aria-hidden="true"></canvas
-          ><span id="line" aria-live="polite"></span><i>✦</i>
-        </div>
-        <button data-sample="story" id="story">▷　听一段开发小故事</button>
         <label class="row"
           >口述详略<select id="detail">
             <option value="auto">自动</option>
@@ -68,8 +70,9 @@
         </details>
         <div class="group">
           <h2>重播演示</h2>
-          <small>离线样例</small>
+          <small>固定样例 · 不调用模型</small>
         </div>
+        <button data-sample="story" id="story">▷　听一段开发小故事</button>
         <div class="samples">
           <button data-sample="chat">一句问候</button><button data-sample="done">任务收尾</button
           ><button data-sample="open">还有一步</button>

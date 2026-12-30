@@ -1,12 +1,18 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { endpoint, styles } = require('./generate.cjs')
+const { endpoint } = require('./generate.cjs')
+const legacy = {
+  sweet: '你在意对方，留心他能松口气的细节，也替他惦记没做完的事。轻声说，别泛泛鼓励。',
+  imp: '你是爱发现反差的小恶魔。可以打趣菜单或自己的小脾气，别拿人的失误开玩笑。',
+  lazy: '像趴在桌角等下班的搭档。挑最省心的收尾办法，语气松弛，不把没做完说成可以收工。',
+}
 const { atomic, updateHooks, keyFor, checkedDir } = require('./hooks.cjs')
 const defaults = {
   version: 2,
   projects: [],
-  style: 'sweet',
+  persona:
+    '你是住在我桌角的猫猫。叫我老板，偶尔嘴硬，夸我时具体一点。记得先告诉我最重要的事，不用每句都带喵。',
   llm: false,
   todoText: false,
   quota: false,
@@ -24,8 +30,9 @@ const defaults = {
 }
 function checkBase(v) {
   if (
-    typeof v.style !== 'string' ||
-    !Object.hasOwn(styles, v.style) ||
+    typeof v.persona !== 'string' ||
+    !v.persona.trim() ||
+    Array.from(v.persona).length > 2000 ||
     !['', 'Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift'].includes(v.keys) ||
     typeof v.predict !== 'boolean' ||
     typeof v.auto !== 'boolean' ||
@@ -38,6 +45,11 @@ function checkBase(v) {
 }
 function decode(value) {
   const { version, style, predict, keys, url, model, cipher } = value
+  const persona = Object.hasOwn(value, 'persona')
+    ? value.persona
+    : Object.hasOwn(legacy, style)
+      ? legacy[style]
+      : undefined
   if (![1, 2].includes(version) || typeof cipher !== 'string' || (cipher && !url))
     throw Error('Invalid version or key')
   const auto = version === 1 ? true : value.auto
@@ -54,7 +66,7 @@ function decode(value) {
   )
     throw Error('Invalid preferences')
   const base = {
-    style,
+    persona,
     predict,
     keys,
     auto,
@@ -131,10 +143,10 @@ function preferences(data, storage, write = atomic) {
     return { ...structuredClone(publicData), hasKey: !!cipher, invalid }
   }
   async function apply(input) {
-    const { style, predict, keys, auto, key, forget, projects } = input
+    const { persona = state.persona, predict, keys, auto, key, forget, projects } = input
     const url = input.url.trim() ? endpoint(input.url.trim()) : ''
     const model = input.model.trim()
-    checkBase({ style, predict, keys, auto, url, model })
+    checkBase({ persona, predict, keys, auto, url, model })
     if (
       typeof key !== 'string' ||
       key.length > 4096 ||
@@ -176,7 +188,7 @@ function preferences(data, storage, write = atomic) {
       quota: input.quota ?? state.quota,
       frequency: input.frequency ?? state.frequency,
       projects: roots,
-      style,
+      persona,
       predict,
       keys,
       auto,
