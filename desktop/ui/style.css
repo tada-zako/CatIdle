@@ -9,15 +9,15 @@ body {
 }
 canvas {
   position: absolute;
-  bottom: 0;
+  bottom: var(--below, 0px);
   width: 100%;
-  height: calc(100% - 86px);
+  height: calc(100% - 86px - var(--above, 0px) - var(--below, 0px));
   touch-action: none;
   cursor: grab;
   transform-origin: 50% 100%;
 }
 #effects {
-  height: 100%;
+  height: calc(100% - var(--above, 0px) - var(--below, 0px));
   pointer-events: none;
 }
 canvas:active {
@@ -26,8 +26,8 @@ canvas:active {
 #speech {
   z-index: 1;
   position: absolute;
-  top: 0;
-  bottom: calc(100% - 86px);
+  top: var(--above, 0px);
+  height: 86px;
   left: 0;
   right: 0;
   display: flex;
@@ -45,6 +45,10 @@ canvas:active {
 #speech.on {
   opacity: 1;
   transform: none;
+}
+body:has(#notice:not([hidden])) #speech,
+body.choosing #speech {
+  display: none;
 }
 #line {
   position: relative;
@@ -80,4 +84,353 @@ canvas:active {
   background: #fffaf8;
   border: solid #513960;
   border-width: 0 1.5px 1.5px 0;
+}
+#notice {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 6px;
+  margin: auto;
+  max-width: 312px;
+  font:
+    500 14px/20px 'Microsoft YaHei UI',
+    sans-serif;
+  background: #fffdf8;
+  color: #33294e;
+  padding: 9px 12px;
+  border: 1.5px solid #66547d;
+  border-radius: 17px;
+  box-shadow: 0 3px 0 #43365738;
+}
+#notice:after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 45%;
+  width: 10px;
+  height: 10px;
+  background: #fffdf8;
+  border: solid #66547d;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#notice.below:after {
+  top: -6px;
+  transform: rotate(225deg);
+}
+#notice button {
+  font:
+    600 12px/18px 'Microsoft YaHei UI',
+    sans-serif;
+  color: #584577;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 8px;
+}
+#notice button:hover {
+  background: #eee8fb;
+}
+#notice button:focus-visible {
+  outline: 2px solid #7653b8;
+}
+#notice button:active {
+  transform: translateY(1px);
+}
+#notice header {
+  display: flex;
+  align-items: center;
+  padding-right: 16px;
+  gap: 6px;
+  min-height: 19px;
+  margin-bottom: 3px;
+}
+#notice header[hidden],
+#notice footer:empty {
+  display: none;
+}
+#notice header b {
+  font: 600 11px/17px 'Microsoft YaHei UI';
+  background: #ece5fb;
+  border-radius: 6px;
+  padding: 0 5px;
+  color: #695099;
+  flex: none;
+}
+#notice header button {
+  font-size: 11px;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: rtl;
+  text-overflow: ellipsis;
+  padding: 1px 2px;
+}
+#notice > [data-action='close'] {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 23px;
+  font: 18px/18px 'Segoe UI';
+  padding: 2px;
+  color: #7e718d;
+}
+#notice .message {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  text-wrap: balance;
+  font-weight: 600;
+}
+#notice .message.dense {
+  font-size: 12px;
+  line-height: 18px;
+}
+#notice header[hidden] ~ .message {
+  padding-right: 12px;
+}
+#notice.sample-line header {
+  float: left;
+  padding: 0;
+  margin: 1px 6px 0 0;
+}
+#notice .message span {
+  display: inline-block;
+}
+#notice.sample-line .message {
+  padding-right: 12px;
+  text-wrap: pretty;
+}
+#notice.sample-line footer {
+  clear: both;
+}
+#notice footer {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+#notice footer [data-action='back'] {
+  margin-right: auto;
+}
+#notice footer [data-action='next'] {
+  color: #6743a0;
+  background: #eee7fb;
+}
+#notice .primary {
+  background: #694e99;
+  color: white;
+  padding-inline: 13px;
+}
+#notice .primary:hover {
+  background: #553587;
+}
+#notice .state:not(:empty),
+#notice small {
+  display: block;
+  font: 600 12px/17px 'Microsoft YaHei UI';
+  margin-top: 4px;
+  color: #833b61;
+}
+#notice small[hidden] {
+  display: none;
+}
+#notice .target {
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  max-height: 76px;
+  overflow: auto;
+  user-select: text;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #notice:not([hidden]) {
+    animation: appear 0.16s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.3;
+      transform: translateY(4px);
+    }
+  }
+}
+#notice [data-action='jump'] {
+  font-size: 17px;
+  color: #a25536;
+  background: #fff0dd;
+  line-height: 18px;
+}
+#notice [data-action='last'] {
+  font-size: 11px;
+  color: #756488;
+}
+#notice small {
+  font-size: 11px;
+  line-height: 14px;
+}
+#notice.snug {
+  font-size: 12px;
+  line-height: 15px;
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+#notice.snug header {
+  min-height: 16px;
+  margin-bottom: 0;
+}
+#notice.snug header button {
+  padding: 0 2px;
+}
+#notice.snug .message {
+  font-size: 12px;
+  line-height: 15px;
+}
+#notice.snug .state:not(:empty) {
+  float: left;
+  font-size: 11px;
+  margin-top: 2px;
+}
+#notice.snug footer {
+  margin-top: 1px;
+}
+#notice.snug footer button {
+  line-height: 16px;
+  padding: 2px 5px;
+}
+#notice.snug .target {
+  max-height: 48px;
+}
+#notice.snug > [data-action='close'] {
+  top: 1px;
+  right: 2px;
+}
+#markers {
+  position: absolute;
+  top: calc(var(--above, 0px) + 102px);
+  left: 6px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+#markers > * {
+  background: #fff0d8;
+  color: #743550;
+  border: 1px solid #ad6381;
+  border-radius: 11px;
+  padding: 4px 8px;
+  font: 600 12px/17px 'Microsoft YaHei UI';
+}
+#markers button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+#markers button:hover {
+  background: #ffdfb6;
+}
+.choosing :is(#speech, #notice, #markers) {
+  visibility: hidden;
+}
+#star,
+#wheel button {
+  position: absolute;
+  z-index: 5;
+  background: #fffdf7;
+  border: 1.5px solid #59416f;
+  color: #533971;
+  padding: 0;
+  font:
+    600 12px/17px 'Microsoft YaHei UI',
+    sans-serif;
+  cursor: pointer;
+  box-shadow:
+    0 3px 0 #49315445,
+    inset 0 -3px 0 #ebdfef;
+  touch-action: none;
+}
+#star,
+#wheel #fold {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 21px;
+  line-height: 28px;
+  background: #644892;
+  color: #ffe7a4;
+  border: 2px solid #fff9fa;
+  box-shadow: 0 2px 0 #5338628e;
+}
+#wheel button {
+  translate: -50% -50%;
+  border-radius: 21px;
+  width: 50px;
+  height: 56px;
+  padding-bottom: 3px;
+}
+#wheel .arc {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  left: 50%;
+  translate: -50% 0;
+  border: 3px dashed #fff2cb;
+  border-bottom: none;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  filter: drop-shadow(0 1px 1px #4b2e64);
+}
+#wheel .arc.down {
+  transform: rotate(180deg);
+}
+#wheel svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 1px auto 3px;
+  fill: #ffe5a4;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#wheel [data-wheel='love'] svg {
+  fill: #ffadbf;
+}
+#wheel.compact button:not(#fold) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 60px;
+  height: 34px;
+  padding-bottom: 1px;
+}
+#wheel.compact svg {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+#wheel [data-wheel='bonk'] svg {
+  fill: #d7bef6;
+}
+#wheel [data-wheel='bye'] svg {
+  fill: #b5d3ff;
+}
+#wheel [data-wheel='todos'] svg {
+  fill: #afebd6;
+}
+#wheel button:hover {
+  background: #fff0cd;
+  border-color: #7b5096;
+}
+#star:hover,
+#wheel #fold:hover {
+  background: #805abb;
+}
+#star:active,
+#wheel button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+#star:focus-visible,
+#wheel button:focus-visible {
+  outline: 2px solid #ffc976;
 }

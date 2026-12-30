@@ -21,8 +21,10 @@ coverage/
 !/assets/models/CatIdle/
 /assets/models/CatIdle/*
 !/assets/models/CatIdle/CatIdle.p2lrt
-!/docs/preview.png
+!/docs/images/preview.png
+!/docs/images/preview.zh.png
 /local-archive/
 .DS_Store
 Thumbs.db
-!/docs/preview.zh.png
+/.codex/
+/AGENTS.override.md

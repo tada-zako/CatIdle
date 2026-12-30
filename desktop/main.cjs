@@ -14,7 +14,7 @@ const {
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os')
-const { settings, fit, pick } = require('./window.cjs')
+const { settings, fit, petFrame, pick } = require('./window.cjs')
 const { nativeMover, startDrag } = require('./drag.cjs')
 const smoke = process.argv.includes('--pet-smoke')
 const data = smoke
@@ -30,7 +30,8 @@ const files = require('./files.cjs')
 protocol.registerSchemesAsPrivileged([
   { scheme: 'catidle', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ])
-let win,
+let companion,
+  win,
   tray,
   menu,
   s,
@@ -44,10 +45,46 @@ let win,
   visible = true,
   ready = false,
   sleeping = false
+// The saved bounds describe the original pet + quote area, independent of notifications.
+let baseBounds, frame
+let wheelId
+function wheel(action = 'close') {
+  if (action === 'open') {
+    if (!ready || !visible || s.pass || s.loop || drag || wheelId) return
+    wheelId = require('node:crypto').randomUUID()
+    companion.choosing(true)
+    send('wheel', wheelId)
+  } else if (wheelId) {
+    const id = wheelId
+    wheelId = null
+    send('wheel', null)
+    companion.choosing(false)
+    if (!visible || s.pass || s.loop || drag) return
+    if (action === 'todos') companion.tasks.open()
+    else if (['hello', 'love', 'bonk', 'bye'].includes(action)) {
+      send('gesture', action)
+      companion.interact(action, id)
+    }
+  }
+}
+function petBounds() {
+  const { x, y } = win.getBounds()
+  // Avoid feeding fractional-DPI rounding back into the stored pet position.
+  if (Math.abs(x - frame.bounds.x) < 3 && Math.abs(y - frame.bounds.y) < 3) return baseBounds
+  return { ...baseBounds, x, y: y + frame.insets.above }
+}
+function layout(base, area = screen.getDisplayMatching(base).workArea) {
+  baseBounds = base
+  frame = petFrame(base, area)
+  const current = win.getBounds()
+  if (Object.entries(frame.bounds).some(([k, v]) => Math.abs(current[k] - v) > 2))
+    win.setBounds(frame.bounds)
+  send('layout', frame.insets)
+}
 function save() {
   clearTimeout(timer)
   if (!win || win.isDestroyed()) return
-  const { x, y } = win.getBounds()
+  const { x, y } = petBounds()
   Object.assign(s, { x, y })
   fs.writeFileSync(config, JSON.stringify(s, null, 2))
 }
@@ -67,32 +104,36 @@ function pointerPolicy() {
 }
 function show(value) {
   visible = value
+  if (!value) wheel()
   if (value) {
     if (!smoke && ready) win.showInactive()
   } else {
     endDrag()
     win.hide()
   }
+  companion.visible(value)
   send('visible', value)
   refresh()
 }
 function change(k) {
   s[k] = !s[k]
+  if (s.pass || s.loop) wheel()
   if (s.pass) endDrag()
   if (k === 'top') win.setAlwaysOnTop(s.top)
   if (k === 'loop') sleeping = false
   pointerPolicy()
   send('settings', s)
+  if (k === 'pass' || k === 'loop') companion.modeChanged(s.pass || s.loop)
   refresh()
   persist()
 }
 function resize(h) {
-  const b = win.getBounds(),
+  const b = petBounds(),
     area = screen.getDisplayMatching(b).workArea
   s.height = settings({ height: h }).height
   const r = fit(s, area, b)
   s.height = r.height - 86
-  win.setBounds(r)
+  layout(r)
   persist()
   refresh()
 }
@@ -101,7 +142,8 @@ function reset() {
   delete s.y
   s.height = 344
   s.pass = false
-  win.setBounds(fit(s, screen.getPrimaryDisplay().workArea))
+  companion.modeChanged(s.loop)
+  layout(fit(s, screen.getPrimaryDisplay().workArea))
   show(true)
   pointerPolicy()
   send('settings', s)
@@ -131,44 +173,57 @@ function refresh() {
     {
       label: '逗逗她',
       enabled: !s.loop && visible,
-      submenu: reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      submenu: [
+        { label: '互动轮盘', enabled: !s.pass, click: () => wheel('open') },
+        divider,
+        ...reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      ],
     },
     {
-      label: '播放模式',
+      label: '桌面与互动',
       submenu: [
-        ['互动待机', false],
-        ['完整 v3 循环 · 20 秒', true],
-      ].map(([label, v]) => ({
-        label,
-        type: 'radio',
-        checked: s.loop === v,
-        click: () => {
-          if (s.loop !== v) change('loop')
+        {
+          label: '播放模式',
+          submenu: [
+            ['互动待机', false],
+            ['完整 v3 循环 · 20 秒', true],
+          ].map(([label, v]) => ({
+            label,
+            type: 'radio',
+            checked: s.loop === v,
+            click: () => {
+              if (s.loop !== v) change('loop')
+            },
+          })),
         },
-      })),
+        divider,
+        toggle('保持置顶', 'top'),
+        toggle('全部点击穿透', 'pass'),
+        toggle('目光跟随鼠标', 'follow', !s.loop),
+        toggle('星光和爱心特效', 'sparkles', !s.loop),
+        toggle('闲置三分钟后打盹', 'sleep', !s.loop),
+        toggle('点击显示语录', 'bubbles'),
+        { label: '编辑语录…', click: () => shell.openPath(quotes) },
+        divider,
+        {
+          label: '大小 · ' + s.height + ' px',
+          submenu: [196, 220, 280, 344, 440, 560, 720].map((h) => ({
+            label: h + ' px',
+            click: () => resize(h),
+          })),
+        },
+        { label: '恢复默认大小和位置', click: reset },
+      ],
     },
-    divider,
-    toggle('保持置顶', 'top'),
-    toggle('全部点击穿透', 'pass'),
-    toggle('目光跟随鼠标', 'follow', !s.loop),
-    toggle('星光和爱心特效', 'sparkles', !s.loop),
-    toggle('闲置三分钟后打盹', 'sleep', !s.loop),
-    toggle('点击显示语录', 'bubbles'),
-    { label: '编辑语录…', click: () => shell.openPath(quotes) },
-    divider,
+    ...(visible && !s.pass && companion.hasNotice()
+      ? [{ label: '聚焦气泡', click: () => companion.focus() }]
+      : []),
+    { label: companion.tasks.label(), click: () => companion.tasks.open() },
+    { label: '设置…', click: () => companion.open() },
     {
-      label: '大小 · ' + s.height + ' px',
-      submenu: [220, 280, 344, 440, 560, 720].map((h) => ({
-        label: h + ' px',
-        click: () => resize(h),
-      })),
-    },
-    { label: '恢复默认大小和位置', click: reset },
-    divider,
-    {
-      label: 'Gemini 娘 · 角色与参考图',
+      label: '关于与署名',
       submenu: [
-        { label: '社区同人角色，非 Google 官方角色', enabled: false },
+        { label: 'Gemini 娘 · 社区同人角色，非 Google 官方角色', enabled: false },
         {
           label: '角色原案 · ZipZipPipe',
           click: () => shell.openExternal('https://space.bilibili.com/4168597'),
@@ -181,7 +236,10 @@ function refresh() {
           label: '查看 SHINO 的 AI 二创参考图',
           click: () => shell.openExternal('https://x.com/shino_ojisan/status/2135037455304982661'),
         },
-        { label: 'GitHub · shino369', click: () => shell.openExternal('https://github.com/shino369') },
+        {
+          label: 'GitHub · shino369',
+          click: () => shell.openExternal('https://github.com/shino369'),
+        },
         { label: 'AI 重绘与模型制作 · CatIdle', enabled: false },
       ],
     },
@@ -200,6 +258,7 @@ function beginDrag() {
   const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
   drag = startDrag(mover, scale)
   if (!drag) return
+  companion.check()
   // Also sample independently if a long WebGL frame delays pointer dispatch.
   if (!smoke) dragTimer = setInterval(updateDrag, 8)
   pointerPolicy()
@@ -213,13 +272,12 @@ function endDrag() {
   const moved = drag.moved
   drag = null
   if (moved) {
-    const b = win.getBounds()
-    const target = fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea)
-    if (target.x !== b.x || target.y !== b.y || Math.abs(b.height - target.height) > 3)
-      win.setBounds(target)
+    const b = petBounds()
+    layout(fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea))
     persist()
   }
   pointerPolicy()
+  companion.check()
 }
 function trayImage() {
   const buf = require('./icon.cjs')(32)
@@ -231,12 +289,17 @@ function fail(message) {
   app.exit(1)
 }
 async function start() {
+  const upgrade = smoke && process.argv.includes('--pet-integration') && process.argv.includes('--pet-upgrade')
+    ? await require('./selftest/upgrade.cjs')(data, require('electron').safeStorage)
+    : null
   protocol.handle('catidle', async (req) => {
     const u = new URL(req.url),
       key = u.pathname.slice(1)
     if (u.host !== 'pet' || !Object.hasOwn(files, key)) return new Response(null, { status: 404 })
     const bytes = await fs.promises.readFile(path.join(root, key))
-    return new Response(bytes, { headers: { 'Content-Type': files[key], 'Cache-Control': 'no-store' } })
+    return new Response(bytes, {
+      headers: { 'Content-Type': files[key], 'Cache-Control': 'no-store' },
+    })
   })
   if (!fs.existsSync(quotes)) fs.copyFileSync(path.join(__dirname, 'quotes.txt'), quotes)
   try {
@@ -250,8 +313,10 @@ async function start() {
       : screen.getDisplayMatching({ x: s.x, y: s.y, width: 240, height: s.height })
   ).workArea
   const icon = trayImage()
+  baseBounds = fit(s, area)
+  frame = petFrame(baseBounds, area)
   win = new BrowserWindow({
-    ...fit(s, area),
+    ...frame.bounds,
     title: 'CatIdle',
     icon,
     frame: false,
@@ -260,6 +325,7 @@ async function start() {
     resizable: false,
     maximizable: false,
     fullscreenable: false,
+    focusable: false,
     alwaysOnTop: s.top,
     show: false,
     hasShadow: false,
@@ -281,18 +347,40 @@ async function start() {
   })
   if (smoke) win.webContents.on('console-message', (e) => console.log(e.message))
   win.setMenu(null)
+  // Windows can widen a newly created hidden window at fractional DPI.
+  // Apply the same bounds as a reset before the renderer measures its canvas.
+  win.setBounds(frame.bounds)
+  const mountCompanion = () => require('./companion.cjs')({
+    win,
+    data,
+    send,
+    smoke,
+    show,
+    blocked: () => !ready || !!drag || s.loop || s.pass,
+    resting: () => !smoke && s.sleep && sleeping,
+    menuChanged() {
+      if (!ready || win.isDestroyed() || !tray || tray.isDestroyed()) return
+      refresh()
+    },
+  })
+  companion = mountCompanion()
   tray = new Tray(icon)
   tray.setToolTip('CatIdle · 右键设置，左键显示或隐藏')
   tray.on('click', () => show(!visible))
   refresh()
   pointerPolicy()
-  ipcMain.handle('init', () => ({ ...s, smoke }))
+  ipcMain.handle('init', (e) =>
+    e.sender === win.webContents && e.senderFrame === e.sender.mainFrame
+      ? { ...s, smoke, insets: frame.insets }
+      : null,
+  )
   ipcMain.on('pet', (event, action, val) => {
-    if (event.sender !== win.webContents) return
+    if (event.sender !== win.webContents || event.senderFrame !== event.sender.mainFrame) return
     switch (action) {
       case 'error':
         return fail(String(val))
       case 'lost':
+        wheel()
         endDrag()
         ready = false
         hover = false
@@ -301,8 +389,26 @@ async function start() {
         break
       case 'ready':
         ready = true
+        send('layout', frame.insets)
+        companion.deck.paint()
         if (!smoke && visible) win.showInactive()
+        companion.modeChanged(s.pass || s.loop)
+        companion.onReady()
         cursor()
+        break
+      case 'notice':
+        if (!s.pass && visible && !wheelId && typeof val?.id === 'string')
+          companion.deck.action(val.action, val.rev, val.id)
+        break
+      case 'marker':
+        if (!s.pass && visible && !wheelId && typeof val === 'string')
+          companion.deck.openMarker(val)
+        break
+      case 'wheel-open':
+        wheel('open')
+        break
+      case 'wheel':
+        if (wheelId && val?.id === wheelId) wheel(val.action)
         break
       case 'hover':
         hover = !!val
@@ -316,6 +422,7 @@ async function start() {
         break
       case 'up':
         if (val === true) updateDrag()
+        if (val === true && drag?.moved && !s.loop) companion.touch('drag')
         endDrag()
         break
       case 'zoom':
@@ -326,6 +433,7 @@ async function start() {
         menu.popup({ window: win })
         break
       case 'quote': {
+        if (!s.pass && !s.loop && visible) companion.touch('tap')
         if (!s.bubbles) break
         let lines
         try {
@@ -337,30 +445,53 @@ async function start() {
         send('quote', lastQuote.slice(0, 42))
         break
       }
+      case 'stroke':
+        if (!s.pass && !s.loop && visible) companion.touch('stroke')
+        break
     }
   })
   win.on('blur', endDrag)
+  win.on('blur', () => wheel())
   const refit = () => {
     if (!win.isDestroyed()) resize(s.height)
   }
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
+  const suspend = () => companion.suspend()
+  const resume = () => companion.resume()
+  powerMonitor.on('suspend', suspend)
+  powerMonitor.on('resume', resume)
   setInterval(() => {
     sleeping = powerMonitor.getSystemIdleTime() >= 180
   }, 500)
   setInterval(cursor, 32)
   app.on('before-quit', () => {
+    powerMonitor.removeListener('suspend', suspend)
+    powerMonitor.removeListener('resume', resume)
     clearInterval(dragTimer)
     save()
+    ready = false
+    companion.dispose()
     tray.destroy()
   })
   await win.loadURL('catidle://pet/desktop/ui/index.html')
   if (smoke)
-    await require('./smoke.cjs')({
+    await require('./selftest/index.cjs')({
       app,
+      upgrade,
       win,
       tray,
       mover,
+      toTop: () => layout({ ...baseBounds, y: area.y }),
+      edge(height, where) {
+        const box = where === 'short' ? { ...area, height: height + 182 } : area
+        const far = where === 'bottom-right'
+        s.height = height
+        const x = box.x + (far ? box.width : 0)
+        const y = box.y + (far ? box.height : 0)
+        layout(fit({ height, x, y }, box), box)
+        return { height: box.height, x: frame.bounds.x, y: frame.bounds.y }
+      },
       resize,
       change,
       reset,
@@ -368,6 +499,14 @@ async function start() {
       config,
       menu,
       show,
+      companion,
+      restartCompanion() {
+        companion.dispose()
+        companion = mountCompanion()
+        companion.onReady()
+        return companion
+      },
+      ignoring: () => skip,
       ready: () => ready,
     })
 }

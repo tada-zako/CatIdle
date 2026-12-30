@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { settings, fit, pick } from '../desktop/window.cjs'
+import { settings, fit, petFrame, pick } from '../desktop/window.cjs'
 import { startDrag } from '../desktop/drag.cjs'
 import { Pet, zone } from '../packages/core/motion.mjs'
 import { springScale, rigPoint } from '../packages/core/effects.mjs'
@@ -216,6 +216,40 @@ test('size, restored location, negative coordinates and disconnected monitor', (
   assert.equal(d.x, 0)
   assert.ok(d.height <= 480 && d.y >= 0)
   assert.equal(settings({ top: 'yes', height: 1, pass: 'true' }).pass, false)
+})
+test('reserved space leaves the pet at its saved location above and below the bubble', () => {
+  const area = { x: -1200, y: -90, width: 1200, height: 1000 }
+  for (const y of [-90, -30, 200, 500]) {
+    const base = fit(settings({ x: -450, y, height: 196 }), area)
+    const {
+      bounds,
+      insets: { above, below },
+    } = petFrame(base, area)
+    assert.equal(below, y < 0 ? 200 : 0)
+    assert.equal(above, y < 0 ? 0 : 114)
+    assert.equal(bounds.y + above, base.y)
+    assert.equal(bounds.y + bounds.height - below, base.y + base.height)
+    assert.ok(bounds.y >= area.y && bounds.y + bounds.height <= area.y + area.height)
+  }
+})
+
+test('X6 矮工作区选较宽裕的一端，保持原有画布起点、尺寸和完整窗口', () => {
+  for (const height of [196, 344]) {
+    for (const gap of [0, 8, 60, 86, 96, 149, 155, 190, 199, 201, 240]) {
+      const area = { x: -1280, y: 8, width: 1280, height: height + 86 + gap }
+      for (const distance of [0, 20, 37, 88, 110, 185]) {
+        const base = fit(settings({ x: -500, y: area.y + distance, height }), area)
+        const {
+          bounds,
+          insets: { above, below },
+        } = petFrame(base, area)
+        assert.equal(bounds.y + above + 86, base.y + 86)
+        assert.equal(bounds.height - above - below, base.height)
+        assert.ok(bounds.y >= area.y && bounds.y + bounds.height <= area.y + area.height)
+        if (distance === 0 && gap >= 86) assert.equal(below, Math.min(200, gap))
+      }
+    }
+  }
 })
 test('quotes ignore empty and comment lines, and rotate without adjacent duplicates', () => {
   assert.equal(

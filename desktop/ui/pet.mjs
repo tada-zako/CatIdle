@@ -1,3 +1,5 @@
+import { mountNotice } from './notice.mjs'
+import { mountWheel } from './wheel.mjs'
 import { createScene } from '../../packages/core/player.mjs'
 const canvas = document.querySelector('canvas')
 const bubble = document.querySelector('#speech'),
@@ -22,6 +24,47 @@ async function boot() {
     hideTimer,
     lastWheel = 0,
     activeUntil = 0
+  let gestureUntil = 0
+  let strokeEnd
+  function playCue(cue) {
+    if (
+      cue &&
+      cue !== 'none' &&
+      pet.clock >= gestureUntil &&
+      !down &&
+      !pet.loop &&
+      pet.clock - (pet.touch?.at ?? -10) > 1.5 &&
+      !pet.springActive
+    ) {
+      pet.react(cue)
+      return true
+    }
+    return false
+  }
+  const notice = mountNotice(settings.insets, (cue) => {
+    clearTimeout(hideTimer)
+    bubble.classList.remove('on')
+    playCue(cue)
+  })
+  const wheel = mountWheel(canvas, send, on)
+  wheel.position(settings.insets)
+  on('gesture', (action) => {
+    if (!active || down || settings.pass || pet.loop) return
+    const r = canvas.getBoundingClientRect()
+    gestureUntil = pet.clock + 1.6
+    sparks.clear()
+    if (action === 'bonk') {
+      pet.impact.hit(0.95)
+      pet.tilt.hit(-0.22)
+      pet.react('shake')
+    } else if (action === 'love') {
+      pet.react('shy')
+      if (settings.sparkles) sparks.burst(true, r.width * 0.52, r.top + r.height * 0.39)
+    } else if (action === 'hello') {
+      pet.react('wink')
+      if (settings.sparkles) sparks.burst(false, r.width * 0.62, r.top + r.height * 0.29)
+    } else if (action === 'bye') pet.react('nod')
+  })
   function frame(now) {
     if (!active) return
     animation = requestAnimationFrame(frame)
@@ -44,12 +87,20 @@ async function boot() {
     // Pointer capture keeps the pet interactive throughout a gesture.
     // Skip the synchronous GPU readback until the button is up.
     if (down) return
-    const hit = !settings.pass && opaque(x, y)
+    const onNotice = notice.hit(x, y)
+    const body = !settings.pass && !onNotice && opaque(x, y)
+    const onWheel = wheel.update(x, y, body, active && !pet.loop && !settings.pass)
+    const hit = !settings.pass && (onNotice || body || onWheel)
     if (hover !== hit) {
       hover = hit
       send('hover', hit)
     }
-    input.stroke(now, x, y, hover, settings.sparkles)
+    const before = pet.lastRub
+    input.stroke(now, x, y, hover && !onNotice && !onWheel && !wheel.opened(), settings.sparkles)
+    if (before !== pet.lastRub) {
+      clearTimeout(strokeEnd)
+      strokeEnd = setTimeout(() => send('stroke'), 3300)
+    }
   }
   on('cursor', (value) => {
     if (
@@ -58,7 +109,7 @@ async function boot() {
       !down &&
       Math.hypot(value.x - mouse.x, value.y - mouse.y) > 3 &&
       Math.abs(value.x - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
-      Math.abs(value.y - 86 - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
+      Math.abs(value.y - canvas.offsetTop - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
     )
       activeUntil = performance.now() + 260
     mouse = value
@@ -69,9 +120,11 @@ async function boot() {
     if (!value.sparkles || value.loop) sparks.clear()
     if (!value.bubbles) bubble.classList.remove('on')
     if (value.pass) release()
+    if (value.loop || value.pass) wheel.cancel()
   })
   on('visible', (value) => {
     if (!value) {
+      wheel.cancel()
       cancelAnimationFrame(animation)
       release()
       sparks.clear()
@@ -85,6 +138,7 @@ async function boot() {
   })
   on('react', (kind) => pet.react(kind))
   on('quote', (text) => {
+    if (notice.visible()) return
     clearTimeout(hideTimer)
     line.textContent = text
     bubble.classList.add('on')
@@ -97,9 +151,16 @@ async function boot() {
   }
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || settings.pass || down) return
+    if (wheel.opened()) return wheel.cancel()
+    wheel.cancel()
     canvas.setPointerCapture(e.pointerId)
 
-    down = { x: e.screenX, y: e.screenY, target: scene.targetAt(e.clientX, e.clientY), moved: false }
+    down = {
+      x: e.screenX,
+      y: e.screenY,
+      target: scene.targetAt(e.clientX, e.clientY),
+      moved: false,
+    }
     send('down')
   }
   canvas.onpointermove = (e) => {
@@ -122,6 +183,7 @@ async function boot() {
   canvas.onlostpointercapture = canvas.onpointercancel = window.onblur = release
   window.oncontextmenu = (e) => {
     e.preventDefault()
+    wheel.cancel()
     send('menu')
   }
   canvas.addEventListener(
@@ -143,6 +205,7 @@ async function boot() {
   })
   if (settings.smoke)
     window.testPet = {
+      cue: playCue,
       pet,
       p,
       sparks,
@@ -157,6 +220,15 @@ async function boot() {
     }
   pet.tick(0)
   draw()
+  // 布局变化可能早于下一次动画帧，静止时也要按当前像素尺寸重画，防止旧画面被拉伸
+  const size = new ResizeObserver(() => {
+    if (!active) return
+    const w = Math.round(canvas.clientWidth * devicePixelRatio)
+    const h = Math.round(canvas.clientHeight * devicePixelRatio)
+    if (w && h && (canvas.width !== w || canvas.height !== h)) draw()
+  })
+  size.observe(canvas)
+  window.addEventListener('pagehide', () => size.disconnect(), { once: true })
   send('ready')
   if (!settings.smoke) animation = requestAnimationFrame(frame)
 }

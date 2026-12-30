@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>CatIdle · 听我说嘛</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <nav aria-label="设置">
+      <button data-panel="pet" aria-pressed="true">陪伴</button>
+      <button data-panel="roots">Codex 接入</button>
+      <button data-panel="service">模型服务</button>
+    </nav>
+    <main>
+      <section id="pet">
+        <div class="group persona-title">
+          <canvas id="cat" width="16" height="16" aria-hidden="true"></canvas>
+          <h2><label for="persona">猫猫人设</label></h2>
+          <small id="personaLength" aria-live="polite"></small>
+        </div>
+        <textarea
+          id="persona"
+          rows="3"
+          aria-describedby="personaHelp personaLength"
+          spellcheck="false"
+          placeholder="平时怎么称呼你，喜欢怎样的语气？"
+        ></textarea>
+        <p id="personaHelp">
+          日常和 Codex 共用，下次生成生效。保存时遮盖误贴的服务密钥，离线使用预设台词。
+        </p>
+        <div class="group pocket">
+          <span>记忆<small id="memoryInfo">近期互动、项目总结与长期记忆</small></span>
+          <button id="openMemory">查看与修正 ›</button>
+        </div>
+        <label class="row"
+          ><span>陪伴 LLM 模式<small id="serviceHint"></small></span
+          ><input type="checkbox" id="llm"
+        /></label>
+        <button data-panel="service" id="dailyConfigure">去配置模型服务 ›</button>
+        <p id="scopeHint"></p>
+        <label class="row"
+          ><span>发送到期便签正文<small id="todoTarget"></small></span>
+          <input id="todoText" type="checkbox"
+        /></label>
+        <label class="row">
+          <span>主动搭话<small id="frequencyHint"></small></span>
+          <select id="frequency">
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+            <option value="off">关</option>
+          </select>
+        </label>
+        <label class="row"
+          ><span>每日问候<small>每天第一次见面时问好</small></span
+          ><input type="checkbox" id="greet"
+        /></label>
+        <label class="row"
+          >口述详略<select id="detail">
+            <option value="auto">自动</option>
+            <option value="brief">精简 · 一段</option>
+          </select></label
+        >
+        <label class="row"
+          ><span>猜下一句<small>有明确的下一步时，给一条建议</small></span
+          ><input type="checkbox" id="predict"
+        /></label>
+        <label class="row"
+          ><span>自动翻页<small>悬停暂停，✦ 直达建议，▼ 手动翻页</small></span
+          ><input type="checkbox" id="auto"
+        /></label>
+        <details>
+          <summary>后台快捷键</summary>
+          <label class="row"
+            >组合键前缀<select id="keys">
+              <option value="">关闭</option>
+              <option>Ctrl+Alt</option>
+              <option>Ctrl+Shift</option>
+              <option>Alt+Shift</option>
+            </select></label
+          >
+          <p id="shortcuts">
+            组合键加 ← / → 翻页，G 采纳，C 复制，X 取消或关闭。聚焦气泡后可用 Tab 采纳。
+          </p>
+        </details>
+        <div class="group">
+          <h2>重播演示</h2>
+          <small>固定样例 · 不调用模型</small>
+        </div>
+        <button data-sample="story" id="story">▷　听一段开发小故事</button>
+        <div class="samples">
+          <button data-sample="idle">试播搭话</button>
+          <button data-sample="greeting">试播问候</button>
+          <button data-sample="chat">一句问候</button><button data-sample="done">任务收尾</button
+          ><button data-sample="open">还有一步</button>
+        </div>
+        <p id="replayed" role="status"></p>
+      </section>
+      <section id="roots" hidden>
+        <label class="row" id="guardSwitch">
+          <span>周额度提醒<small>本机 Codex 账号 · 剩余不超过 30% 时每周提醒一次</small></span>
+          <input id="quota" type="checkbox" />
+        </label>
+        <small id="guardHint">保存后只读查询，无需接入项目或调用模型。</small>
+        <div id="guard" class="pocket" hidden>
+          <div class="group">
+            <strong id="remaining" role="status"></strong>
+            <button id="refreshQuota">刷新</button>
+          </div>
+          <progress id="meter" max="100" value="0" aria-label="周剩余额度"></progress>
+          <small id="quotaReason" class="warn"></small>
+          <small id="quotaTime"></small>
+          <small id="quotaReset"></small>
+          <small id="quotaWarning" class="warn"></small>
+        </div>
+        <div class="group">
+          <h2>工作目录</h2>
+          <button id="attach">＋ 添加</button>
+        </div>
+        <p id="empty">添加 Codex 会话的根目录，让猫猫在一轮结束时提醒你。</p>
+        <details id="unify">
+          <summary>统一接入 · 可选</summary>
+          <p>
+            在用户级安装两条命令。未信任项目也可能启动它们并传入原始事件。只转发你添加的目录，不改变外发授权。
+          </p>
+          <p id="home"></p>
+          <small id="globalState"></small>
+          <button id="install">选择 node.exe 并预览</button>
+          <button id="batch">批量添加</button
+          ><button id="uninstall" class="danger">移除统一命令</button>
+          <p id="migration"></p>
+        </details>
+        <div id="list"></div>
+        <div id="root" hidden>
+          <h3 id="name"></h3>
+          <p id="path"></p>
+          <div id="problem" class="group">
+            <span id="issue"></span><button id="repair">修复接入</button>
+          </div>
+          <label class="row">接收轮次<input id="enabled" type="checkbox" /></label>
+          <label class="row"
+            ><span id="destination"></span><input id="share" type="checkbox"
+          /></label>
+          <label class="row"
+            ><span>同时发送本轮提问<small id="promptTarget"></small></span>
+            <input id="prompt" type="checkbox"
+          /></label>
+          <button id="configure" data-panel="service">配置模型服务 ›</button>
+          <p id="scope">
+            外发涵盖该根目录会话的整段最终回复，最多取末尾 6000 字符，可能包含其他目录的私密内容。
+          </p>
+          <div class="pocket">
+            <div class="group">
+              <h3>上次进度</h3>
+              <button id="projectMemory">查看项目记忆 ›</button>
+            </div>
+            <p id="lastSummary"></p>
+            <small
+              >允许发送最终回复后，会保存最近 30 次总结，后续请求带最近 3
+              次。停用或换服务后不再使用对应记录。</small
+            >
+          </div>
+          <details id="diagnostics">
+            <summary>诊断详情</summary>
+            <p id="status"></p>
+            <p id="generation"></p>
+            <p id="trust"></p>
+            <button id="check">核对 Codex 审核状态</button>
+            <p>
+              请在 Codex 审核下方命令。只有会话根目录加载的命令才能收到通知。附加 B 目录的 A
+              会话需要接入 A。
+            </p>
+            <div id="commands"></div>
+          </details>
+          <button id="switchMode"></button><button id="projectLog">查看此项目记录</button>
+          <button class="danger" id="detach">撤销此目录接入</button>
+        </div>
+      </section>
+      <section id="memory" hidden>
+        <div class="group">
+          <button id="memoryReturn" data-panel="pet">‹ 陪伴</button>
+          <h2>记忆</h2>
+          <button id="forgetLayer" class="danger">清空本层</button>
+        </div>
+        <div id="layers">
+          <button data-layer="recent">近期互动</button>
+          <button data-layer="summaries">项目总结</button>
+          <button data-layer="notes">长期记忆</button>
+        </div>
+        <select id="memoryScope" aria-label="记忆范围"></select>
+        <p id="memoryRule"></p>
+        <div id="memoryError" class="warn" role="alert"></div>
+        <button id="reloadMemory" hidden>恢复文件后重新载入</button>
+        <button id="addMemory">＋ 写一条通用偏好</button>
+        <div id="memoryEdit" class="pocket" hidden>
+          <label for="memoryText" id="memoryLabel"></label>
+          <textarea id="memoryText" rows="4"></textarea>
+          <div class="group">
+            <button id="cancelEdit">取消</button><button id="saveMemory">保存记忆</button>
+          </div>
+        </div>
+        <div id="verifyMemory" class="pocket" hidden>
+          <p id="memoryQuestion"></p>
+          <div class="group">
+            <button id="cancelMemory">取消</button><button id="confirmMemory">确认</button>
+          </div>
+        </div>
+        <output id="memoryStatus" role="status"></output>
+        <div id="memories"></div>
+      </section>
+      <section id="service" hidden>
+        <div class="group">
+          <h2>最近一次</h2>
+          <button id="openLog">请求记录 ›</button>
+        </div>
+        <p id="recent"></p>
+        <h2>模型服务</h2>
+        <p>
+          兼容 Chat
+          Completions。陪伴模式和项目独立授权。发送前会遮盖已配置的密钥、常见鉴权串和系统路径，无法可靠识别任意未知密钥。
+        </p>
+        <label class="field"
+          >完整地址<input
+            type="url"
+            id="url"
+            spellcheck="false"
+            placeholder="https://…/v1/chat/completions"
+        /></label>
+        <label class="field"
+          >模型名称<input id="model" maxlength="150" placeholder="服务提供的模型 ID"
+        /></label>
+        <p id="changed" class="warn" hidden>
+          更改地址会清除旧密钥，关闭陪伴模式、便签正文与所有项目外发。保存后请重新授权。
+        </p>
+        <div class="group">
+          <h3>API 密钥</h3>
+          <small id="keyState"></small>
+        </div>
+        <div id="keyActions">
+          <button id="replace">替换密钥</button><button class="danger" id="forget">清除密钥</button>
+        </div>
+        <input
+          id="key"
+          type="password"
+          aria-label="API 密钥"
+          autocomplete="off"
+          placeholder="可选，使用系统加密保存"
+        />
+        <p>可用 HTTPS 或本机回环 HTTP。请勿在地址中填写密钥。</p>
+      </section>
+      <section id="history" hidden>
+        <div class="group">
+          <button data-panel="service">‹ 模型服务</button>
+          <h2>请求记录</h2>
+          <button id="clearLog" class="danger">清空全部</button>
+        </div>
+        <label class="row"
+          ><span>记录调用情况<small>本次运行最近 100 次事件，不保存正文。关闭即清空。</small></span
+          ><input type="checkbox" id="logging"
+        /></label>
+        <div class="filters">
+          <select id="projectFilter" aria-label="项目"></select>
+          <select id="sourceFilter" aria-label="来源">
+            <option value="">全部来源</option>
+            <option value="codex">Codex</option>
+            <option value="idle">主动搭话</option>
+            <option value="wheel">轮盘互动</option>
+            <option value="greeting">每日问候</option>
+            <option value="reminder">便签到期</option>
+          </select>
+          <select id="phaseFilter" aria-label="状态">
+            <option value="all">全部</option>
+            <option value="started">已发起</option>
+            <option value="local">未调用</option>
+            <option value="error">异常</option>
+          </select>
+        </div>
+        <p id="lastEvent"></p>
+        <button id="checkRoot" data-panel="roots">检查接入</button>
+        <div id="records"></div>
+      </section>
+    </main>
+    <footer><output role="status"></output><button id="apply" disabled>保存设置</button></footer>
+    <script type="module" src="./settings.mjs"></script>
+  </body>
+</html>
