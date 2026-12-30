@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { setTimeout: wait } = require('node:timers/promises')
 const assert = require('node:assert/strict')
-const { atomic } = require('./hooks.cjs')
+const { atomic } = require('../hooks.cjs')
 module.exports = async function ({
   companion,
   menu,

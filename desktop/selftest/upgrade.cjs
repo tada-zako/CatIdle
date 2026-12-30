@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto')
 const { createServer } = require('node:http')
 const { once } = require('node:events')
 const { setTimeout: wait } = require('node:timers/promises')
-const { updateHooks, eventFor } = require('./hooks.cjs')
+const { updateHooks, eventFor } = require('../hooks.cjs')
 
 // 只在隔离目录构造旧版实际读取的 v2 文件，不复制现有配置
 module.exports = async function seed(data, storage) {

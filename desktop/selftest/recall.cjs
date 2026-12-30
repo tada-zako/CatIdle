@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
 const { setTimeout: wait } = require('node:timers/promises')
-const { chatter } = require('./chatter.cjs')
+const { chatter } = require('../chatter.cjs')
 
 // 仅用于隔离应用。服务实际收到的消息、本次请求记录和重新载入后的文件分别核对
 module.exports = async function ({

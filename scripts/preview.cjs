@@ -92,9 +92,9 @@ function makePreview() {
     return c.toDataURL('image/jpeg', 0.96).split(',')[1]
   }
 }
-module.exports = async (run) => {
+module.exports = async (run, out) => {
   await run('(' + makePreview.toString() + ')()')
-  const target = path.resolve('smoke/CatIdle-v0.3-preview.mp4')
+  const target = path.join(out, 'CatIdle-v' + require('../package.json').version + '-preview.mp4')
   const encoder = spawn(
     'ffmpeg',
     [

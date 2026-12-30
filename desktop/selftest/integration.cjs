@@ -68,7 +68,7 @@ module.exports = async function ({
     )
     const result = spawn(
       process.execPath,
-      [path.join(__dirname, 'hook.cjs'), '--catidle-v4', prefs.get().projects[0].id],
+      [path.join(__dirname, '..', 'hook.cjs'), '--catidle-v4', prefs.get().projects[0].id],
       {
         cwd: project,
         windowsHide: true,
@@ -303,7 +303,7 @@ module.exports = async function ({
       [false, true],
     )
     assert.doesNotMatch(JSON.stringify(rowsAfter), /只需要计划|Synthetic/)
-    const quota = await require('./quota-smoke.cjs')({
+    const quota = await require('./quota.cjs')({
       win,
       fixture,
       ui,

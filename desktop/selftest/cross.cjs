@@ -4,9 +4,9 @@ const fs = require('node:fs')
 const { once } = require('node:events')
 const { createServer } = require('node:http')
 const { setTimeout: wait } = require('node:timers/promises')
-const { eventFor } = require('./hooks.cjs')
-const { chatter } = require('./chatter.cjs')
-const { todoStore, dueAt } = require('./todos.cjs')
+const { eventFor } = require('../hooks.cjs')
+const { chatter } = require('../chatter.cjs')
+const { todoStore, dueAt } = require('../todos.cjs')
 
 async function until(check, label) {
   for (let i = 0; i < 100; i++) {
@@ -355,7 +355,7 @@ module.exports = async function ({
     assert.equal(companion.hasNotice(), false)
     assert.ok(await run("document.querySelector('#notice').hidden"))
     assert.equal(current().recent.length, 0)
-    report.recall = await require('./recall-smoke.cjs')({
+    report.recall = await require('./recall.cjs')({
       app: () => companion,
       restart: () => {
         companion = restartCompanion()

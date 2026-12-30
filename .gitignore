@@ -26,4 +26,5 @@ coverage/
 .DS_Store
 Thumbs.db
 !/docs/preview.zh.png
-/.codex/hooks.json
+/.codex/
+/AGENTS.override.md

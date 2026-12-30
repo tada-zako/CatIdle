@@ -32,7 +32,7 @@ test('发布与日用验证各用自己的目录，不能从目录名跳到外�
 })
 
 test('主进程、预加载、交互页、依赖与署名文件均在打包清单', () => {
-  for (const dir of ['desktop', 'desktop/ui']) {
+  for (const dir of ['desktop', 'desktop/ui', 'desktop/selftest']) {
     for (const name of readdirSync(dir)) {
       if (/\.(cjs|mjs|css|html)$/.test(name)) assert.ok(appFiles.includes(dir + '/' + name), name)
     }
@@ -66,7 +66,7 @@ test('归档拒绝遗漏、重复文件、跨目录项、个人数据与开发�
     'ui/todos.mjs',
     'quota-client.cjs',
     'memory.cjs',
-    'wheel-smoke.cjs',
+    'selftest/wheel.cjs',
   ]) {
     assert.throws(() => checkArchive(zip.filter((x) => !x.endsWith('/' + file))), /缺少/)
   }

@@ -62,7 +62,7 @@ module.exports = async ({
   assert.ok((await frameProbe()).every((v) => Math.abs(v) < 0.05))
   change('follow')
   // Exercise actual Win32 moves on the isolated hidden pet without touching the cursor.
-  const { startDrag } = require('./drag.cjs')
+  const { startDrag } = require('../drag.cjs')
   const scale = require('electron').screen.getDisplayMatching(win.getBounds()).scaleFactor
   const before = mover.bounds(),
     origin = mover.cursor()
@@ -149,9 +149,9 @@ module.exports = async ({
   await pose('follow-right', 'for(let i=0;i<30;i++)pet.tick(1/30,{gx:1,gy:-1,near:true});draw(1)')
   report.spring = { press: press.h, rebound: rebound.h, rest: rest.h, star: sparkle.part }
   console.log(report.spring)
-  if (!app.isPackaged) await require('../scripts/cue-probe.cjs').probeCue(run)
+  if (!app.isPackaged) await require('../../scripts/cue-probe.cjs').probeCue(run)
   if (!app.isPackaged && process.argv.includes('--pet-preview'))
-    await require('../scripts/preview.cjs')(run)
+    await require('../../scripts/preview.cjs')(run, out)
   await run(
     'testPet.pet.setMode(true);testPet.pet.setMode(false);testPet.bubble.classList.remove("on")',
   )
@@ -238,7 +238,7 @@ module.exports = async ({
     companion = checked.companion
   }
   if (companion.integration)
-    report.edges = await require('./edge-smoke.cjs')({
+    report.edges = await require('./edge.cjs')({
       win,
       mover,
       edge,
@@ -250,7 +250,7 @@ module.exports = async ({
       companion,
     })
   const checkCross = () =>
-    require('./cross-smoke.cjs')({
+    require('./cross.cjs')({
       companion,
       restartCompanion,
       win,
@@ -268,7 +268,7 @@ module.exports = async ({
     return
   }
   if (!app.isPackaged && process.argv.includes('--pet-menu'))
-    await require('../scripts/menu-preview.cjs')(menu, win, out, dpi)
+    await require('../../scripts/menu-preview.cjs')(menu, win, out, dpi)
   const shoot = (w, name) => capture(w, 'v05-' + dpi + '-' + name)
   const point = async (x, y) => {
     await run(`testPet.step({x:${x},y:${y}})`)
@@ -276,7 +276,7 @@ module.exports = async ({
     return ignoring()
   }
   const checkWheel = (h, below = false) =>
-    require('./wheel-smoke.cjs')({
+    require('./wheel.cjs')({
       win,
       mover,
       run,
@@ -423,7 +423,7 @@ module.exports = async ({
   reset()
   resize(196)
   await wait(180)
-  report.todos = await require('./todos-smoke.cjs')({
+  report.todos = await require('./todos.cjs')({
     companion,
     menu,
     config,

@@ -290,7 +290,7 @@ function fail(message) {
 }
 async function start() {
   const upgrade = smoke && process.argv.includes('--pet-integration') && process.argv.includes('--pet-upgrade')
-    ? await require('./upgrade-smoke.cjs')(data, require('electron').safeStorage)
+    ? await require('./selftest/upgrade.cjs')(data, require('electron').safeStorage)
     : null
   protocol.handle('catidle', async (req) => {
     const u = new URL(req.url),
@@ -476,7 +476,7 @@ async function start() {
   })
   await win.loadURL('catidle://pet/desktop/ui/index.html')
   if (smoke)
-    await require('./smoke.cjs')({
+    await require('./selftest/index.cjs')({
       app,
       upgrade,
       win,
