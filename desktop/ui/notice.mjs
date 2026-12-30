@@ -111,8 +111,11 @@ export function mountNotice(insets, show) {
     below = 0
   function position() {
     if (!page) return
-    box.style.top =
-      (below ? innerHeight - below + 10 : Math.max(4, above + 86 - box.offsetHeight - 10)) + 'px'
+    const space = below || above + 86
+    box.classList.toggle('snug', space < 160)
+    const gap = Math.min(10, Math.max(0, space - box.offsetHeight - 4))
+    const top = below ? innerHeight - below + gap : space - box.offsetHeight - gap
+    box.style.top = Math.max(4, Math.min(top, innerHeight - box.offsetHeight - 4)) + 'px'
   }
   function applyLayout(layout) {
     ;({ above, below } = layout)

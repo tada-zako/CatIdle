@@ -73,9 +73,9 @@ function petBounds() {
   if (Math.abs(x - frame.bounds.x) < 3 && Math.abs(y - frame.bounds.y) < 3) return baseBounds
   return { ...baseBounds, x, y: y + frame.insets.above }
 }
-function layout(base) {
+function layout(base, area = screen.getDisplayMatching(base).workArea) {
   baseBounds = base
-  frame = petFrame(base, screen.getDisplayMatching(base).workArea)
+  frame = petFrame(base, area)
   const current = win.getBounds()
   if (Object.entries(frame.bounds).some(([k, v]) => Math.abs(current[k] - v) > 2))
     win.setBounds(frame.bounds)
@@ -479,6 +479,15 @@ async function start() {
       tray,
       mover,
       toTop: () => layout({ ...baseBounds, y: area.y }),
+      edge(height, where) {
+        const box = where === 'short' ? { ...area, height: height + 182 } : area
+        const far = where === 'bottom-right'
+        s.height = height
+        const x = box.x + (far ? box.width : 0)
+        const y = box.y + (far ? box.height : 0)
+        layout(fit({ height, x, y }, box), box)
+        return { height: box.height, x: frame.bounds.x, y: frame.bounds.y }
+      },
       resize,
       change,
       reset,

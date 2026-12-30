@@ -267,6 +267,42 @@ body.choosing #speech {
   font-size: 11px;
   line-height: 14px;
 }
+#notice.snug {
+  font-size: 12px;
+  line-height: 15px;
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+#notice.snug header {
+  min-height: 16px;
+  margin-bottom: 0;
+}
+#notice.snug header button {
+  padding: 0 2px;
+}
+#notice.snug .message {
+  font-size: 12px;
+  line-height: 15px;
+}
+#notice.snug .state:not(:empty) {
+  float: left;
+  font-size: 11px;
+  margin-top: 2px;
+}
+#notice.snug footer {
+  margin-top: 1px;
+}
+#notice.snug footer button {
+  line-height: 16px;
+  padding: 2px 5px;
+}
+#notice.snug .target {
+  max-height: 48px;
+}
+#notice.snug > [data-action='close'] {
+  top: 1px;
+  right: 2px;
+}
 #markers {
   position: absolute;
   top: calc(var(--above, 0px) + 102px);
@@ -357,6 +393,20 @@ body.choosing #speech {
 }
 #wheel [data-wheel='love'] svg {
   fill: #ffadbf;
+}
+#wheel.compact button:not(#fold) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 60px;
+  height: 34px;
+  padding-bottom: 1px;
+}
+#wheel.compact svg {
+  margin: 0;
+  width: 18px;
+  height: 18px;
 }
 #wheel [data-wheel='bonk'] svg {
   fill: #d7bef6;

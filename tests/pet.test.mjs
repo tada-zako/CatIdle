@@ -233,6 +233,24 @@ test('reserved space leaves the pet at its saved location above and below the bu
   }
 })
 
+test('X6 矮工作区选较宽裕的一端，保持原有画布起点、尺寸和完整窗口', () => {
+  for (const height of [196, 344]) {
+    for (const gap of [0, 8, 60, 86, 96, 149, 155, 190, 199, 201, 240]) {
+      const area = { x: -1280, y: 8, width: 1280, height: height + 86 + gap }
+      for (const distance of [0, 20, 37, 88, 110, 185]) {
+        const base = fit(settings({ x: -500, y: area.y + distance, height }), area)
+        const {
+          bounds,
+          insets: { above, below },
+        } = petFrame(base, area)
+        assert.equal(bounds.y + above + 86, base.y + 86)
+        assert.equal(bounds.height - above - below, base.height)
+        assert.ok(bounds.y >= area.y && bounds.y + bounds.height <= area.y + area.height)
+        if (distance === 0 && gap >= 86) assert.equal(below, Math.min(200, gap))
+      }
+    }
+  }
+})
 test('quotes ignore empty and comment lines, and rotate without adjacent duplicates', () => {
   assert.equal(
     pick(['', '# comment', 'one', 'two'], 'one', () => 0),

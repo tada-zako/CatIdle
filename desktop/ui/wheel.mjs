@@ -19,9 +19,11 @@ export function mountWheel(canvas, send, on) {
   function position({ below }) {
     const height = below ? below : canvas.offsetTop
     const top = below ? innerHeight - height : 0
-    const rx = Math.min(112, innerWidth / 2 - 32)
-    const cy = Math.min(height - 32, 145)
-    const ry = Math.min(103, cy - 34)
+    const compact = height < 150
+    ring.classList.toggle('compact', compact)
+    const rx = Math.min(112, innerWidth / 2 - (compact ? 36 : 32))
+    const cy = compact ? height - 22 : Math.min(height - 32, 145)
+    const ry = compact ? cy - 21 : Math.min(103, cy - 34)
     arc.style.width = 2 * rx + 'px'
     arc.style.height = ry + 'px'
     arc.style.top = top + (below ? height - cy : cy - ry) + 'px'
@@ -32,7 +34,8 @@ export function mountWheel(canvas, send, on) {
     }
     items.forEach((b, i) => {
       const theta = (Math.PI * i) / (items.length - 1)
-      point(b, -rx * Math.cos(theta), cy - ry * Math.sin(theta))
+      if (compact) point(b, rx * [-1, -0.8, 0, 0.8, 1][i], cy - ry * [0, 0.93, 1, 0.93, 0][i])
+      else point(b, -rx * Math.cos(theta), cy - ry * Math.sin(theta))
     })
     point(close, 0, cy)
     star.style.top = canvas.offsetTop + 10 + 'px'
@@ -83,7 +86,7 @@ export function mountWheel(canvas, send, on) {
   }
   bind(star, 'open')
   bind(close, 'close')
-  for (const action of ['hello', 'love','todos', 'bonk', 'bye']) {
+  for (const action of ['hello', 'love', 'todos', 'bonk', 'bye']) {
     const b = document.createElement('button')
     b.dataset.wheel = action
     b.title = labels[action]

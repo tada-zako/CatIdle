@@ -8,6 +8,7 @@ module.exports = async ({
   win,
   mover,
   toTop,
+  edge,
   tray,
   resize,
   change,
@@ -214,6 +215,18 @@ module.exports = async ({
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
   }
   const dpi = await run('window.devicePixelRatio')
+  if (companion.integration)
+    report.edges = await require('./edge-smoke.cjs')({
+      win,
+      mover,
+      edge,
+      reset,
+      run,
+      click,
+      capture,
+      dpi,
+      companion,
+    })
   const checkCross = () =>
     require('./cross-smoke.cjs')({
       companion,
