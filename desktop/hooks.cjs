@@ -2,6 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const net = require('node:net')
 const { randomUUID } = require('node:crypto')
+const { clipped } = require('./privacy.cjs')
 
 function atomic(file, value) {
   const tmp = file + '.' + randomUUID() + '.tmp'
@@ -18,7 +19,16 @@ function atomic(file, value) {
 }
 
 const helper = path.join(__dirname, 'hook.cjs').replaceAll('\\', '/')
-const commandFor = (id) => 'node "' + helper + '" --catidle-v4 ' + id
+function commandFor(id, node) {
+  if (!node) return 'node "' + helper + '" --catidle-v4 ' + id
+  if (
+    !path.isAbsolute(node) ||
+    path.basename(node).toLowerCase() !== 'node.exe' ||
+    /["'$`%!\r\n]/.test(node + helper)
+  )
+    throw Error('Unsafe runtime path')
+  return '& "' + node.replaceAll('\\', '/') + '" "' + helper + '" --catidle-unified ' + id
+}
 const events = ['UserPromptSubmit', 'Stop']
 
 // Resolve both the spelling and the physical directory. An alias must not
@@ -53,9 +63,9 @@ function owner(projects, cwd) {
   } catch {}
 }
 
-function readProject(project) {
+function readProject(project, global = false) {
   checkedDir(project)
-  const dir = path.join(project, '.codex'),
+  const dir = global ? project : path.join(project, '.codex'),
     file = path.join(dir, 'hooks.json')
   for (const entry of [dir, file]) {
     const stat = fs.lstatSync(entry, { throwIfNoEntry: false })
@@ -79,20 +89,29 @@ function readProject(project) {
   }
   return { dir, file, original, config }
 }
-function inspect(project) {
-  const commands = events.map((name) => ({
-    name,
-    command: commandFor(project.id),
-    state: 'missing',
-  }))
-  if (!fs.existsSync(project.path)) return { install: 'unavailable', commands }
+function inspect(project, global) {
+  if (project.unified) project = global
+  let command
   try {
-    const { config } = readProject(project.path)
+    command = commandFor(project.id, project.node)
+  } catch {
+    // 解压位置变化后仍要允许打开设置并撤销原来的统一接入
+    return { install: 'unavailable', commands: [] }
+  }
+  const commands = events.map((name) => ({ name, command, state: 'missing' }))
+  if ((project.node && !fs.existsSync(project.node)) || !fs.existsSync(project.path))
+    return { install: 'unavailable', commands }
+  try {
+    const { config } = readProject(project.path, !!project.node)
     for (const row of commands) {
       const found = (config.hooks[row.name] ?? [])
         .flatMap((g) => g.hooks)
         .filter(
-          (h) => typeof h.command === 'string' && h.command.endsWith(' --catidle-v4 ' + project.id),
+          (h) =>
+            typeof h.command === 'string' &&
+            h.command.endsWith(
+              (project.node ? ' --catidle-unified ' : ' --catidle-v4 ') + project.id,
+            ),
         )
       if (found.length)
         row.state =
@@ -110,12 +129,12 @@ function inspect(project) {
     return { install: 'invalid', commands }
   }
 }
-function updateHooks(project, id, enable) {
+function updateHooks(project, id, enable, node) {
   if (!enable && !fs.existsSync(project)) return () => {}
-  const { dir, file, original, config } = readProject(project)
+  const { dir, file, original, config } = readProject(project, !!node)
   if (enable && /["$%\x60!\r\n]/.test(helper)) throw Error('Unsafe command path')
-  const tag = ' --catidle-v4 ' + id
-  const command = commandFor(id)
+  const tag = (node ? ' --catidle-unified ' : ' --catidle-v4 ') + id
+  const command = enable ? commandFor(id, node) : undefined
   let found = false
   for (const name of events) {
     const groups = config.hooks[name] ?? []
@@ -140,7 +159,7 @@ function updateHooks(project, id, enable) {
       ? null
       : JSON.stringify(config, null, 2) + '\n'
   function write(expected, value) {
-    if (readProject(project).original !== expected) throw Error('Concurrent edit')
+    if (readProject(project, !!node).original !== expected) throw Error('Concurrent edit')
     if (value === null) fs.unlinkSync(file)
     else {
       fs.mkdirSync(dir, { recursive: true })
@@ -151,7 +170,7 @@ function updateHooks(project, id, enable) {
   return () => write(next, original)
 }
 const validId = (s) => typeof s === 'string' && /^[\w-]{1,100}$/.test(s)
-function eventFor(raw, projects, rootId) {
+function eventFor(raw, projects, rootId, globalId) {
   if (
     !validId(raw?.session_id) ||
     !validId(raw.turn_id) ||
@@ -160,21 +179,33 @@ function eventFor(raw, projects, rootId) {
   )
     return
   const project = owner(projects, raw.cwd)
-  if (!project?.enabled || project.id !== rootId) return
+  if (!project?.enabled) return
+  if (project.unified) {
+    if (!globalId || rootId !== globalId) return
+  } else if (project.id !== rootId) return
   const stop = raw.hook_event_name === 'Stop'
+  const message =
+    stop && project.share
+      ? clipped(raw.last_assistant_message, 6000, true, null, raw.truncated === true)
+      : null
+  const question =
+    !stop && project.share && project.prompt
+      ? clipped(raw.prompt, 4000, false, null, raw.promptTruncated === true)
+      : null
   return {
-    rootId,
+    rootId: project.id,
     thread: raw.session_id,
     turn: raw.turn_id,
     stop,
-    text:
-      stop && project.share && typeof raw.last_assistant_message === 'string'
-        ? raw.last_assistant_message.slice(-6000).trim()
-        : '',
+    text: message?.text?.trim() ?? '',
+    ...(message?.truncated ? { truncated: true } : {}),
+    ...(question?.text.trim()
+      ? { prompt: question.text, promptTruncated: question.truncated }
+      : {}),
   }
 }
 // Only publish a fresh, unpredictable local pipe while a project is listening.
-function listen(data, projects, onEvent, onError) {
+function listen(data, projects, onEvent, onError, globalId, onProof) {
   const key = randomUUID()
   const file = path.join(data, 'listener.json')
   const pipe = '\\\\.\\pipe\\CatIdle-' + key
@@ -192,7 +223,12 @@ function listen(data, projects, onEvent, onError) {
       if (closed || body.length > 48000) return
       try {
         const raw = JSON.parse(body)
-        const event = eventFor(raw, projects, raw.rootId)
+        if (globalId && raw.rootId === globalId && raw.proof) {
+          const p = owner(projects, raw.cwd)
+          if (p?.enabled && !p.unified) onProof?.(p.id, raw.hook_event_name)
+          return
+        }
+        const event = eventFor(raw, projects, raw.rootId, globalId)
         if (event) onEvent(event, raw.cwd)
       } catch {}
     })
@@ -213,7 +249,15 @@ function listen(data, projects, onEvent, onError) {
     try {
       atomic(file, {
         key,
-        projects: projects.map(({ id, path, enabled, share }) => ({ id, path, enabled, share })),
+        globalId,
+        projects: projects.map(({ id, path, enabled, share, prompt, unified }) => ({
+          id,
+          path,
+          enabled,
+          share,
+          prompt: !!(enabled && share && prompt),
+          unified,
+        })),
       })
     } catch {
       stop()
@@ -222,4 +266,14 @@ function listen(data, projects, onEvent, onError) {
   })
   return stop
 }
-module.exports = { atomic, updateHooks, eventFor, listen, inspect, checkedDir, keyFor, commandFor }
+module.exports = {
+  atomic,
+  updateHooks,
+  eventFor,
+  owner,
+  listen,
+  inspect,
+  checkedDir,
+  keyFor,
+  commandFor,
+}

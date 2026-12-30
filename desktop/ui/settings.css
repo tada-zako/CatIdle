@@ -46,8 +46,7 @@ button:hover:not(:disabled) {
 button:active:not(:disabled) {
   transform: translateY(1px);
 }
-:focus-visible,
-.modes label:focus-within {
+:focus-visible {
   outline: 2px solid var(--iris);
   outline-offset: 2px;
 }
@@ -55,7 +54,6 @@ nav,
 footer,
 .group,
 .row,
-.preview,
 #keyActions {
   display: flex;
   align-items: center;
@@ -113,14 +111,12 @@ small {
 p {
   margin: 6px 0 10px;
 }
-.modes,
 .samples {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin: 12px 0;
 }
-.modes label,
 .samples button {
   border: 1px solid var(--rule);
   background: #fff;
@@ -130,36 +126,36 @@ p {
   cursor: pointer;
   font-weight: 600;
 }
-.modes label:has(:checked) {
-  background: var(--tint);
-  border-color: #9783c8;
-  color: var(--iris);
-}
-.modes input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-}
-.preview {
+.persona-title {
   justify-content: flex-start;
-  gap: 14px;
-  padding: 4px 5px 16px;
+  gap: 9px;
+}
+#personaLength {
+  margin-left: auto;
+}
+#persona,
+#memoryText {
+  display: block;
+  margin: 10px 0 4px;
+  width: 100%;
+  min-height: 84px;
+  max-height: 240px;
+  resize: vertical;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  line-height: 1.65;
+  color: var(--ink);
+  border: 1px solid #cfc1e3;
+  background: #faf8ff;
+}
+#persona[aria-invalid='true'] {
+  border-color: var(--berry);
 }
 #cat {
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   image-rendering: pixelated;
-}
-.preview span {
-  flex: 1;
-  background: #f1ecfb;
-  border-radius: 14px 14px 14px 3px;
-  padding: 10px 14px;
-  font-weight: 600;
-}
-.preview i {
-  color: #b57940;
-  font-style: normal;
 }
 .row {
   padding: 11px 0;
@@ -308,4 +304,176 @@ footer {
   background: #e7e0ed;
   color: #766783;
   cursor: default;
+}
+#pet .row {
+  padding: 7px 0;
+}
+#pet details {
+  padding: 8px 0;
+  margin-bottom: 10px;
+}
+#story {
+  width: 100%;
+  margin: 10px 0 2px;
+  background: var(--iris);
+  color: white;
+}
+#story:hover {
+  background: #563984;
+}
+#pet .samples {
+  margin: 7px 0;
+}
+#history .row {
+  margin-top: 14px;
+}
+.filters {
+  display: flex;
+  gap: 10px;
+}
+.filters select:first-child {
+  flex: 1;
+  min-width: 0;
+}
+#history details {
+  margin: 0;
+  border-bottom: 0;
+  padding: 11px 0;
+}
+#history summary {
+  display: grid;
+  gap: 4px;
+}
+#history summary span {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#history summary small {
+  font-variant-numeric: tabular-nums;
+}
+#history summary span:after {
+  content: ' ›';
+  color: var(--iris);
+}
+#history details[open] summary span:after {
+  content: ' ⌄';
+}
+#history details p {
+  background: #f4f0fc;
+  padding: 10px;
+  border-radius: 9px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#recent {
+  border-left: 3px solid #ac94dc;
+  padding: 6px 10px;
+  margin-bottom: 18px;
+}
+#checkRoot {
+  margin-bottom: 10px;
+}
+.pocket {
+  background: #f5f0fc;
+  border-radius: 13px;
+  padding: 11px 13px;
+  margin: 10px 0 14px;
+  font-weight: 600;
+}
+.pocket button {
+  background: #fff;
+}
+#guardSwitch {
+  border: 0;
+  padding: 0;
+}
+#guardHint {
+  margin: 3px 0 18px;
+}
+#guardHint:has(+ #guard:not([hidden])) {
+  margin-bottom: 0;
+}
+#guard {
+  margin-bottom: 22px;
+  font-variant-numeric: tabular-nums;
+}
+#remaining {
+  font-size: 17px;
+}
+#meter {
+  display: block;
+  accent-color: var(--iris);
+  width: 100%;
+  height: 10px;
+  margin: 8px 0;
+}
+#guard.low #meter {
+  accent-color: var(--berry);
+}
+#guard.low #remaining {
+  color: var(--berry);
+}
+#memoryInfo,
+#lastSummary {
+  overflow-wrap: anywhere;
+}
+#lastSummary {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 13px;
+}
+#layers {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 12px;
+}
+#layers button {
+  flex: 1;
+  padding: 8px 2px;
+}
+#layers [aria-pressed='true'],
+#saveMemory,
+#confirmMemory {
+  background: var(--iris);
+  color: white;
+}
+#memoryScope {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+#memoryError {
+  font-size: 12px;
+  margin-block: 6px;
+}
+#memoryStatus:not(:empty) {
+  display: block;
+  margin-top: 8px;
+}
+#memories article {
+  padding: 12px 1px;
+  border-bottom: 1px solid var(--rule);
+}
+#memories p {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 14px;
+}
+#memories button {
+  font-size: 12px;
+  padding: 4px 9px;
+  margin-right: 5px;
+}
+#memories .moment {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#memories .moment p {
+  margin: 0;
+}
+#memoryText {
+  max-height: 160px;
+  resize: vertical;
+  margin-bottom: 8px;
 }

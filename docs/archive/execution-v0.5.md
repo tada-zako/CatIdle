@@ -1,6 +1,8 @@
 # CatIdle v0.5「一句就好」执行报告
 
-**交给规划会话和本地试用者。** Windows x64 本地试用版 0.5.0，分支 `develop`，程序提交 `6133b1e`。未推送、发布或部署。原桌面会话回写未通过，试用版只暂存与复制。参见[验收规范](plan-v0.5.md)、[试用指南](desktop.zh-CN.md)及[上轮记录](execution-v0.4.md)。
+> 历史记录，保留当时的范围和结论。当前状态见[维护交接](../handoff.md)。
+
+**交给规划会话和本地试用者。** Windows x64 本地试用版 0.5.0，分支 `develop`，程序提交 `6133b1e`。未推送、发布或部署。原桌面会话回写未通过，试用版只暂存与复制。参见[验收规范](plan-v0.5.md)、[试用指南](../desktop.zh-CN.md)及[上轮记录](execution-v0.4.md)。
 
 ## 结论和试用入口
 
@@ -13,7 +15,7 @@
 
 ### 固定 provider 通过
 
-[测试](../tests/companion.test.mjs)逐条断言调用、首屏、翻页及建议。下表每个输入单独计数。
+[测试](../../tests/companion.test.mjs)逐条断言调用、首屏、翻页及建议。下表每个输入单独计数。
 
 | 样例 | 请求 | 页 | 建议 |
 | --- | ---: | ---: | ---: |
@@ -52,7 +54,7 @@
 
 ## H1 · 真实 CLI Hook 与多根实验通过
 
-[隔离探针](../scripts/probe-codex.mjs)使用独立 CODEX_HOME 和同级 A/B/C，回环 Responses 服务只答 `Demo OK`。每行创建新线程。先按 [Hooks 配置](https://developers.openai.com/codex/hooks) 写临时命令，审核前各两条均为 untrusted。仅在临时环境登记审核后，静态 `hooks/list({cwds:[A,B,C]})` 第一次仅见 B 两条，第二次见 A、B 各两条，均 trusted。下表「实际加载」取自持有线程的同一服务 `hooks/list({threadId})`，没有传 cwds。事件数取自管道接收端。
+[隔离探针](../../scripts/probe-codex.mjs)使用独立 CODEX_HOME 和同级 A/B/C，回环 Responses 服务只答 `Demo OK`。每行创建新线程。先按 [Hooks 配置](https://developers.openai.com/codex/hooks) 写临时命令，审核前各两条均为 untrusted。仅在临时环境登记审核后，静态 `hooks/list({cwds:[A,B,C]})` 第一次仅见 B 两条，第二次见 A、B 各两条，均 trusted。下表「实际加载」取自持有线程的同一服务 `hooks/list({threadId})`，没有传 cwds。事件数取自管道接收端。
 
 | 已装 | 会话 cwd | runtimeWorkspaceRoots | 对照条件 | 实际加载 | 到达 cwd 和次数 | 提交 / Stop 正文字数 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -76,7 +78,7 @@ v1 空项目和已有项目按原 ID 迁移，保留暂停、授权、快捷键�
 
 ## U1 · 截图与交互
 
-本机 `smoke/v05-gallery.html` 汇集 28 张原始截图。测试数据已虚构，截图和图册只留本地。源码冒烟可重建截图，命令见[开发文档](development.md)。文件名的 S 分别取 `1` 或 `1.5`，对应 Electron 强制 100% 和 150%。系统默认约 199.5% 也跑过冒烟。
+本机 `smoke/v05-gallery.html` 汇集 28 张原始截图。测试数据已虚构，截图和图册只留本地。源码冒烟可重建截图，命令见[开发文档](../development.md)。文件名的 S 分别取 `1` 或 `1.5`，对应 Electron 强制 100% 和 150%。系统默认约 199.5% 也跑过冒烟。
 
 | 场景 | 截图相对路径 |
 | --- | --- |

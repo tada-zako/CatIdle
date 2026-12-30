@@ -5,8 +5,11 @@ const fs = require('node:fs'),
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 module.exports = async ({
   app,
+  upgrade,
   win,
   mover,
+  toTop,
+  edge,
   tray,
   resize,
   change,
@@ -16,9 +19,17 @@ module.exports = async ({
   menu,
   ready,
   companion,
+  restartCompanion,
   ignoring,
 }) => {
-  const out = path.resolve('smoke')
+  const folder = process.env.CATIDLE_SMOKE_DIR || ''
+  if (
+    folder &&
+    (!/^[a-z0-9][a-z0-9_-]{0,79}$/i.test(folder) ||
+      /^(?:con|nul|aux|prn|com\d|lpt\d)$/i.test(folder))
+  )
+    throw Error('无效的 CATIDLE_SMOKE_DIR 子目录名')
+  const out = path.resolve('smoke', folder)
   fs.mkdirSync(out, { recursive: true })
   const run = (code) => win.webContents.executeJavaScript(code)
   for (let i = 0; i < 100 && !ready(); i++) await wait(150)
@@ -34,7 +45,11 @@ module.exports = async ({
   assert.equal(report.parameters, 49)
   assert.equal(report.meshes, 42)
   assert.ok(report.alpha && report.head && !report.corner && !report.air)
-  assert.ok(!tray.isDestroyed() && menu.items.length <= 7 && menu.items.length >= 6)
+  assert.ok(
+    !tray.isDestroyed() &&
+      menu.items.length === 7 &&
+      menu.items.some((i) => i.label.startsWith('便签')),
+  )
   const frameProbe = async () =>
     run(`(()=>{
     const {step,pet}=testPet
@@ -47,7 +62,7 @@ module.exports = async ({
   assert.ok((await frameProbe()).every((v) => Math.abs(v) < 0.05))
   change('follow')
   // Exercise actual Win32 moves on the isolated hidden pet without touching the cursor.
-  const { startDrag } = require('./drag.cjs')
+  const { startDrag } = require('../drag.cjs')
   const scale = require('electron').screen.getDisplayMatching(win.getBounds()).scaleFactor
   const before = mover.bounds(),
     origin = mover.cursor()
@@ -134,8 +149,9 @@ module.exports = async ({
   await pose('follow-right', 'for(let i=0;i<30;i++)pet.tick(1/30,{gx:1,gy:-1,near:true});draw(1)')
   report.spring = { press: press.h, rebound: rebound.h, rest: rest.h, star: sparkle.part }
   console.log(report.spring)
+  if (!app.isPackaged) await require('../../scripts/cue-probe.cjs').probeCue(run)
   if (!app.isPackaged && process.argv.includes('--pet-preview'))
-    await require('../scripts/preview.cjs')(run)
+    await require('../../scripts/preview.cjs')(run, out)
   await run(
     'testPet.pet.setMode(true);testPet.pet.setMode(false);testPet.bubble.classList.remove("on")',
   )
@@ -207,19 +223,86 @@ module.exports = async ({
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
   }
   const dpi = await run('window.devicePixelRatio')
+  if (upgrade) {
+    const checked = await upgrade({
+      companion,
+      win,
+      run,
+      click,
+      noticeText,
+      capture,
+      dpi,
+      restartCompanion,
+    })
+    report.upgrade = checked.result
+    companion = checked.companion
+  }
+  if (companion.integration)
+    report.edges = await require('./edge.cjs')({
+      win,
+      mover,
+      edge,
+      reset,
+      run,
+      click,
+      capture,
+      dpi,
+      companion,
+    })
+  const checkCross = () =>
+    require('./cross.cjs')({
+      companion,
+      restartCompanion,
+      win,
+      mover,
+      config,
+      run,
+      click,
+      noticeText,
+      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
+    })
+  if (companion.integration && process.argv.includes('--pet-cross-only')) {
+    const cross = await checkCross()
+    fs.writeFileSync(path.join(out, 'cross.json'), JSON.stringify(cross, null, 2))
+    app.quit()
+    return
+  }
   if (!app.isPackaged && process.argv.includes('--pet-menu'))
-    await require('../scripts/menu-preview.cjs')(menu, win, out, dpi)
+    await require('../../scripts/menu-preview.cjs')(menu, win, out, dpi)
   const shoot = (w, name) => capture(w, 'v05-' + dpi + '-' + name)
   const point = async (x, y) => {
     await run(`testPet.step({x:${x},y:${y}})`)
     await wait(75)
     return ignoring()
   }
+  const checkWheel = (h, below = false) =>
+    require('./wheel.cjs')({
+      win,
+      mover,
+      run,
+      point,
+      click,
+      noticeText,
+      companion,
+      change,
+      capture,
+      dpi,
+      h,
+      menu,
+      below,
+    })
   for (const h of [344, 196]) {
     resize(h)
     await wait(200)
     const dims = await run('testPet.p.canvas.clientHeight')
     const native = mover.bounds()
+    await checkWheel(h)
+    companion.deck.replay('story', { predict: true })
+    await wait(200)
+    await run('testPet.draw()')
+    await capture(win, 'v06-' + dpi + '-' + h + '-story')
+    await click('close')
+    assert.deepEqual(mover.bounds(), native)
     assert.equal(companion.deck.replay('chat'), 'quiet')
     assert.equal(companion.hasNotice(), false)
     companion.deck.replay('open')
@@ -265,6 +348,31 @@ module.exports = async ({
     await wait(100)
     assert.match(await noticeText(), /已暂存，未发送/)
     await verify('saved')
+    const dueId = 'due-' + h
+    let shown = 0
+    companion.deck.offer({
+      kind: 'reminder',
+      id: dueId,
+      single: true,
+      result: {
+        mode: 'bubble',
+        beats: [{ text: '到点啦，记得给薄荷浇水。', cue: 'nod' }],
+        suggestions: [],
+      },
+      onShown: () => shown++,
+    })
+    await wait(100)
+    assert.match(await noticeText(), /已暂存/)
+    assert.equal(shown, 0)
+    await capture(win, 'daily-' + dpi + '-' + h + '-marker')
+    await run("document.querySelector('#markers button').click()")
+    await wait(160)
+    assert.match(await noticeText(), /薄荷/)
+    await capture(win, 'daily-' + dpi + '-' + h + '-reminder')
+    assert.equal(shown, 1)
+    await click('close')
+    assert.match(await noticeText(), /已暂存/)
+    assert.deepEqual(mover.bounds(), native)
     if (h === 196) {
       await run("document.querySelector('#notice .message').textContent='验'.repeat(45)")
       await wait(100)
@@ -288,6 +396,43 @@ module.exports = async ({
       assert.deepEqual(mover.bounds(), native)
     }
   }
+  // Near the top the reserved area is below the canvas. Exercise long pages
+  // through the same render callback without changing the pet's position.
+  toTop()
+  await wait(160)
+  const upper = mover.bounds()
+  await checkWheel(196, true)
+  companion.deck.replay('story', { predict: true })
+  await wait(200)
+  await run('testPet.draw()')
+  await capture(win, 'v06-' + dpi + '-below')
+  assert.ok(
+    await run(
+      "document.querySelector('#notice').getBoundingClientRect().top>testPet.p.canvas.getBoundingClientRect().bottom-4",
+    ),
+  )
+  for (const word of ['验', 'W']) {
+    assert.ok(
+      await run(`(()=>{const n=document.querySelector('#notice')
+      n.querySelector('.message').textContent='${word}'.repeat(34)
+      return n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().bottom<=innerHeight})()`),
+    )
+  }
+  await click('close')
+  assert.deepEqual(mover.bounds(), upper)
+  reset()
+  resize(196)
+  await wait(180)
+  report.todos = await require('./todos.cjs')({
+    companion,
+    menu,
+    config,
+    capture,
+    dpi,
+    win,
+    click,
+    noticeText,
+  })
   const options = await companion.open()
   const setup = (code) => options.webContents.executeJavaScript(code)
   const panel = async (id) => {
@@ -296,7 +441,65 @@ module.exports = async ({
   }
   await wait(250)
   assert.ok(await setup("document.querySelector('#predict').checked"))
+  assert.equal(await setup("document.querySelectorAll('#persona').length"), 1)
+  assert.equal(await setup("document.querySelectorAll('[name=style]').length"), 0)
+  const editPersona = async (value) =>
+    setup(`(()=>{const box=document.getElementById('persona')
+    box.value=${JSON.stringify(value)};box.dispatchEvent(new Event('input',{bubbles:true}))
+    return [box.value,box.getAttribute('aria-invalid'),document.getElementById('apply').disabled]})()`)
+  for (const bad of ['   ', '星'.repeat(2001)])
+    assert.deepEqual(await editPersona(bad), [bad, 'true', true])
+  const persona = '叫我店长。先说结论，再告诉我还有什么没有验证。'
+  assert.deepEqual(await editPersona(persona), [persona, 'false', false])
+  assert.deepEqual(
+    await setup(
+      "[document.querySelector('#greet').checked, document.querySelector('#frequency').value,document.querySelector('#llm').checked]",
+    ),
+    [true, 'low', false],
+  )
+  for (const freq of ['high', 'off', 'medium']) {
+    await setup(
+      `(()=>{const f=document.querySelector('#frequency'); f.value='${freq}';f.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+    )
+    assert.equal(await setup("document.getElementById('persona').value"), persona)
+  }
+  await setup("document.getElementById('apply').click()")
+  await wait(180)
+  assert.equal((await setup('window.preferences.get()')).persona, persona)
+  assert.equal((await setup('window.preferences.get()')).frequency, 'medium')
+  assert.ok(!companion.fixture.prefs.get().llm && !companion.fixture.prefs.get().url)
+  await run("document.getElementById('star').click()")
+  await wait(95)
+  await run("document.querySelector('[data-wheel=hello]').click()")
+  await wait(120)
+  await capture(win, 'daily-' + dpi + '-offline-hello')
+  const local = companion.fixture.history.view().rows
+  assert.equal(local.length, 1)
+  assert.equal(local[0].source, 'wheel')
+  assert.equal(local[0].phase, 'not_called')
+  assert.equal(local[0].display, 'displayed')
+  assert.match(
+    await setup("document.getElementById('memoryInfo').textContent"),
+    new RegExp('本次互动 ' + companion.fixture.recent.view().length + ' '),
+  )
+  await click('close')
+  companion.fixture.history.clear()
+  report.offline = { persona: true, frequency: true, requestCount: 0 }
   await shoot(options, 'pet')
+  const beforeSample = companion.fixture.recent.view().map((v) => v.at)
+  for (const sample of ['idle', 'greeting']) {
+    await setup(`document.querySelector('[data-sample=${sample}]').click()`)
+    await wait(110)
+    assert.match(await noticeText(), /演示/)
+    await capture(win, 'daily-' + dpi + '-demo-' + sample)
+    await click('close')
+  }
+  assert.deepEqual(
+    companion.fixture.recent.view().map((v) => v.at),
+    beforeSample,
+  )
+  assert.equal(companion.fixture.history.view().rows.length, 0)
+  assert.equal(companion.fixture.prefs.get().greeted, '')
   await setup("document.querySelector('[data-sample=chat]').click()")
   await wait(80)
   assert.match(await setup("document.querySelector('#replayed').innerText"), /安静跳过/)
@@ -332,11 +535,25 @@ module.exports = async ({
       frames++
     })
     try {
-      for (const sample of ['done', 'open']) {
+      assert.equal(await setup("document.getElementById('persona').value"), persona)
+      for (const sample of ['done', 'open', 'story']) {
         await setup(`document.querySelector('[data-sample=${sample}]').click()`)
         await wait(record ? 750 : 250)
         assert.match(await noticeText(), /演示/)
         assert.deepEqual(mover.bounds(), native)
+        if (sample === 'story') {
+          await capture(win, 'v06-' + dpi + '-story')
+          await click('jump')
+          await click('back')
+          assert.match(await noticeText(), /两个项目/)
+          for (let i = 0; i < 3; i++) {
+            await click('next')
+            await wait(record ? 950 : 80)
+          }
+          await click('next')
+          assert.match(await noticeText(), /请在 150% 缩放下复现并修复菜单截断/)
+          if (record) await wait(600)
+        }
         if (sample === 'open') {
           await click('next')
           await click('adopt')
@@ -376,8 +593,31 @@ module.exports = async ({
       .includes('test-only'),
   )
   await shoot(options, 'service')
+  if (companion.integration) {
+    win.showInactive()
+    companion.fixture.clock.start()
+    companion.fixture.clock.check()
+    assert.equal(companion.fixture.prefs.get().greeted, '')
+  }
   options.close()
   await wait(120)
+  if (companion.integration) {
+    companion.fixture.clock.start()
+    companion.fixture.clock.check()
+    await run('testPet.draw()')
+    await capture(win, 'daily-' + dpi + '-greeting')
+    const { rows } = companion.fixture.history.view()
+    assert.deepEqual(
+      rows.map((r) => [r.source, r.phase, r.display]),
+      [['greeting', 'not_called', 'displayed']],
+    )
+    assert.ok(companion.fixture.prefs.get().greeted)
+    assert.doesNotMatch(await noticeText(), /演示/)
+    await click('close')
+    companion.fixture.clock.dispose()
+    companion.fixture.history.clear()
+    win.hide()
+  }
   companion.deck.replay('done')
   await wait(100)
   assert.doesNotMatch(await noticeText(), /看建议/)
@@ -422,16 +662,22 @@ module.exports = async ({
   restart()
   report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
   if (companion.integration) {
-    await require('./integration.cjs')({
+    const integration = await require('./integration.cjs')({
+      out,
       win,
       config,
       click,
       run,
       noticeText,
       open: companion.open,
+      fixture: companion.fixture,
+      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
       ...companion.integration,
     })
     report.companion.integration = true
+    report.companion.gatewayCalls = integration.calls
+    report.quota = integration.quota
+    report.cross = await checkCross()
   }
   console.log(report.companion)
   resize(440)

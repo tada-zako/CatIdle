@@ -8,6 +8,11 @@
 </head>
 <body>
   <div id="speech" role="status"><span id="line"></span></div>
+  <div id="markers" role="status"></div>
+  <button id="star" title="打开互动轮盘" aria-label="打开互动轮盘" aria-expanded="false" aria-controls="wheel" hidden>✦</button>
+  <div id="wheel" role="group" aria-label="逗逗她" hidden>
+    <button id="fold" aria-label="收起轮盘" title="收起轮盘">×</button>
+  </div>
   <section id="notice" aria-live="polite" hidden>
     <button data-action="close" aria-label="关闭">×</button>
     <header><b></b><button data-action="source"></button></header>

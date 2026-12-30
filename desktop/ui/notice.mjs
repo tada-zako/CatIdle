@@ -4,8 +4,10 @@ export function mountNotice(insets, show) {
   const actions = get('footer')
   let page
   function act(action) {
-    if (page) window.desktop.send('notice', { action, rev: page.rev })
+    if (page) window.desktop.send('notice', { action, rev: page.rev, id: page.id })
   }
+  box.onpointerenter = () => act('enter')
+  box.onpointerleave = () => act('leave')
   box.onclick = (e) => {
     const action = e.target.closest('button')?.dataset.action
     if (action && e.detail < 2) act(action)
@@ -31,11 +33,14 @@ export function mountNotice(insets, show) {
     actions.append(b)
   }
   window.desktop.on('notice', (next) => {
-    const arrived = !page || next?.target !== page.target
     page = next
     box.hidden = !page
     if (!page) return
-    show(arrived)
+    requestAnimationFrame(() => {
+      if (page === next) act('shown')
+    })
+    show(page.playCue ? page.cue : null)
+    if (box.matches(':hover')) act('enter')
 
     const { kind, text, target, fullTarget, stage, demo, multi, copied, hasChoice, expanded } = page
     const choice = kind === 'choice'
@@ -57,12 +62,14 @@ export function mountNotice(insets, show) {
       if (index > 0 && Array.from(text.slice(index)).length <= 13) {
         const clause = document.createElement('span')
         clause.textContent = text.slice(index)
-        message.replaceChildren(text.slice(0, index), clause)
+        const start = document.createElement('span')
+        start.textContent = text.slice(0, index)
+        message.replaceChildren(start, clause)
       }
     }
     message.hidden = !!expanded
     message.classList.remove('dense')
-    if (!choice && message.offsetHeight > 61) message.classList.add('dense')
+    if (message.offsetHeight > 61) message.classList.add('dense')
     get('.state').textContent = [
       { saved: '已暂存，未发送', expired: '新一轮已开始，建议已失效' }[stage],
       copied,
@@ -74,7 +81,26 @@ export function mountNotice(insets, show) {
       position()
       return
     }
-    if (!choice && hasChoice) add('next', '看建议 ›')
+    if (page.origin === 'reminder') {
+      if (page.canBack) add('back', '‹')
+      if (page.more) add('next', '▼')
+      add('list', '清单')
+      if (page.single) add('complete', '完成')
+      add('close', '知道了', true)
+      position()
+      return
+    }
+    if (!choice) {
+      if (page.canBack) add('back', '‹ 返回')
+      if (page.canSkip) add('last', '末段')
+      if (page.more && hasChoice) {
+        add('jump', '✦')
+        actions.lastChild.title = '直接看建议'
+        actions.lastChild.setAttribute('aria-label', '直接看建议')
+      }
+      if (page.more) add('next', '▼')
+      else if (hasChoice) add('next', '看建议 ›')
+    }
     if (choice && !stage) add('back', '‹ 返回')
     if (stage === 'saved') add('cancel', '取消')
     if (choice && stage !== 'expired') add('copy', '复制', stage === 'saved')
@@ -85,8 +111,11 @@ export function mountNotice(insets, show) {
     below = 0
   function position() {
     if (!page) return
-    box.style.top =
-      (below ? innerHeight - below + 10 : Math.max(4, above + 86 - box.offsetHeight - 10)) + 'px'
+    const space = below || above + 86
+    box.classList.toggle('snug', space < 160)
+    const gap = Math.min(10, Math.max(0, space - box.offsetHeight - 4))
+    const top = below ? innerHeight - below + gap : space - box.offsetHeight - gap
+    box.style.top = Math.max(4, Math.min(top, innerHeight - box.offsetHeight - 4)) + 'px'
   }
   function applyLayout(layout) {
     ;({ above, below } = layout)
@@ -103,8 +132,24 @@ export function mountNotice(insets, show) {
     get('small').hidden = !keys.length
     get('small').textContent = keys.length ? '快捷键冲突，请点击操作' : ''
   })
+  const badges = document.getElementById('markers')
+  window.desktop.on('markers', (items) => {
+    badges.replaceChildren()
+    for (const { kind, id } of items) {
+      const button = document.createElement(kind === 'reminder' ? 'button' : 'span')
+      button.textContent = kind === 'reminder' ? '便签到期' : '周额度'
+      if (kind === 'reminder') button.onclick = () => window.desktop.send('marker', id)
+      badges.append(button)
+    }
+  })
   return {
     visible: () => !!page,
-    hit: (x, y) => !!page && box.contains(document.elementFromPoint(x, y)),
+    hit: (x, y) => {
+      const target = document.elementFromPoint(x, y)
+      return (
+        (!!page && box.contains(target)) ||
+        (target?.parentElement === badges && target.tagName === 'BUTTON')
+      )
+    },
   }
 }

@@ -40,7 +40,9 @@ function fit(s, area, anchor) {
 // transparent HWND on arrival can present the previous WebGL frame at its new origin.
 function petFrame(base, area) {
   const room = Math.max(0, base.y - area.y)
-  const below = room < 110 && area.y + area.height - base.y - base.height >= 200 ? 200 : 0
+  // 低分辨率或大缩放时仍选能容纳更多内容的一侧，保持角色原来的上下边界
+  const free = area.y + area.height - base.y - base.height
+  const below = room < 110 && free >= 86 + room ? Math.min(200, free) : 0
   const above = below ? 0 : Math.min(114, room)
   return {
     bounds: { ...base, y: base.y - above, height: base.height + above + below },

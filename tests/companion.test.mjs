@@ -13,11 +13,15 @@ const config = {
   auto: true,
   projects: [project, { ...project, id: 'b', path: 'Second' }],
 }
-const fallback = { mode: 'bubble', line: '这一轮结束了。', suggestions: [] }
+const fallback = {
+  mode: 'bubble',
+  beats: [{ text: '这一轮结束了。', cue: 'none' }],
+  suggestions: [],
+}
 const signal = () => new AbortController().signal
 const sample = {
   kind: 'open',
-  line: '还有一项没测。',
+  line: '已修复，拖动还没测。',
   suggestion: { evidence: '未验证', text: '请验证拖动。' },
 }
 const body = '已修复，拖动未验证。'
@@ -51,7 +55,7 @@ for (const [source, kind, line, suggestion] of [
   [
     'A 已完成，B 仍失败；可复现于 150% 缩放。',
     'open',
-    'B 仍失败，缩放 150% 可复现。',
+    'A 已完成，B 仍失败，缩放 150% 可复现。',
     { evidence: 'B 仍失败', text: '请在 150% 缩放下复现 B。' },
   ],
   ['已完成', 'done', '已完成', [sample.suggestion, sample.suggestion]],
@@ -82,19 +86,26 @@ test('retain the failed subject and condition if a short mixed result loses eith
     const suggestion = { evidence: '打包已通过', text: '请重新打包。' }
     assert.deepEqual(validate({ kind: 'open', line, suggestion }, true, source), {
       mode: 'bubble',
-      line: '导入仍失败；可复现于 150% 缩放。',
+      beats: [
+        { text: '导入仍失败；可复现于 150% 缩放。', cue: 'shake' },
+        { text: '打包已通过。', cue: 'none' },
+      ],
+      corrected: true,
       suggestions: [],
     })
   }
   const qualified = '打包已通过，导入仍失败的说法有误。'
-  assert.equal(validate({ kind: 'done', line: '打包通过。' }, true, qualified).line, '打包通过。')
+  assert.equal(
+    validate({ kind: 'done', line: '打包通过。' }, true, qualified).beats[0].text,
+    '打包通过。',
+  )
 })
 
 test('code point budget, malformed and ungrounded predictions, unknown fields', () => {
-  assert.equal(validate({ ...sample, line: '🐈' }, true, '🐈').line, '🐈')
+  assert.equal(validate({ ...sample, line: '🐈' }, true, '🐈').beats[0].text, '🐈')
   for (const line of ['abc', 'ab\nc', '😺😺😺', '\u202e', ' '])
     assert.throws(() => validate({ ...sample, line }, true, 'xx'))
-  assert.throws(() => validate({ ...sample, line: '猫'.repeat(47) }, true, '猫'.repeat(60)))
+  assert.throws(() => validate({ ...sample, line: '猫'.repeat(81) }, true, '猫'.repeat(60)))
   for (const suggestion of [
     [],
     { text: 'x' },
@@ -159,12 +170,20 @@ test('one bounded gateway request, fenced JSON, untrusted input, invalid output,
     generate({ ...config, url, model: 'test' }, input, signal(), () => 'secret', {
       report: (...args) => status.push(args.join(' ')),
     })
-  assert.deepEqual(await req(), result)
+  assert.deepEqual(await req(), { ...result, suggestions: [] })
   assert.deepEqual(await req(), fallback)
   assert.deepEqual(await req(), fallback)
   assert.equal(requests.length, 3)
   assert.deepEqual(Object.keys(requests[0]), ['model', 'messages'])
-  assert.deepEqual(requests[0].messages[1], { role: 'user', content: input })
+  assert.equal(requests[0].messages[1].role, 'user')
+  assert.deepEqual(JSON.parse(requests[0].messages[1].content), {
+    source: 'codex',
+    persona: '',
+    project: '当前项目',
+    final: input,
+    notes: [],
+    summaries: [],
+  })
   assert.match(status.at(-1), /401/)
   assert.doesNotMatch(status.join(''), /secret|密钥|拖动/)
   assert.deepEqual(
@@ -214,7 +233,10 @@ test('demo offline, auto stop, manual back, stale revisions, repeated adoption a
   manual.deck.replay()
   t.mock.timers.tick(12000)
   assert.equal(manual.page().kind, 'line')
-  assert.equal(new Set(['sweet', 'imp', 'lazy'].map((style) => demo({ style }).line)).size, 3)
+  assert.equal(
+    new Set(['sweet', 'imp', 'lazy'].map((style) => demo({ style }).beats[0].text)).size,
+    1,
+  )
 })
 test('quiet follows invalidation across roots, never competes with other threads', async () => {
   const { event, page, act, frames } = harness((cfg) =>

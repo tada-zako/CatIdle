@@ -47,15 +47,35 @@ let companion,
   sleeping = false
 // The saved bounds describe the original pet + quote area, independent of notifications.
 let baseBounds, frame
+let wheelId
+function wheel(action = 'close') {
+  if (action === 'open') {
+    if (!ready || !visible || s.pass || s.loop || drag || wheelId) return
+    wheelId = require('node:crypto').randomUUID()
+    companion.choosing(true)
+    send('wheel', wheelId)
+  } else if (wheelId) {
+    const id = wheelId
+    wheelId = null
+    send('wheel', null)
+    companion.choosing(false)
+    if (!visible || s.pass || s.loop || drag) return
+    if (action === 'todos') companion.tasks.open()
+    else if (['hello', 'love', 'bonk', 'bye'].includes(action)) {
+      send('gesture', action)
+      companion.interact(action, id)
+    }
+  }
+}
 function petBounds() {
   const { x, y } = win.getBounds()
   // Avoid feeding fractional-DPI rounding back into the stored pet position.
   if (Math.abs(x - frame.bounds.x) < 3 && Math.abs(y - frame.bounds.y) < 3) return baseBounds
   return { ...baseBounds, x, y: y + frame.insets.above }
 }
-function layout(base) {
+function layout(base, area = screen.getDisplayMatching(base).workArea) {
   baseBounds = base
-  frame = petFrame(base, screen.getDisplayMatching(base).workArea)
+  frame = petFrame(base, area)
   const current = win.getBounds()
   if (Object.entries(frame.bounds).some(([k, v]) => Math.abs(current[k] - v) > 2))
     win.setBounds(frame.bounds)
@@ -84,6 +104,7 @@ function pointerPolicy() {
 }
 function show(value) {
   visible = value
+  if (!value) wheel()
   if (value) {
     if (!smoke && ready) win.showInactive()
   } else {
@@ -96,11 +117,13 @@ function show(value) {
 }
 function change(k) {
   s[k] = !s[k]
+  if (s.pass || s.loop) wheel()
   if (s.pass) endDrag()
   if (k === 'top') win.setAlwaysOnTop(s.top)
   if (k === 'loop') sleeping = false
   pointerPolicy()
   send('settings', s)
+  if (k === 'pass' || k === 'loop') companion.modeChanged(s.pass || s.loop)
   refresh()
   persist()
 }
@@ -119,6 +142,7 @@ function reset() {
   delete s.y
   s.height = 344
   s.pass = false
+  companion.modeChanged(s.loop)
   layout(fit(s, screen.getPrimaryDisplay().workArea))
   show(true)
   pointerPolicy()
@@ -149,7 +173,11 @@ function refresh() {
     {
       label: '逗逗她',
       enabled: !s.loop && visible,
-      submenu: reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      submenu: [
+        { label: '互动轮盘', enabled: !s.pass, click: () => wheel('open') },
+        divider,
+        ...reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      ],
     },
     {
       label: '桌面与互动',
@@ -190,6 +218,7 @@ function refresh() {
     ...(visible && !s.pass && companion.hasNotice()
       ? [{ label: '聚焦气泡', click: () => companion.focus() }]
       : []),
+    { label: companion.tasks.label(), click: () => companion.tasks.open() },
     { label: '设置…', click: () => companion.open() },
     {
       label: '关于与署名',
@@ -229,6 +258,7 @@ function beginDrag() {
   const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
   drag = startDrag(mover, scale)
   if (!drag) return
+  companion.check()
   // Also sample independently if a long WebGL frame delays pointer dispatch.
   if (!smoke) dragTimer = setInterval(updateDrag, 8)
   pointerPolicy()
@@ -247,6 +277,7 @@ function endDrag() {
     persist()
   }
   pointerPolicy()
+  companion.check()
 }
 function trayImage() {
   const buf = require('./icon.cjs')(32)
@@ -258,6 +289,9 @@ function fail(message) {
   app.exit(1)
 }
 async function start() {
+  const upgrade = smoke && process.argv.includes('--pet-integration') && process.argv.includes('--pet-upgrade')
+    ? await require('./selftest/upgrade.cjs')(data, require('electron').safeStorage)
+    : null
   protocol.handle('catidle', async (req) => {
     const u = new URL(req.url),
       key = u.pathname.slice(1)
@@ -291,6 +325,7 @@ async function start() {
     resizable: false,
     maximizable: false,
     fullscreenable: false,
+    focusable: false,
     alwaysOnTop: s.top,
     show: false,
     hasShadow: false,
@@ -315,31 +350,37 @@ async function start() {
   // Windows can widen a newly created hidden window at fractional DPI.
   // Apply the same bounds as a reset before the renderer measures its canvas.
   win.setBounds(frame.bounds)
-  companion = require('./companion.cjs')({
+  const mountCompanion = () => require('./companion.cjs')({
     win,
     data,
     send,
     smoke,
     show,
+    blocked: () => !ready || !!drag || s.loop || s.pass,
+    resting: () => !smoke && s.sleep && sleeping,
     menuChanged() {
       if (!ready || win.isDestroyed() || !tray || tray.isDestroyed()) return
       refresh()
     },
   })
+  companion = mountCompanion()
   tray = new Tray(icon)
   tray.setToolTip('CatIdle · 右键设置，左键显示或隐藏')
   tray.on('click', () => show(!visible))
   refresh()
   pointerPolicy()
   ipcMain.handle('init', (e) =>
-    e.sender === win.webContents ? { ...s, smoke, insets: frame.insets } : null,
+    e.sender === win.webContents && e.senderFrame === e.sender.mainFrame
+      ? { ...s, smoke, insets: frame.insets }
+      : null,
   )
   ipcMain.on('pet', (event, action, val) => {
-    if (event.sender !== win.webContents) return
+    if (event.sender !== win.webContents || event.senderFrame !== event.sender.mainFrame) return
     switch (action) {
       case 'error':
         return fail(String(val))
       case 'lost':
+        wheel()
         endDrag()
         ready = false
         hover = false
@@ -351,10 +392,23 @@ async function start() {
         send('layout', frame.insets)
         companion.deck.paint()
         if (!smoke && visible) win.showInactive()
+        companion.modeChanged(s.pass || s.loop)
+        companion.onReady()
         cursor()
         break
       case 'notice':
-        if (!s.pass && visible) companion.deck.action(val?.action, val?.rev)
+        if (!s.pass && visible && !wheelId && typeof val?.id === 'string')
+          companion.deck.action(val.action, val.rev, val.id)
+        break
+      case 'marker':
+        if (!s.pass && visible && !wheelId && typeof val === 'string')
+          companion.deck.openMarker(val)
+        break
+      case 'wheel-open':
+        wheel('open')
+        break
+      case 'wheel':
+        if (wheelId && val?.id === wheelId) wheel(val.action)
         break
       case 'hover':
         hover = !!val
@@ -368,6 +422,7 @@ async function start() {
         break
       case 'up':
         if (val === true) updateDrag()
+        if (val === true && drag?.moved && !s.loop) companion.touch('drag')
         endDrag()
         break
       case 'zoom':
@@ -378,6 +433,7 @@ async function start() {
         menu.popup({ window: win })
         break
       case 'quote': {
+        if (!s.pass && !s.loop && visible) companion.touch('tap')
         if (!s.bubbles) break
         let lines
         try {
@@ -389,19 +445,29 @@ async function start() {
         send('quote', lastQuote.slice(0, 42))
         break
       }
+      case 'stroke':
+        if (!s.pass && !s.loop && visible) companion.touch('stroke')
+        break
     }
   })
   win.on('blur', endDrag)
+  win.on('blur', () => wheel())
   const refit = () => {
     if (!win.isDestroyed()) resize(s.height)
   }
   screen.on('display-removed', refit)
   screen.on('display-metrics-changed', refit)
+  const suspend = () => companion.suspend()
+  const resume = () => companion.resume()
+  powerMonitor.on('suspend', suspend)
+  powerMonitor.on('resume', resume)
   setInterval(() => {
     sleeping = powerMonitor.getSystemIdleTime() >= 180
   }, 500)
   setInterval(cursor, 32)
   app.on('before-quit', () => {
+    powerMonitor.removeListener('suspend', suspend)
+    powerMonitor.removeListener('resume', resume)
     clearInterval(dragTimer)
     save()
     ready = false
@@ -410,11 +476,22 @@ async function start() {
   })
   await win.loadURL('catidle://pet/desktop/ui/index.html')
   if (smoke)
-    await require('./smoke.cjs')({
+    await require('./selftest/index.cjs')({
       app,
+      upgrade,
       win,
       tray,
       mover,
+      toTop: () => layout({ ...baseBounds, y: area.y }),
+      edge(height, where) {
+        const box = where === 'short' ? { ...area, height: height + 182 } : area
+        const far = where === 'bottom-right'
+        s.height = height
+        const x = box.x + (far ? box.width : 0)
+        const y = box.y + (far ? box.height : 0)
+        layout(fit({ height, x, y }, box), box)
+        return { height: box.height, x: frame.bounds.x, y: frame.bounds.y }
+      },
       resize,
       change,
       reset,
@@ -423,6 +500,12 @@ async function start() {
       menu,
       show,
       companion,
+      restartCompanion() {
+        companion.dispose()
+        companion = mountCompanion()
+        companion.onReady()
+        return companion
+      },
       ignoring: () => skip,
       ready: () => ready,
     })

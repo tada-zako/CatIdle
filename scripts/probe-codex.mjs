@@ -17,13 +17,23 @@ const dirs = Object.fromEntries(['A', 'B', 'C'].map((name) => [name, path.join(r
 for (const dir of Object.values(dirs)) fs.mkdirSync(path.join(dir, '.git'), { recursive: true })
 const { A, B, C } = dirs
 let hold
+const requests = []
 const server = createServer(async (req, res) => {
-  req.resume()
+  if (!req.url.startsWith('/v1/')) return
   if (req.method !== 'POST') {
     res.writeHead(404)
     res.end()
     return
   }
+  let raw = ''
+  for await (const chunk of req) raw += chunk
+  const body = JSON.parse(raw)
+  requests.push(body)
+  const answer = process.argv.includes('--cli')
+    ? JSON.stringify({ kind: 'answer', beats: [{ text: '42。', cue: 'none' }], suggestion: null })
+    : JSON.stringify(body.input).includes('只回复 CATIDLE_OK')
+      ? 'CATIDLE_OK'
+      : 'Demo OK'
   if (hold) await hold
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const item = {
@@ -31,12 +41,12 @@ const server = createServer(async (req, res) => {
     id: 'msg_1',
     role: 'assistant',
     phase: 'final_answer',
-    content: [{ type: 'output_text', text: 'Demo OK' }],
+    content: [{ type: 'output_text', text: answer }],
   }
   for (const data of [
     { type: 'response.created', response: { id: 'resp_1' } },
     { type: 'response.output_item.added', item: { ...item, content: [] } },
-    { type: 'response.output_text.delta', delta: 'Demo OK' },
+    { type: 'response.output_text.delta', delta: answer },
     { type: 'response.output_item.done', item },
     { type: 'response.completed', response: { id: 'resp_1', status: 'completed', output: [item] } },
   ])
@@ -47,6 +57,9 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 fs.writeFileSync(
   path.join(root, 'config.toml'),
   `model = "gpt-5"
+cli_auth_credentials_store = "file"
+check_for_update_on_startup = false
+analytics.enabled = false
 model_provider = "fixture"
 [model_providers.fixture]
 name="fixture"
@@ -58,12 +71,36 @@ ${Object.values(dirs)
   .join('\n')}
 `,
 )
-const env = { ...process.env, CODEX_HOME: root, APPDATA: root }
+// 只继承启动本地运行时需要的系统变量，模拟服务不读取真实账号或网络凭据
+const env = {
+  ...Object.fromEntries(
+    [
+      'PATH',
+      'SystemRoot',
+      'WINDIR',
+      'COMSPEC',
+      'PATHEXT',
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramData',
+      'PROCESSOR_ARCHITECTURE',
+    ].map((k) => [k, process.env[k]]),
+  ),
+  CODEX_HOME: root,
+  APPDATA: root,
+  LOCALAPPDATA: root,
+  USERPROFILE: root,
+  HOME: root,
+  TMP: root,
+  TEMP: root,
+  POWERSHELL_TELEMETRY_OPTOUT: '1',
+}
 const data = path.join(root, 'CatIdle')
 fs.mkdirSync(data)
 const projects = [],
   events = []
-let close, owner
+let close, owner, globalId
+const verified = new Set()
 const token = randomUUID() + randomUUID()
 let address
 const clients = new Set()
@@ -118,7 +155,7 @@ async function connect(proxy = false) {
   if (ws) ws.onmessage = (e) => receive(e.data)
   else createInterface({ input: proc.stdout }).on('line', receive)
   const init = await call('initialize', {
-    clientInfo: { name: 'catidle_probe', version: '0.5' },
+    clientInfo: { name: 'catidle_probe', version: '0.6' },
     capabilities: { experimentalApi: true },
   })
   send({ method: 'initialized' })
@@ -131,12 +168,14 @@ const listenNow = () => {
     projects.slice(),
     (event, cwd) => events.push({ ...event, dir: path.basename(cwd) }),
     () => assert.fail('pipe'),
+    globalId,
+    (id, name) => verified.add(id + name),
   )
 }
 const hooks = async (client, params) =>
   (await client.call('hooks/list', params)).data
     .flatMap((x) => x.hooks)
-    .filter((h) => h.command?.includes('--catidle-v4'))
+    .filter((h) => h.command?.includes('--catidle-'))
 const describe = (rows) =>
   rows.map(
     (h) =>
@@ -209,11 +248,19 @@ async function matrix(client, cwd, roots, shell = false) {
     loaded,
     events: got.map((e) => [e.dir, e.stop ? 'stop' : 'submit', e.text.length]),
   })
+  if (expected && !got.length)
+    console.log(
+      client.seen.filter((n) => n.method === 'hook/completed').map((n) => n.params.run.entries),
+    )
   assert.equal(got.length, expected ? 2 : 0)
   for (const e of got) {
     assert.equal(e.thread, thread.id)
     assert.equal(e.rootId, expected.id)
     assert.equal(e.text, e.stop && expected.share ? 'Demo OK' : '')
+    assert.equal(
+      e.prompt,
+      !e.stop && expected.share && expected.prompt ? 'Reply Demo OK' : undefined,
+    )
   }
   return thread.id
 }
@@ -291,7 +338,46 @@ async function shared() {
   console.log('B unchanged')
 }
 try {
-  if (!process.argv.includes('--shared-only')) {
+  if (process.argv.includes('--cli'))
+    await (await import('./cli-probe.mjs')).probeCli({ root, env, requests })
+  else if (process.argv.includes('--unified')) {
+    await install(A)
+    globalId = randomUUID()
+    const file = path.join(root, 'hooks.json')
+    const undo = updateHooks(root, globalId, true, fs.realpathSync.native(process.execPath))
+    const inspector = await connect()
+    const entries = (await hooks(inspector, { cwds: [A] })).filter((h) => h.sourcePath === file)
+    console.log('user scope', describe(entries))
+    assert.equal(entries.length, 2)
+    for (const h of entries)
+      fs.appendFileSync(
+        path.join(root, 'config.toml'),
+        "\n[hooks.state.'" + h.key + '\']\ntrusted_hash="' + h.currentHash + '"\n',
+      )
+    inspector.proc.kill()
+    listenNow()
+    const c = await connect()
+    await matrix(c, A, [A])
+    console.log('project overlap proof', verified.size)
+    projects.push({ id: randomUUID(), path: B, enabled: true, share: false, unified: true })
+    listenNow()
+    await matrix(c, B, [B])
+    await matrix(c, C, [C])
+    assert.equal(verified.size, 2)
+    projects[0] = { ...projects[0], unified: true, prompt: true }
+    listenNow()
+    await matrix(c, A, [A])
+    assert.ok(!fs.existsSync(path.join(B, '.codex/hooks.json')))
+    undo()
+    assert.ok(!fs.existsSync(file))
+    assert.equal(requests.length, 4)
+    console.log('隔离回环收包', requests.length)
+    console.log('H3 OK')
+  } else if (process.argv.includes('--stop'))
+    await (
+      await import('./stop-probe.mjs')
+    ).probeStop({ root, A, server, connect, start, turn, finish, requests })
+  else if (!process.argv.includes('--shared-only')) {
     await install(B)
     const client = await connect()
     console.log('static B only', describe(await hooks(client, { cwds: [A, B, C] })))
@@ -309,7 +395,12 @@ try {
     both.proc.kill()
     console.log('H1 OK')
   }
-  await shared()
+  if (
+    !process.argv.includes('--cli') &&
+    !process.argv.includes('--stop') &&
+    !process.argv.includes('--unified')
+  )
+    await shared()
 } finally {
   close?.()
   for (const p of clients) p.kill()

@@ -46,6 +46,10 @@ canvas:active {
   opacity: 1;
   transform: none;
 }
+body:has(#notice:not([hidden])) #speech,
+body.choosing #speech {
+  display: none;
+}
 #line {
   position: relative;
   max-width: 290px;
@@ -161,7 +165,7 @@ canvas:active {
   text-overflow: ellipsis;
   padding: 1px 2px;
 }
-#notice [data-action='close'] {
+#notice > [data-action='close'] {
   position: absolute;
   top: 5px;
   right: 5px;
@@ -248,4 +252,185 @@ canvas:active {
       transform: translateY(4px);
     }
   }
+}
+#notice [data-action='jump'] {
+  font-size: 17px;
+  color: #a25536;
+  background: #fff0dd;
+  line-height: 18px;
+}
+#notice [data-action='last'] {
+  font-size: 11px;
+  color: #756488;
+}
+#notice small {
+  font-size: 11px;
+  line-height: 14px;
+}
+#notice.snug {
+  font-size: 12px;
+  line-height: 15px;
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+#notice.snug header {
+  min-height: 16px;
+  margin-bottom: 0;
+}
+#notice.snug header button {
+  padding: 0 2px;
+}
+#notice.snug .message {
+  font-size: 12px;
+  line-height: 15px;
+}
+#notice.snug .state:not(:empty) {
+  float: left;
+  font-size: 11px;
+  margin-top: 2px;
+}
+#notice.snug footer {
+  margin-top: 1px;
+}
+#notice.snug footer button {
+  line-height: 16px;
+  padding: 2px 5px;
+}
+#notice.snug .target {
+  max-height: 48px;
+}
+#notice.snug > [data-action='close'] {
+  top: 1px;
+  right: 2px;
+}
+#markers {
+  position: absolute;
+  top: calc(var(--above, 0px) + 102px);
+  left: 6px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+#markers > * {
+  background: #fff0d8;
+  color: #743550;
+  border: 1px solid #ad6381;
+  border-radius: 11px;
+  padding: 4px 8px;
+  font: 600 12px/17px 'Microsoft YaHei UI';
+}
+#markers button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+#markers button:hover {
+  background: #ffdfb6;
+}
+.choosing :is(#speech, #notice, #markers) {
+  visibility: hidden;
+}
+#star,
+#wheel button {
+  position: absolute;
+  z-index: 5;
+  background: #fffdf7;
+  border: 1.5px solid #59416f;
+  color: #533971;
+  padding: 0;
+  font:
+    600 12px/17px 'Microsoft YaHei UI',
+    sans-serif;
+  cursor: pointer;
+  box-shadow:
+    0 3px 0 #49315445,
+    inset 0 -3px 0 #ebdfef;
+  touch-action: none;
+}
+#star,
+#wheel #fold {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 21px;
+  line-height: 28px;
+  background: #644892;
+  color: #ffe7a4;
+  border: 2px solid #fff9fa;
+  box-shadow: 0 2px 0 #5338628e;
+}
+#wheel button {
+  translate: -50% -50%;
+  border-radius: 21px;
+  width: 50px;
+  height: 56px;
+  padding-bottom: 3px;
+}
+#wheel .arc {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  left: 50%;
+  translate: -50% 0;
+  border: 3px dashed #fff2cb;
+  border-bottom: none;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  filter: drop-shadow(0 1px 1px #4b2e64);
+}
+#wheel .arc.down {
+  transform: rotate(180deg);
+}
+#wheel svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 1px auto 3px;
+  fill: #ffe5a4;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#wheel [data-wheel='love'] svg {
+  fill: #ffadbf;
+}
+#wheel.compact button:not(#fold) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 60px;
+  height: 34px;
+  padding-bottom: 1px;
+}
+#wheel.compact svg {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+}
+#wheel [data-wheel='bonk'] svg {
+  fill: #d7bef6;
+}
+#wheel [data-wheel='bye'] svg {
+  fill: #b5d3ff;
+}
+#wheel [data-wheel='todos'] svg {
+  fill: #afebd6;
+}
+#wheel button:hover {
+  background: #fff0cd;
+  border-color: #7b5096;
+}
+#star:hover,
+#wheel #fold:hover {
+  background: #805abb;
+}
+#star:active,
+#wheel button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+#star:focus-visible,
+#wheel button:focus-visible {
+  outline: 2px solid #ffc976;
 }

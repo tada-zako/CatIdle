@@ -4,10 +4,16 @@ const { createInterface } = require('node:readline')
 const path = require('node:path')
 const os = require('node:os')
 const { commandFor, keyFor } = require('./hooks.cjs')
-function trustFor(project, rows) {
-  const file = keyFor(path.join(project.path, '.codex', 'hooks.json'))
+function trustFor(project, rows, global) {
+  const target = global ?? project
+  const file = keyFor(
+    global ? path.join(global.path, 'hooks.json') : path.join(project.path, '.codex', 'hooks.json'),
+  )
   const matches = rows.filter(
-    (h) => h.command === commandFor(project.id) && h.sourcePath && keyFor(h.sourcePath) === file,
+    (h) =>
+      h.command === commandFor(target.id, target.node) &&
+      h.sourcePath &&
+      keyFor(h.sourcePath) === file,
   )
   if (
     matches.length !== 2 ||
@@ -20,7 +26,7 @@ function trustFor(project, rows) {
     ? 'pending'
     : 'unknown'
 }
-function checkTrust(project) {
+function checkTrust(project, global) {
   return new Promise((resolve) => {
     const proc = spawn('codex.exe', ['app-server'], {
       cwd: os.homedir(),
@@ -52,6 +58,7 @@ function checkTrust(project) {
             trustFor(
               project,
               result.data.flatMap((row) => row.hooks),
+              global,
             ),
           )
       } catch {
