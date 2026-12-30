@@ -171,7 +171,15 @@ test('one bounded gateway request, fenced JSON, untrusted input, invalid output,
   assert.deepEqual(await req(), fallback)
   assert.equal(requests.length, 3)
   assert.deepEqual(Object.keys(requests[0]), ['model', 'messages'])
-  assert.deepEqual(requests[0].messages[1], { role: 'user', content: input })
+  assert.equal(requests[0].messages[1].role, 'user')
+  assert.deepEqual(JSON.parse(requests[0].messages[1].content), {
+    source: 'codex',
+    persona: '',
+    project: '当前项目',
+    final: input,
+    notes: [],
+    summaries: [],
+  })
   assert.match(status.at(-1), /401/)
   assert.doesNotMatch(status.join(''), /secret|密钥|拖动/)
   assert.deepEqual(

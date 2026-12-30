@@ -27,7 +27,7 @@ module.exports = async function ({
     for await (const chunk of req) body += chunk
     calls++
     assert.equal(req.headers.authorization, 'Bearer fixture')
-    const text = JSON.parse(body).messages[1].content
+    const text = JSON.parse(JSON.parse(body).messages[1].content).final
     if (text === 'Too many') {
       res.writeHead(429)
       return res.end('SECRET ERROR')

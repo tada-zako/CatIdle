@@ -36,7 +36,7 @@ function history(initial = true, notify = () => {}) {
       notify()
     } catch {}
   }
-  function begin({ project, thread, turn, url, model, provider }) {
+  function begin({ source = 'codex', eventId, project, thread, turn, url, model, provider }) {
     if (!enabled) return
     const start = performance.now()
     let host
@@ -46,10 +46,15 @@ function history(initial = true, notify = () => {}) {
     const row = {
       id: randomUUID(),
       at: Date.now(),
-      rootId: project.id,
-      project: safeLabel(path.basename(project.path), true) || '项目',
-      sessionTag: tag(thread),
-      turnTag: tag(turn),
+      source,
+      ...(source === 'codex'
+        ? {
+            rootId: project.id,
+            project: safeLabel(path.basename(project.path), true) || '项目',
+            sessionTag: tag(thread),
+            turnTag: tag(turn),
+          }
+        : { eventTag: tag(eventId) }),
       provider: provider === 'cli' ? 'cli' : 'api',
       host,
       model: safeLabel(model),
@@ -61,7 +66,19 @@ function history(initial = true, notify = () => {}) {
     changed()
     let sent
     return (event, value) => {
-      if (row.outcome !== 'pending' || !rows.includes(row)) return
+      if (!rows.includes(row)) return
+      if (['displayed', 'expired'].includes(event) && !row.display) {
+        row.display = event
+        changed()
+        return
+      }
+      if (row.outcome !== 'pending') return
+      if (event === 'context') {
+        row.memories = Number.isInteger(value.memories) ? value.memories : 0
+        row.question = !!value.question
+        row.todoText = !!value.todoText
+        return
+      }
       if (event === 'api_started' || event === 'cli_started') {
         row.phase = event
         sent = performance.now()

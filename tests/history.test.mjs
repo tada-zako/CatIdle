@@ -15,7 +15,7 @@ test('independent loopback receipts match individual Stops, not the last root st
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const b of req) body += b
-    const input = JSON.parse(body).messages[1].content.replace('case: ', '')
+    const input = JSON.parse(JSON.parse(body).messages[1].content).final.replace('case: ', '')
     received.push(input)
     if (input === 'limited') {
       res.writeHead(429)

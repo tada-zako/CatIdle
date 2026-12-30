@@ -31,6 +31,8 @@ for (const f of [
     'preferences.cjs',
     'settings-preload.cjs',
     'generate.cjs',
+    'context.cjs',
+    'privacy.cjs',
     'history.cjs',
     'notices.cjs',
     'hook.cjs',
