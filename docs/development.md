@@ -13,9 +13,10 @@
 | `web/` | 浏览器宿主、双语文案、星月夜空与响应式布局 |
 | `desktop/` | 透明窗口、托盘、原生拖动、语录、偏好、IPC 与渲染器适配 |
 | `desktop/companion.cjs` | 托盘动作、设置窗口、条件注册的组合键与主进程协调 |
-| `desktop/hooks.cjs`、`desktop/hook.cjs` | 项目 Hook 合并、修复与撤销、进程间命名管道、异步命令入口 |
+| `desktop/hooks.cjs`、`desktop/hook.cjs` | 项目级与用户级 Hook 合并、修复与撤销、进程间命名管道、异步命令入口 |
 | `desktop/trust.cjs` | 用户触发的 Codex 命令与审核状态核对 |
 | `desktop/preferences.cjs`、`desktop/generate.cjs` | 外发授权、系统加密凭据、Chat Completions 请求与校验 |
+| `desktop/history.cjs`、`desktop/ui/history.mjs` | 按 Stop 建立仅内存的调用记录、脱敏、筛选与清空 |
 | `desktop/notices.cjs`、`desktop/ui/notice.mjs` | 按线程作废、消息队列、分页与暂存、纯文本渲染 |
 | `desktop/files.cjs` | 桌面协议和封装脚本共用的渲染资源白名单 |
 | `vendor/psd2live/` | 已核对的 Web 播放器、WASM 及许可 |
@@ -50,27 +51,31 @@ if (hit) scene.input.tap(scene.targetAt(x, y), x, y, true)
 - 升级运行时请复核许可、第三方依赖和运行时校验值。不要直接加载任意模型目录中的脚本。
 - `npm run build` 后执行 `npm run verify:release`，验证 ZIP 的校验和、模型与作者署名。
 
-## v0.5 桌面集成
+## v0.6 桌面集成
 
 ### 数据和权限
 
 - 操作步骤见[桌宠指南](desktop.zh-CN.md)。`companion.json` 使用 v2。读取 v1 时在内存迁移，首次成功写入再落盘。损坏或未知版本保留原件。项目列表只能由主进程的目录选择、修复和撤销操作改变。保存时按现有 ID 全量匹配开关，新根默认仅本地。密钥用 Electron safeStorage 加密，界面只知道是否已保存。切换服务地址撤销所有外发授权并清除旧凭据。只接受 HTTPS 或回环 HTTP，禁止跳转。
-- 每个根的 `.codex/hooks.json` 追加两组异步命令。保留 `--catidle-v4` 安装标记，以便识别旧命令。检查并发修改和路径，失败回滚。暂停只改变接收开关。修复和撤销只改所选 ID。移动程序后先修复再由用户审核，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
+- 逐项目模式在每个根的 `.codex/hooks.json` 追加两组异步命令。保留 `--catidle-v4` 安装标记，以便识别旧命令。检查并发修改和路径，失败回滚。暂停只改变接收开关。修复和撤销只改所选 ID。移动程序后先修复再由用户审核，参见 [Codex Hooks](https://developers.openai.com/codex/hooks)。
+- 统一接入由用户选择 Node 的绝对路径，在有效 CODEX_HOME 写入两组异步命令，安装 ID 与项目 ID 分开。旧目录继续用原命令，统一入口只回传该已授权目录的两种验证信号，不传正文。用户切换前要求本次运行收到两种信号，重新检查静态信任，再提示确认。批量添加仅修改授权表。统一入口用 PowerShell 调用，用户提供的运行程序应可信。撤销统一安装前要求先切回或移除对应目录。
 - 诊断分为安装文件、CLI 静态审核、最近收到的事件和生成结果。点核对后短暂启动 `codex.exe app-server`，用 `hooks/list({cwds:[path]})` 核对来源、两类命令、启用及信任。不能确认则保留未知。实际线程加载需同一持有者的 `hooks/list({threadId})`，仅在隔离实验中查询。不要据静态结果推断现有桌面会话已加载命令。
 - 监听期间共用临时命名管道。Hook 和接收端核对安装 ID 与会话 cwd，按完整路径段取最深根，再检查暂停及外发。拒绝无法可靠归属的链接或别名。子根暂停时仍占位。UserPromptSubmit 不传正文，Stop 只在授权时携带最终回复末尾最多 6000 字符。一次授权覆盖这个 cwd 下的整段回复。无离线队列，诊断不落盘。
 
 ### 生成和交互
 
-- `generate` 先检查授权、取消及空文本。已授权的整句问候等可本地静默。其余最多一次兼容 Chat Completions 的请求，25 秒超时，响应文本超过 64000 字符拒绝。只接受一行和至多一条有连续原文证据的建议。保持纯文本显示。失败仅报轮次结束。证据和模型控制字段不传给气泡。
-- 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，自动模式只翻到建议，手动返回不立即跳回。采纳只在内存暂存。没有生产回写通道。
+- `generate` 先检查授权、取消及空文本。已授权的整句问候等可本地静默。其余最多一次兼容 Chat Completions 的请求，25 秒超时，响应文本超过 64000 字符拒绝。口述最多 6 段，各 80 码点，合计不超过 320 码点。旧 line 可转单段。只保留白名单动作和至多一条有连续原文证据的建议。保持纯文本显示。失败仅报轮次结束。证据和模型控制字段不传给气泡。
+- 通过根和轮次检查后为每个 Stop 绑定一行。设置页经校验的 IPC 读取快照，按行 ID 保持展开状态。记录启动调用、HTTP 头、usage 和最终状态的回调仅能改原行，行被清除或淘汰后回调失效。仅存最近 100 条，不向磁盘写内容。记录开关单独写入偏好，不重启监听器。
+- 先按线程作废旧轮次再处理静默。UUIDv7 按顺序过滤，其他 ID 只辨识最近见过的轮次。当前项之外最多排队 8 条，溢出淘汰最早等待项。设置改动会取消受影响的请求和消息。按页维护 rev 和可用动作，一轮按语义段和排版页浏览。小窗口优先按标点分屏，返回保持阅读位置。段落首次显示时才触发动效，触摸与循环优先。Auto 按可见页字数等待 2.6～8 秒，悬停和回看暂停。建议页不自动采纳。采纳只在内存暂存。没有生产回写通道。
 - v0.5.1 用 `petFrame` 在隐藏窗口创建时预留透明通知区，靠近屏幕顶边且下方空间足够时改在下方。设置文件只保留角色和语录区的基准坐标。气泡开合、翻页和暂存仅更新内容，此时调用 `setBounds` 会让旧画面短暂出现在新位置。缩放、复位或拖动后再根据基准区域重算边界，同时检查画布、命中、视线和透明穿透。快捷键仅在可用时注册，Tab 需气泡聚焦。
 
 ### Windows 复测
 
-- `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
+- `npm run smoke -- --force-device-scale-factor=1 --pet-menu` 和 `npm run smoke -- --force-device-scale-factor=1.5 --pet-menu --pet-integration` 生成两组 `smoke/v05-*.png` 和 `smoke/v06-*.png`。菜单截图由开发脚本 `scripts/menu-preview.cjs` 限定到本进程弹出菜单。设置样例与演示使用虚构数据。
 - `npm run smoke -- --pet-integration` 额外短暂显示非激活窗口，使用临时配置、回环 HTTP、独立目录、合成 Hook 输入和临时 Ctrl+Alt 组合键。测试时避免切窗。解压 ZIP 后在可写目录运行 `CatIdle.exe --pet-smoke --pet-integration` 并等待退出，检查工作目录的 `smoke/result.json`。
 - `npm run smoke -- --pet-integration --force-device-scale-factor=2 --pet-replay-frames` 还会把演示过程中收到的桌宠窗口合成帧保存到 `smoke/replay-*/`。不加 `--pet-replay-frames` 也会在集成测试中检查 Win32 窗口边界与模型下部不透明像素。前者捕捉窗口瞬移，后者检查半身截断。另用 196 和 344 高度核对开合与点击穿透。
-- `node scripts/probe-codex.mjs` 需要 Node 24、Codex CLI 和本机回环连接。独立 CODEX_HOME、临时目录和模拟 Responses 服务，仅给临时命令写入测试信任。先验证 A/B/C 的静态发现、线程加载与事件，再以两个客户端连接同一个带认证的本机测试服务。加 `--shared-only` 只做后半段。该脚本不打包。协议见 [App Server](https://developers.openai.com/codex/app-server/)，实测限制见[执行报告](execution-v0.5.md)。
+- `node scripts/probe-codex.mjs` 需要 Node 24、Codex CLI 和本机回环连接。独立 CODEX_HOME、临时目录和模拟 Responses 服务，仅给临时命令写入测试信任。先验证 A/B/C 的静态发现、线程加载与事件，再以两个客户端连接同一个带认证的本机测试服务。加 `--shared-only` 只做后半段。该脚本不打包。协议见 [App Server](https://developers.openai.com/codex/app-server/)，实测限制见[执行报告](execution-v0.6.md)。
+- 同一探针带 `--stop` 测试同步 Stop，`--unified` 测试临时用户级 Hook，`--cli` 测试独立 CLI 与模拟模型。CLI 适配器只在开发脚本里。源码冒烟用 `scripts/cue-probe.cjs` 测试单动作，未安装任何 Skill。测试窗口通过异步剪贴板替身验证写入，不触碰系统内容。
+- `node scripts/probe-voice.mjs --offline` 仅打印三种故事。去掉参数会把虚构样本送到固定本机端口 28147 的 Ollama 兼容服务，需预先有 gemma3:latest。测试时单独启动本地服务，关闭云端功能。
 
 ## 维护者发布流程
 
