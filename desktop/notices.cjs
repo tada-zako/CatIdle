@@ -49,6 +49,7 @@ function notices({
   config,
   received,
   history,
+  memory,
   markers = () => {},
   voice = {},
   canShow = () => true,
@@ -335,14 +336,21 @@ function notices({
       record = history?.begin({ thread, turn, project, url, model })
     } catch {}
     state.generating = true
+    const context = project.share ? memory?.snapshot({ source: 'codex', rootId }) : undefined
+    state.ticket = context?.ticket
     const result = await makeResult(
-      { project, persona, predict, url, model, detail },
+      { project, persona, predict, url, model, detail, context },
       project.share ? text : '',
       state.controller.signal,
       record,
     )
     state.generating = false
     if (latest.get(thread) !== state || state.controller.signal.aborted) return record?.('expired')
+    if (state.ticket) {
+      if (!memory.valid(state.ticket)) return record?.('expired')
+      memory.commit(state.ticket, result)
+      state.ticket = null
+    }
     const base = path.basename(project.path)
     const same = settings.projects.filter((p) => path.basename(p.path) === base)
     const name =
@@ -436,6 +444,10 @@ function notices({
     offer,
     withdraw,
     openMarker,
+    revoke() {
+      for (const s of latest.values())
+        if (s.generating && s.ticket && !memory.valid(s.ticket)) s.controller.abort()
+    },
     resume,
     idle,
     enqueue,

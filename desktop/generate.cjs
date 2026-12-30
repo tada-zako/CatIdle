@@ -1,4 +1,5 @@
 const { clean } = require('./privacy.cjs')
+const { extracted } = require('./memory.cjs')
 const { actions, deadlines, fields, companionPrompt } = require('./context.cjs')
 const cues = ['none', 'peek', 'nod', 'wink', 'smirk', 'shake']
 const story = [
@@ -39,7 +40,7 @@ function prompt({ predict, detail }) {
     predict
       ? 'suggestion 默认 null，仅 open 或 blocked 有明确可执行的下一步时可给一个对象。evidence 是原文连续摘录，最多80字。text 是用户口吻指令，最多45字，写出具体对象。禁止泛泛的继续优化、已完成项、索要凭据或授权。'
       : 'suggestion 必须为 null。',
-    '你是总结程序，只输出含 kind、beats、suggestion 的完整 JSON 对象。严禁只返回建议。工作进度绝非 chat。只要说到测试、代码、计划或失败，都必须给正文。使用下面格式，替换其中内容：',
+    '只输出含 kind、beats、suggestion 的完整 JSON 对象。可选 preference（有明确依据的稳定偏好）或 milestone（已达成的重要节点），只摘录本轮明确原话，最多120字。没有就省略。严禁只返回建议。工作进度绝非 chat。只要说到测试、代码、计划或失败，都必须给正文。',
     '{"kind":"blocked","beats":[{"text":"测试还没跑哦，缺少密钥。","cue":"shake"}],"suggestion":null}',
     '{"kind":"answer","beats":[{"text":"42。","cue":"none"}],"suggestion":null}',
     '长报告示例，输入为两个目录都收到了消息，拖动已修复，常规测试通过，菜单在 150% 仍截断。示例只指导语气和格式：',
@@ -285,6 +286,17 @@ async function once(config, event, fallback, signal, secret, options, record) {
     if (result.mode !== 'quiet') {
       for (const b of result.beats) b.text = clean(b.text, key)
       result.suggestions = result.suggestions.filter((s) => clean(s, key) === s)
+      if (config.context?.ticket) {
+        const optional = extracted(value, data, key)
+        if (!codex) result.memory = optional
+        else if (value.kind !== 'chat') {
+          // 记原始段落与顺序，猜测、校正后的本地句子和回退不进入项目总结
+          const raw = (value.beats ?? [{ text: value.line }]).map((b) => b.text)
+          const visible = result.beats.map((b) => b.text).sort()
+          if (raw.length === visible.length && [...raw].sort().every((s, i) => s === visible[i]))
+            result.memory = { ...optional, summary: raw.join('\n'), status: value.kind }
+        }
+      }
     }
     return result
   }

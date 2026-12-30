@@ -25,6 +25,7 @@ const defaults = {
   greeted: '',
   logging: true,
   url: '',
+  serviceId: 'initial',
   model: '',
   cipher: '',
 }
@@ -56,6 +57,12 @@ function decode(value) {
   const projects = version === 2 ? value.projects : value.project === null ? [] : [value.project]
   const { detail = 'auto', greet = false, greeted = '', logging = true } = value
   const { llm = false, todoText = false, quota = false, frequency = 'low' } = value
+  const serviceId = value.serviceId ?? (url ? 'legacy' : 'initial')
+  if (
+    typeof serviceId !== 'string' ||
+    !/^(initial|legacy|[a-f0-9-]{36})$/.test(serviceId)
+  )
+    throw Error('Invalid service')
   if (
     ![llm, todoText, quota].every((v) => typeof v === 'boolean') ||
     !['off', 'low', 'medium', 'high'].includes(frequency) ||
@@ -66,6 +73,7 @@ function decode(value) {
   )
     throw Error('Invalid preferences')
   const base = {
+    serviceId,
     persona,
     predict,
     keys,
@@ -188,6 +196,7 @@ function preferences(data, storage, write = atomic) {
       quota: input.quota ?? state.quota,
       frequency: input.frequency ?? state.frequency,
       projects: roots,
+      serviceId: changed && state.url ? randomUUID() : state.serviceId,
       persona,
       predict,
       keys,

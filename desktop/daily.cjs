@@ -8,7 +8,7 @@ function daily({ deck, config, history, secret, make, context = () => ({}), reme
   const automatic = (e) => ['idle', 'greeting'].includes(e.source)
   function cancel(filter = () => true, local = false) {
     for (const job of [...pending.values()])
-      if (filter(job.event)) {
+      if (filter(job.event, job.ticket)) {
         job.controller.abort()
         job.finish(local ? job.fallback : null)
       }
@@ -61,7 +61,7 @@ function daily({ deck, config, history, secret, make, context = () => ({}), reme
       if (result !== fallback) remember(event, cfg, result)
       show(result)
     }
-    pending.set(id, { event, controller, finish, fallback })
+    pending.set(id, { event, controller, finish, fallback, ticket: cfg.context.ticket })
     if (source === 'reminder') show(fallback, true)
     try {
       const response = make

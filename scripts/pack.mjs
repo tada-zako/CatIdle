@@ -36,6 +36,7 @@ for (const f of [
     'lines.cjs',
     'chatter.cjs',
     'store.cjs',
+    'memory.cjs',
     'todos.cjs',
     'reminders.cjs',
     'todo-panel.cjs',

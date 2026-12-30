@@ -58,6 +58,15 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     : clipboard
   let suspended = false
   const recent = require('./lines.cjs').moments()
+  const memory = require('./memory.cjs').memory({
+    data,
+    config: prefs.get,
+    recent,
+    notify() {
+      if (settingsWindow && !settingsWindow.isDestroyed())
+        settingsWindow.webContents.send('memory-changed')
+    },
+  })
   const { chatter, period } = require('./chatter.cjs')
   let tasks
   const canShow = () => visible && !choosing && !suspended && !blocked() && !tasks?.editing()
@@ -65,6 +74,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     canShow,
     config: prefs.get,
     history,
+    memory,
     async copy(text) {
       try {
         await targetClipboard.writeText(text)
@@ -104,7 +114,8 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     history,
     deck,
     secret: prefs.secret,
-    context: () => ({ moments: recent.view() }),
+    context: memory.snapshot,
+    remember: (_event, cfg, result) => memory.commit(cfg.context.ticket, result),
   })
   const lines = require('./lines.cjs').lines()
   const allowed = (source) =>
@@ -225,6 +236,8 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       )
     }
     deck.clear(affected)
+    deck.revoke()
+    if (prior) daily.cancel((_e, ticket) => ticket && !memory.valid(ticket), true)
     for (const id of statuses.keys())
       if (!projects.some((p) => p.id === id)) {
         statuses.delete(id)
@@ -504,7 +517,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     },
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,
-    fixture: smoke ? { prefs, restart, history, recent, clock, automatic } : null,
+    fixture: smoke ? { prefs, restart, history, recent, clock, automatic, memory } : null,
     focus() {
       if (active && visible) {
         win.setFocusable(true)
