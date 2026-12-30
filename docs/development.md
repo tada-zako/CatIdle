@@ -149,9 +149,11 @@ foreach ($mode in 'fresh', 'upgrade') {
   if (!$report.passed -or !$report.companion.integration) { throw '缺少通过证据' }
   $report
 }
+node tests/portable-restart.cjs $exe
+if ($LASTEXITCODE) { throw '跨进程存储复测失败' }
 ```
 
-核对两个工作目录的 `smoke/result.json`、升级断言、角色及便签截图。共享资源清单有改动时另在干净副本运行 `npm run build:web`，检查 `dist/site/` 无桌面文件或个人数据。此步骤仅做本地回归。
+核对两个工作目录的 `smoke/result.json`、升级断言、角色及便签截图。最后一项 `tests/portable-restart.cjs` 使用包内 EXE 的 Node 模式，依次启动三个独立进程，在同一新临时目录写入、模拟次日恢复、再次打开。它核对便签、总结、近期互动和问候的落盘边界，界面仍由前两次完整启动验证。共享资源清单有改动时另在干净副本运行 `npm run build:web`，检查 `dist/site/` 无桌面文件或个人数据。此步骤仅做本地回归。
 
 ## 历史验证索引
 
