@@ -96,6 +96,19 @@ function summary(p, s) {
 }
 function list() {
   const p = current()
+  const unified = !!saved.global
+  $('home').textContent = (saved.global?.path || saved.home) + '/hooks.json'
+  $('globalState').textContent = unified
+    ? labels[saved.globalStatus.install] || '已配置，请在 Codex 审核两条命令。'
+    : '保留逐项目添加，统一接入需另行安装。'
+  $('install').textContent = unified ? '重新选择 node.exe' : '选择 node.exe 并预览'
+  $('uninstall').hidden = $('batch').hidden = !unified
+  const used = roots.some((r) => r.unified)
+  $('uninstall').disabled = used
+  $('migration').textContent = unified
+    ? '旧项目请先用无敏感内容的新会话验证，收到两种事件才可切换。' +
+      (used ? '移除前请切回逐项目或撤销统一目录。' : '')
+    : ''
   $('empty').hidden = !!p
   $('root').hidden = !p
   if (
@@ -125,7 +138,14 @@ function list() {
   })
   if (!p) return
   const s = statuses.get(p.id)
-  $('name').textContent = compact(p)
+  $('name').textContent = compact(p) + (p.unified ? ' · 统一接入' : '')
+  $('switchMode').hidden = !unified
+  $('switchMode').textContent = p.unified
+    ? '切回逐项目'
+    : s.verified
+      ? '切到统一接入'
+      : '等待统一入口验证'
+  $('switchMode').disabled = !p.unified && !s.verified
   $('path').textContent = p.path
   $('enabled').checked = p.enabled
   const host = saved.url && saved.model && !changed() ? new URL(saved.url).host : ''
@@ -151,7 +171,11 @@ function list() {
 function load(value, preserve) {
   const pending = new Map(roots.map((p) => [p.id, p]))
   saved = value
-  roots = value.projects.map((p) => (preserve && pending.has(p.id) ? pending.get(p.id) : { ...p }))
+  roots = value.projects.map((p) =>
+    preserve && pending.has(p.id)
+      ? { ...p, enabled: pending.get(p.id).enabled, share: pending.get(p.id).share }
+      : { ...p },
+  )
   selected = value.selected || current()?.id || roots[0]?.id
   statuses.clear()
   for (const s of value.statuses) statuses.set(s.rootId, s)
@@ -194,6 +218,10 @@ async function run(op, data) {
       hint(
         {
           get: '',
+          install: '统一命令已写入，请审核后新建会话。',
+          uninstall: '已移除统一命令。',
+          batch: '已批量添加，默认仅本地。',
+          switchMode: '已切换，请核对审核与接收情况。',
           attach: '已添加，请在 Codex 中审核两条命令。',
           repair: '接入已修复，请在 Codex 重新审核。',
           detach: '已撤销该目录。',
@@ -231,6 +259,8 @@ for (const b of document.querySelectorAll('[data-sample]'))
     $('replayed').textContent = mode === 'quiet' ? '这句会安静跳过' : '演示将在猫猫身边显示'
     $('replayed').scrollIntoView({ block: 'nearest' })
   }
+for (const key of ['install', 'batch', 'uninstall', 'switchMode'])
+  $(key).onclick = () => run(key, selected)
 $('attach').onclick = () => run('attach')
 for (const op of ['repair', 'detach', 'check']) $(op).onclick = () => run(op, selected)
 $('apply').onclick = () => run('apply', fields())

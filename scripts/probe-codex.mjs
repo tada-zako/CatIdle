@@ -29,7 +29,11 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk
   const body = JSON.parse(raw)
   requests.push(body)
-  const answer = JSON.stringify(body.input).includes('只回复 CATIDLE_OK') ? 'CATIDLE_OK' : 'Demo OK'
+  const answer = process.argv.includes('--cli')
+    ? JSON.stringify({ kind: 'answer', beats: [{ text: '42。', cue: 'none' }], suggestion: null })
+    : JSON.stringify(body.input).includes('只回复 CATIDLE_OK')
+      ? 'CATIDLE_OK'
+      : 'Demo OK'
   if (hold) await hold
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
   const item = {
@@ -69,7 +73,8 @@ const data = path.join(root, 'CatIdle')
 fs.mkdirSync(data)
 const projects = [],
   events = []
-let close, owner
+let close, owner, globalId
+const verified = new Set()
 const token = randomUUID() + randomUUID()
 let address
 const clients = new Set()
@@ -137,12 +142,14 @@ const listenNow = () => {
     projects.slice(),
     (event, cwd) => events.push({ ...event, dir: path.basename(cwd) }),
     () => assert.fail('pipe'),
+    globalId,
+    (id, name) => verified.add(id + name),
   )
 }
 const hooks = async (client, params) =>
   (await client.call('hooks/list', params)).data
     .flatMap((x) => x.hooks)
-    .filter((h) => h.command?.includes('--catidle-v4'))
+    .filter((h) => h.command?.includes('--catidle-'))
 const describe = (rows) =>
   rows.map(
     (h) =>
@@ -215,6 +222,10 @@ async function matrix(client, cwd, roots, shell = false) {
     loaded,
     events: got.map((e) => [e.dir, e.stop ? 'stop' : 'submit', e.text.length]),
   })
+  if (expected && !got.length)
+    console.log(
+      client.seen.filter((n) => n.method === 'hook/completed').map((n) => n.params.run.entries),
+    )
   assert.equal(got.length, expected ? 2 : 0)
   for (const e of got) {
     assert.equal(e.thread, thread.id)
@@ -297,7 +308,40 @@ async function shared() {
   console.log('B unchanged')
 }
 try {
-  if (process.argv.includes('--stop'))
+  if (process.argv.includes('--cli'))
+    await (await import('./cli-probe.mjs')).probeCli({ root, env, requests })
+  else if (process.argv.includes('--unified')) {
+    await install(A)
+    globalId = randomUUID()
+    const file = path.join(root, 'hooks.json')
+    const undo = updateHooks(root, globalId, true, fs.realpathSync.native(process.execPath))
+    const inspector = await connect()
+    const entries = (await hooks(inspector, { cwds: [A] })).filter((h) => h.sourcePath === file)
+    console.log('user scope', describe(entries))
+    assert.equal(entries.length, 2)
+    for (const h of entries)
+      fs.appendFileSync(
+        path.join(root, 'config.toml'),
+        "\n[hooks.state.'" + h.key + '\']\ntrusted_hash="' + h.currentHash + '"\n',
+      )
+    inspector.proc.kill()
+    listenNow()
+    const c = await connect()
+    await matrix(c, A, [A])
+    console.log('project overlap proof', verified.size)
+    projects.push({ id: randomUUID(), path: B, enabled: true, share: false, unified: true })
+    listenNow()
+    await matrix(c, B, [B])
+    await matrix(c, C, [C])
+    assert.equal(verified.size, 2)
+    projects[0] = { ...projects[0], unified: true }
+    listenNow()
+    await matrix(c, A, [A])
+    assert.ok(!fs.existsSync(path.join(B, '.codex/hooks.json')))
+    undo()
+    assert.ok(!fs.existsSync(file))
+    console.log('H3 OK')
+  } else if (process.argv.includes('--stop'))
     await (
       await import('./stop-probe.mjs')
     ).probeStop({ root, A, server, connect, start, turn, finish, requests })
@@ -319,7 +363,12 @@ try {
     both.proc.kill()
     console.log('H1 OK')
   }
-  if (!process.argv.includes('--stop')) await shared()
+  if (
+    !process.argv.includes('--cli') &&
+    !process.argv.includes('--stop') &&
+    !process.argv.includes('--unified')
+  )
+    await shared()
 } finally {
   close?.()
   for (const p of clients) p.kill()

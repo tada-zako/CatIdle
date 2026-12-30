@@ -3,6 +3,10 @@ const request = (op, value) => ipcRenderer.invoke('preferences', op, value)
 contextBridge.exposeInMainWorld('preferences', {
   get: () => request('get'),
   apply: (value) => request('apply', value),
+  install: () => request('install'),
+  uninstall: () => request('uninstall'),
+  batch: () => request('batch'),
+  switchMode: (id) => request('switchMode', id),
   attach: () => request('attach'),
   detach: (id) => request('detach', id),
   repair: (id) => request('repair', id),

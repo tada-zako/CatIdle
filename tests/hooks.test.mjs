@@ -173,3 +173,66 @@ test('inactive desktop returns neutral JSON', (t) => {
   assert.equal(result.stdout, '{}')
   assert.equal(result.stderr, '')
 })
+test('unified setup, per-root migration, scope, rollback, uninstall and independent logging', (t) => {
+  const home = temp(t),
+    folderA = temp(t),
+    folderB = folder(folderA, 'nested'),
+    other = temp(t)
+  const p = preferences(temp(t), storage)
+  const id = p.attach(folderA)
+  const node = process.platform==='win32'?fs.realpathSync.native(process.execPath):path.join(home, 'node.exe')
+  if(process.platform!=='win32')fs.writeFileSync(node, '')
+  const hooks = path.join(home, 'hooks.json')
+  fs.writeFileSync(
+    hooks,
+    JSON.stringify({ hooks: { Stop: [{ hooks: [{ command: 'echo other', type: 'command' }] }] } }),
+  )
+  p.install(home, node)
+  const entry = p.get().global
+  const original = fs.readFileSync(hooks, 'utf8')
+  assert.ok(original.includes('--catidle-unified'))
+  assert.ok(original.includes('echo other'))
+  const b = p.addUnified([folderB, other])
+  assert.equal(fs.readFileSync(hooks, 'utf8'), original)
+  assert.throws(() => p.addUnified([other]))
+  assert.throws(() => p.uninstall())
+  assert.equal(inspect(p.get().projects[1], entry).install, 'ok')
+  const raw = {
+    cwd: folderB,
+    session_id: 's',
+    turn_id: 't',
+    hook_event_name: 'Stop',
+    last_assistant_message: 'secret',
+  }
+  const get = (id) => eventFor(raw, p.get().projects, id, entry.id)
+  assert.equal(get(entry.id).text, '')
+  assert.equal(get(id), undefined)
+  assert.equal(get(b), undefined)
+  p.switchMode(id)
+  assert.equal(fs.existsSync(path.join(folderA, '.codex/hooks.json')), false)
+  assert.equal(get(entry.id).rootId, b)
+  p.switchMode(id)
+  assert.equal(inspect(p.get().projects[0]).install, 'ok')
+  p.detach(b)
+  p.detach(p.get().projects.at(-1).id)
+  p.uninstall()
+  assert.match(fs.readFileSync(hooks, 'utf8'), /echo other/)
+  assert.doesNotMatch(fs.readFileSync(hooks, 'utf8'), /catidle/)
+  const undo = updateHooks(home, entry.id, true, node)
+  fs.writeFileSync(hooks, '{}')
+  assert.throws(undo)
+  assert.equal(fs.readFileSync(hooks, 'utf8'), '{}')
+})
+test('logging and startup greeting persist independently of grants', async (t) => {
+  const root = temp(t)
+  const p = preferences(root, storage)
+  assert.equal(p.greetOnce('2026-01-01'), false)
+  await p.apply({ ...form(p), detail: 'brief', greet: true })
+  p.logging(false)
+  assert.equal(p.greetOnce('2026-01-01'), true)
+  const q = preferences(root, storage)
+  assert.equal(q.get().logging, false)
+  assert.equal(q.get().detail, 'brief')
+  assert.equal(q.greetOnce('2026-01-01'), false)
+  assert.equal(q.greetOnce('2026-01-02'), true)
+})

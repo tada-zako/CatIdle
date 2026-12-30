@@ -26,13 +26,15 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     if (settingsWindow && !settingsWindow.isDestroyed())
       settingsWindow.webContents.send('history-changed')
   })
+  const home = process.env.CODEX_HOME || path.join(require('node:os').homedir(), '.codex')
+  const proof = new Map()
   const statuses = new Map()
   const statusesForView = () =>
     prefs.get().projects.map((project) => {
       const status = statuses.get(project.id)
-      const info = inspect(project)
+      const info = inspect(project, prefs.get().global)
       if (info.install !== 'ok') status.trust = 'unknown'
-      return { ...status, ...info }
+      return { ...status, ...info, verified: proof.get(project.id)?.size === 2 }
     })
   function report(id, changes) {
     const status = statuses.get(id)
@@ -147,7 +149,13 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       if (changed || id === resetId || !id) return true
       const p = projects.find((p) => p.id === id),
         old = prior.projects.find((p) => p.id === id)
-      return !p || !old || p.enabled !== old.enabled || p.share !== old.share
+      return (
+        !p ||
+        !old ||
+        p.enabled !== old.enabled ||
+        p.share !== old.share ||
+        p.unified !== old.unified
+      )
     }
     deck.clear(affected)
     for (const id of statuses.keys())
@@ -169,11 +177,24 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     }
     prior = next
     if (projects.some((p) => p.enabled))
-      stop = listen(data, projects, deck.event, () => {
-        failed = true
-        for (const p of projects)
-          if (p.enabled) report(p.id, { generation: 'failed', detail: '监听失败，请检查本机权限' })
-      })
+      stop = listen(
+        data,
+        projects,
+        deck.event,
+        () => {
+          failed = true
+          for (const p of projects)
+            if (p.enabled)
+              report(p.id, { generation: 'failed', detail: '监听失败，请检查本机权限' })
+        },
+        next.global?.id,
+        (id, name) => {
+          if (!['UserPromptSubmit', 'Stop'].includes(name)) return
+          if (!proof.has(id)) proof.set(id, new Set())
+          proof.get(id).add(name)
+          report(id, { verified: proof.get(id).size === 2 })
+        },
+      )
   }
   restart()
   if (!smoke && prefs.get().greet) {
@@ -196,6 +217,8 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
   function view() {
     return {
       ...prefs.view(),
+      home,
+      globalStatus: prefs.get().global ? inspect(prefs.get().global) : null,
       icon: [...icon],
       failed,
       statuses: statusesForView(),
@@ -242,7 +265,67 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
         return history.view()
       }
       let selected
-      if (op === 'attach') {
+      const existing = prefs.get().global
+      if (op === 'install') {
+        const { canceled, filePaths } = await dialog.showOpenDialog(settingsWindow, {
+          title: '选择可信的 Node.js 运行程序 node.exe',
+          properties: ['openFile'],
+          filters: [{ name: 'Node.js', extensions: ['exe'] }],
+        })
+        if (canceled) return { canceled: true }
+        const node = require('node:fs').realpathSync.native(filePaths[0])
+        const target = existing?.path ?? home
+        const cmd = require('./hooks.cjs').commandFor(existing?.id ?? '安装标识', node)
+        const choice = await dialog.showMessageBox(settingsWindow, {
+          type: 'warning',
+          buttons: ['取消', '安装并手动审核'],
+          defaultId: 0,
+          cancelId: 0,
+          message: '在用户级 hooks.json 写入两条异步命令？',
+          detail:
+            path.join(target, 'hooks.json') +
+            '\n' +
+            cmd +
+            '\n即使未信任的项目也可能启动命令并传入原始事件。只转发已添加目录的事件。已有项目命令会保留。',
+        })
+        if (choice.response !== 1) return { canceled: true }
+        prefs.install(target, node)
+        proof.clear()
+      } else if (op === 'uninstall') {
+        prefs.uninstall()
+        proof.clear()
+      } else if (op === 'switchMode') {
+        const p = prefs.get().projects.find((r) => r.id === input)
+        if (!p || !existing) throw Error('Unknown root')
+        if (
+          !p.unified &&
+          (proof.get(input)?.size !== 2 ||
+            inspect(existing).install !== 'ok' ||
+            (await checkTrust(p, existing)) !== 'trusted')
+        )
+          return { error: '请先审核统一命令并用不含私密内容的新会话验证两种事件。' }
+        const answer = await dialog.showMessageBox(settingsWindow, {
+          buttons: ['取消', '确认切换'],
+          defaultId: 0,
+          cancelId: 0,
+          message: p.unified
+            ? '重新安装项目命令并重新审核？'
+            : '确认使用统一入口并移除本目录的旧命令？',
+          detail: p.path,
+        })
+        if (answer.response !== 1) return { canceled: true }
+        prefs.switchMode(input)
+        proof.delete(input)
+      } else if (op === 'batch') {
+        if (!existing || inspect(existing).install !== 'ok')
+          return { error: '请先安装或修复统一接入。' }
+        const { filePaths, canceled } = await dialog.showOpenDialog(settingsWindow, {
+          title: '添加统一接入根目录 · 默认仅本地',
+          properties: ['openDirectory', 'multiSelections'],
+        })
+        if (canceled) return { canceled: true }
+        selected = prefs.addUnified(filePaths)
+      } else if (op === 'attach') {
         const { filePaths, canceled } = await dialog.showOpenDialog(settingsWindow, {
           title: '添加可信的会话根目录',
           properties: ['openDirectory'],
@@ -255,11 +338,16 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       else if (op === 'check') {
         const project = prefs.get().projects.find((p) => p.id === input)
         if (!project) throw Error('Missing project')
-        const trust = inspect(project).install === 'ok' ? await checkTrust(project) : 'unknown'
+        const trust =
+          inspect(project, prefs.get().global).install === 'ok'
+            ? await checkTrust(project, project.unified ? existing : null)
+            : 'unknown'
         report(project.id, { trust })
         return view()
       } else return
-      restart(op === 'repair' ? input : undefined)
+      if (op === 'repair' && prefs.get().projects.find((p) => p.id === input)?.unified)
+        proof.clear()
+      restart(['switchMode', 'repair'].includes(op) ? input : undefined)
       return { ...view(), selected }
     } catch (err) {
       return {

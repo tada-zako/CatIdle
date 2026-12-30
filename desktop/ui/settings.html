@@ -76,6 +76,18 @@
           <button id="attach">＋ 添加</button>
         </div>
         <p id="empty">添加 Codex 会话的根目录，让猫猫在一轮结束时提醒你。</p>
+        <details id="unify">
+          <summary>统一接入 · 可选</summary>
+          <p>
+            在用户级安装两条命令。未信任项目也可能启动它们并传入原始事件。只转发你添加的目录，不改变外发授权。
+          </p>
+          <p id="home"></p>
+          <small id="globalState"></small>
+          <button id="install">选择 node.exe 并预览</button>
+          <button id="batch">批量添加</button
+          ><button id="uninstall" class="danger">移除统一命令</button>
+          <p id="migration"></p>
+        </details>
         <div id="list"></div>
         <div id="root" hidden>
           <h3 id="name"></h3>
@@ -103,7 +115,7 @@
             </p>
             <div id="commands"></div>
           </details>
-          <button id="projectLog">查看此项目记录</button>
+          <button id="switchMode"></button><button id="projectLog">查看此项目记录</button>
           <button class="danger" id="detach">撤销此目录接入</button>
         </div>
       </section>

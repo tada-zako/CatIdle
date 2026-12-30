@@ -51,7 +51,19 @@ function decode(value) {
   if (!Array.isArray(projects)) throw Error('Invalid projects')
   const ids = new Set(),
     paths = new Set()
-  const roots = projects.map(({ id, path: folder, enabled, share }) => {
+  const global = value.global
+  if (global) {
+    if (
+      !/^[a-f0-9-]{36}$/.test(global.id) ||
+      !path.isAbsolute(global.path) ||
+      !path.isAbsolute(global.node) ||
+      path.basename(global.node).toLowerCase() !== 'node.exe'
+    )
+      throw Error('Invalid global installation')
+    base.global = { id: global.id, path: global.path, node: global.node }
+  }
+  const roots = projects.map(({ id, path: folder, enabled, share, unified }) => {
+    if (unified && (!global || unified !== true)) throw Error('Invalid root mode')
     const canonical = keyFor(folder)
     if (
       typeof id !== 'string' ||
@@ -65,7 +77,7 @@ function decode(value) {
       throw Error('Invalid root')
     ids.add(id)
     paths.add(canonical)
-    return { id, path: folder, enabled, share }
+    return { id, path: folder, enabled, share, ...(unified ? { unified: true } : {}) }
   })
   return { version: 2, ...base, cipher, projects: roots }
 }
@@ -133,11 +145,11 @@ function preferences(data, storage, write = atomic) {
       cipher,
     })
   }
-  function change(project, projects, enable) {
+  function change(project, projects, enable, global = state.global) {
     if (invalid) throw Error('Unavailable')
-    const undo = updateHooks(project.path, project.id, enable)
+    const undo = updateHooks(project.path, project.id, enable, project.node)
     try {
-      save({ ...state, projects })
+      save({ ...state, projects, global })
     } catch (error) {
       try {
         undo()
@@ -164,7 +176,40 @@ function preferences(data, storage, write = atomic) {
     view,
     apply,
     attach,
+    install(home, runtime) {
+      checkedDir(home)
+      if (state.global && keyFor(home) !== keyFor(state.global.path)) throw Error('Different home')
+      const node = fs.realpathSync.native(runtime)
+      if (!fs.statSync(node).isFile()) throw Error('Missing runtime')
+      const entry = { id: state.global?.id ?? randomUUID(), path: home, node }
+      change(entry, state.projects, true, entry)
+    },
+    uninstall() {
+      if (!state.global || state.projects.some((p) => p.unified)) throw Error('Still in use')
+      change(state.global, state.projects, false, null)
+    },
+    addUnified(folders) {
+      if (!state.global || !folders.length) throw Error('Not installed')
+      const keys = new Set(state.projects.map((p) => keyFor(p.path)))
+      const added = []
+      for (const folder of folders) {
+        const key = checkedDir(folder)
+        if (keys.has(key)) throw Object.assign(Error('Duplicate'), { duplicate: true })
+        keys.add(key)
+        added.push({ id: randomUUID(), path: folder, enabled: true, share: false, unified: true })
+      }
+      save({ ...state, projects: [...state.projects, ...added] })
+      return added[0].id
+    },
+    switchMode(id) {
+      const root = known(id)
+      if (!state.global) throw Error('Missing installation')
+      const next = state.projects.map((p) => (p === root ? { ...p, unified: !p.unified } : p))
+      change(root, next, !!root.unified)
+    },
     detach(id) {
+      if (known(id).unified)
+        return save({ ...state, projects: state.projects.filter((p) => p.id !== id) })
       change(
         known(id),
         state.projects.filter((p) => p.id !== id),
@@ -172,7 +217,7 @@ function preferences(data, storage, write = atomic) {
       )
     },
     repair(id) {
-      change(known(id), state.projects, true)
+      change(known(id).unified ? state.global : known(id), state.projects, true)
     },
     logging(value) {
       if (typeof value !== 'boolean') throw Error('Invalid switch')
