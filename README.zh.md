@@ -4,7 +4,7 @@
 
 **Gemini 娘，已就绪待摸头**。她会追着鼠标看，摸摸头就会冒出爱心，点一下星星发饰还有小彩蛋。
 
-![Gemini 娘托腮趴在云端的 CatIdle 互动网页](docs/preview.zh.png)
+![Gemini 娘托腮趴在云端的 CatIdle 互动网页](docs/images/preview.zh.png)
 
 ## 在 Windows 上使用
 

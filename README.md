@@ -4,7 +4,7 @@
 
 **Gemini-chan is ready for head pats.** She follows your cursor, hearts float up when you pat her head, and tapping her star hairpin hides a little surprise.
 
-![Gemini-chan resting on clouds in CatIdle’s interactive demo](docs/preview.png)
+![Gemini-chan resting on clouds in CatIdle’s interactive demo](docs/images/preview.png)
 
 ## Using on Windows
 
