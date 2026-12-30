@@ -21,7 +21,7 @@ const fallback = {
 const signal = () => new AbortController().signal
 const sample = {
   kind: 'open',
-  line: '还有一项没测。',
+  line: '已修复，拖动还没测。',
   suggestion: { evidence: '未验证', text: '请验证拖动。' },
 }
 const body = '已修复，拖动未验证。'
@@ -55,7 +55,7 @@ for (const [source, kind, line, suggestion] of [
   [
     'A 已完成，B 仍失败；可复现于 150% 缩放。',
     'open',
-    'B 仍失败，缩放 150% 可复现。',
+    'A 已完成，B 仍失败，缩放 150% 可复现。',
     { evidence: 'B 仍失败', text: '请在 150% 缩放下复现 B。' },
   ],
   ['已完成', 'done', '已完成', [sample.suggestion, sample.suggestion]],
@@ -86,7 +86,11 @@ test('retain the failed subject and condition if a short mixed result loses eith
     const suggestion = { evidence: '打包已通过', text: '请重新打包。' }
     assert.deepEqual(validate({ kind: 'open', line, suggestion }, true, source), {
       mode: 'bubble',
-      beats: [{ text: '导入仍失败；可复现于 150% 缩放。', cue: 'none' }],
+      beats: [
+        { text: '导入仍失败；可复现于 150% 缩放。', cue: 'shake' },
+        { text: '打包已通过。', cue: 'none' },
+      ],
+      corrected: true,
       suggestions: [],
     })
   }
@@ -166,7 +170,7 @@ test('one bounded gateway request, fenced JSON, untrusted input, invalid output,
     generate({ ...config, url, model: 'test' }, input, signal(), () => 'secret', {
       report: (...args) => status.push(args.join(' ')),
     })
-  assert.deepEqual(await req(), result)
+  assert.deepEqual(await req(), { ...result, suggestions: [] })
   assert.deepEqual(await req(), fallback)
   assert.deepEqual(await req(), fallback)
   assert.equal(requests.length, 3)

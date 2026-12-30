@@ -39,7 +39,7 @@ const summary = (r) =>
     phase[r.phase],
     r.status,
     result(r),
-    r.outcome === 'failed' ? '本地回退' : '',
+    r.outcome === 'failed' ? '本地回退' : r.corrected ? '已用原文校正' : '',
     { displayed: '已展示', expired: '已过期' }[r.display],
     r.elapsedMs == null ? '' : r.elapsedMs + ' ms',
   ]

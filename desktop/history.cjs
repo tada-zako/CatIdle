@@ -102,6 +102,7 @@ function history(initial = true, notify = () => {}) {
         row.outcome = event
         if (reasons.has(value)) row.reason = value
         if (event === 'ready') {
+          if (value.corrected) row.corrected = true
           row.beats = value.beats.length
           row.suggestions = value.suggestions.length
         }

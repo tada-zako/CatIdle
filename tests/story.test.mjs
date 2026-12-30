@@ -96,14 +96,22 @@ test('voice A/B facts, cue allowlist, budgets and fixed brief demo across legacy
     assert.throws(() => fixture(data))
   for (const [source, beats, expected] of [
     ['未通过。', [b('通过')], '未通过。'],
-    ['只是计划，还没有改代码。', [b('代码都改好了')], '还在计划里，代码没动哦。'],
-    ['构建'.repeat(200) + '缺少密钥，未执行测试。', [b('收工！')], '缺少密钥，测试没跑哦。'],
+    ['只是计划，还没有改代码。', [b('代码都改好了')], '只是计划，还没有改代码。'],
+    ['构建'.repeat(200) + '缺少密钥，未执行测试。', [b('收工！')], '缺少密钥，未执行测试。'],
     [
       '拖动已修好，常规测试通过，150% 缩放仍会截断。',
       [b('常规测试通过。'), b('150% 缩放仍会截断。')],
-      '常规测试通过。',
+      '150% 缩放仍会截断。',
     ],
     ['A 已完成，B 仍失败；可复现于 150% 缩放。', [b('B 失败。')], 'B 仍失败；可复现于 150% 缩放。'],
   ])
     assert.equal(fixture(beats, source).beats[0].text, expected)
+  const repaired = fixture(
+    [b('常规测试通过。'), b('150% 缩放仍会截断。')],
+    '拖动已修好，常规测试通过，150% 缩放仍会截断。',
+  )
+  assert.deepEqual(
+    repaired.beats.map((b) => b.text),
+    ['150% 缩放仍会截断。', '拖动已修好。', '常规测试通过。'],
+  )
 })

@@ -16,7 +16,9 @@ test('independent loopback receipts match individual Stops, not the last root st
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const b of req) body += b
-    const input = JSON.parse(JSON.parse(body).messages[1].content).final.replace('case: ', '')
+    const input = JSON.parse(JSON.parse(body).messages[1].content)
+      .final.replace('case: ', '')
+      .split('。')[0]
     received.push(input)
     if (input === 'limited') {
       res.writeHead(429)
@@ -39,7 +41,7 @@ test('independent loopback receipts match individual Stops, not the last root st
               { text: 'SECRET', cue: 'wink' },
               { text: '下一步', cue: 'none' },
             ],
-            suggestion: { text: '试试这个案例', evidence: input },
+            suggestion: { text: '请复测这个案例。', evidence: '下一步请复测这个案例' },
           }
     res.end(
       JSON.stringify({
@@ -78,7 +80,12 @@ test('independent loopback receipts match individual Stops, not the last root st
       thread: 'private-session-' + thread,
       turn: 'private-turn-' + name,
       stop,
-      text: text === name ? 'case: ' + text : text,
+      text:
+        text === name
+          ? 'case: ' +
+            text +
+            (['slow', 'fast', 'ok'].includes(name) ? '。下一步请复测这个案例。' : '')
+          : text,
     })
   const row = (name) => log.view().rows.find((r) => r.turnTag === tag('private-turn-' + name))
   await stop('greeting', '谢谢！')
@@ -131,7 +138,10 @@ test('independent loopback receipts match individual Stops, not the last root st
   assert.equal(row('fast').inputTokens, 19)
   assert.equal(row('slow').outputTokens, 8)
   assert.equal(row('limited').inputTokens, undefined)
-  assert.doesNotMatch(JSON.stringify(log.view()), /private|SECRET|下一步|试试这个案例|谢谢/)
+  assert.doesNotMatch(
+    JSON.stringify(log.view()),
+    /private|SECRET|下一步|试试这个案例|复测这个案例|谢谢/,
+  )
 })
 test('rows cannot be revived after erasure, disable, detach, eviction or restart', () => {
   const log = history(true, () => {

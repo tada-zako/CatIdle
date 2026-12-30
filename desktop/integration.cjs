@@ -38,11 +38,11 @@ module.exports = async function ({
     if (text === 'See you') {
       return res.end(JSON.stringify({ choices: [{ message: { content: '{"kind":"chat"}' } }] }))
     }
-    assert.equal(text, 'Synthetic result')
+    assert.equal(text, 'Synthetic result。下一步请检查结果。')
     const content = JSON.stringify({
       kind: 'open',
       line: '测试摘要',
-      suggestion: { text: '<em>纯文本</em> 检查结果。', evidence: 'Synthetic result' },
+      suggestion: { text: '<em>纯文本</em> 检查结果。', evidence: '下一步请检查结果' },
     })
     res.end(
       JSON.stringify({
@@ -57,7 +57,7 @@ module.exports = async function ({
   const url = 'http://127.0.0.1:' + server.address().port + '/v1/chat/completions'
   const appdata = path.join(data, 'test-profile')
   fs.mkdirSync(path.join(appdata, 'CatIdle'), { recursive: true })
-  async function send(stop, turn, reply = 'Synthetic result') {
+  async function send(stop, turn, reply = 'Synthetic result。下一步请检查结果。') {
     // Redirect only the helper's profile, never the installed desktop listener.
     fs.copyFileSync(
       path.join(data, 'listener.json'),
@@ -222,8 +222,8 @@ module.exports = async function ({
       ['two', 'Too many'],
       ['three', 'See you'],
       ['four', '谢谢！'],
-      ['five', 'Synthetic result'],
-      ['five', 'Synthetic result'],
+      ['five', 'Synthetic result。下一步请检查结果。'],
+      ['five', 'Synthetic result。下一步请检查结果。'],
     ]) {
       await send(true, turn, reply)
       await wait(70)
@@ -281,7 +281,7 @@ module.exports = async function ({
     await wait(160)
     assert.equal(calls, 5)
     assert.equal(receipts.at(-1).question, '这次只需要计划吗？')
-    assert.equal(receipts.at(-1).final, 'Synthetic result')
+    assert.equal(receipts.at(-1).final, 'Synthetic result。下一步请检查结果。')
     assert.equal((await ui('window.preferences.memory()')).summaries.at(-1).usedPrompt, true)
     assert.equal((await ui('window.preferences.history()')).rows[0].question, true)
     await click('close')
