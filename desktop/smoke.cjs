@@ -5,6 +5,7 @@ const fs = require('node:fs'),
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 module.exports = async ({
   app,
+  upgrade,
   win,
   mover,
   toTop,
@@ -215,6 +216,20 @@ module.exports = async ({
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
   }
   const dpi = await run('window.devicePixelRatio')
+  if (upgrade) {
+    const checked = await upgrade({
+      companion,
+      win,
+      run,
+      click,
+      noticeText,
+      capture,
+      dpi,
+      restartCompanion,
+    })
+    report.upgrade = checked.result
+    companion = checked.companion
+  }
   if (companion.integration)
     report.edges = await require('./edge-smoke.cjs')({
       win,
@@ -445,6 +460,20 @@ module.exports = async ({
   await wait(180)
   assert.equal((await setup('window.preferences.get()')).persona, persona)
   assert.equal((await setup('window.preferences.get()')).frequency, 'medium')
+  assert.ok(!companion.fixture.prefs.get().llm && !companion.fixture.prefs.get().url)
+  await run("document.getElementById('star').click()")
+  await wait(95)
+  await run("document.querySelector('[data-wheel=hello]').click()")
+  await wait(120)
+  await capture(win, 'daily-' + dpi + '-offline-hello')
+  const local = companion.fixture.history.view().rows
+  assert.equal(local.length, 1)
+  assert.equal(local[0].source, 'wheel')
+  assert.equal(local[0].phase, 'not_called')
+  assert.equal(local[0].display, 'displayed')
+  await click('close')
+  companion.fixture.history.clear()
+  report.offline = { persona: true, frequency: true, requestCount: 0 }
   await shoot(options, 'pet')
   const beforeSample = companion.fixture.recent.view().map((v) => v.at)
   for (const sample of ['idle', 'greeting']) {
