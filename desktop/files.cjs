@@ -5,6 +5,7 @@ module.exports = {
   'desktop/ui/history.mjs': 'text/javascript',
   'desktop/ui/settings.mjs': 'text/javascript',
   'desktop/ui/notice.mjs': 'text/javascript',
+  'desktop/ui/wheel.mjs': 'text/javascript',
   'desktop/ui/index.html': 'text/html',
   'desktop/ui/style.css': 'text/css',
   'desktop/ui/pet.mjs': 'text/javascript',

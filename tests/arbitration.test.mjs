@@ -3,6 +3,56 @@ import assert from 'node:assert/strict'
 import { notices, available } from '../desktop/notices.cjs'
 import { daily } from '../desktop/daily.cjs'
 import { history } from '../desktop/history.cjs'
+import { lines } from '../desktop/lines.cjs'
+test('C1 四种本地互动均不连续重复，段落回看、来源展开、隐藏和撤权只取消不重播', async () => {
+  const choose = lines(() => 0)
+  for (const action of ['hello', 'love', 'bonk', 'bye'])
+    assert.notEqual(choose(action).beats[0].text, choose(action).beats[0].text)
+  const beats = [],
+    cancelled = []
+  const { deck, page, act, stop } = fixture({
+    voice: { onBeat: (b) => beats.push(b), onCancel: (id) => cancelled.push(id) },
+    makeResult: () => ({
+      mode: 'bubble',
+      beats: [
+        { text: '猫'.repeat(70), cue: 'peek' },
+        { text: '第二段 C:/private/demo', cue: 'nod' },
+      ],
+      suggestions: [],
+    }),
+  })
+  await stop('A')
+  const id = page().id
+  act('next')
+  act('back')
+  act('source')
+  act('source')
+  deck.paint()
+  assert.equal(beats.length, 1)
+  while (page().more) act('next')
+  assert.equal(beats.length, 2)
+  assert.deepEqual(
+    beats.map((b) => [b.noticeId, b.index, b.cue]),
+    [
+      [id, 0, 'peek'],
+      [id, 1, 'nod'],
+    ],
+  )
+  assert.doesNotMatch(beats[1].text, /private/)
+  deck.visible(false)
+  deck.visible(true)
+  assert.deepEqual(cancelled, [id])
+  assert.equal(beats.length, 2)
+  deck.clear((root) => root === 'A')
+  assert.equal(page(), null)
+  await stop('B')
+  const other = page().id
+  await stop('B', '2', false)
+  assert.ok(cancelled.includes(other))
+  deck.offer({ kind: 'reminder', id: 'secret', result: line('便签私密正文') })
+  act('close')
+  assert.doesNotMatch(JSON.stringify(beats), /私密/)
+})
 const line = (text) => ({ mode: 'bubble', beats: [{ text, cue: 'nod' }], suggestions: [] })
 const config = () => ({
   projects: [

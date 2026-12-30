@@ -7,6 +7,8 @@ const inbound = [
   'quote',
   'notice',
   'markers',
+  'wheel',
+  'gesture',
   'conflicts',
   'layout',
 ]

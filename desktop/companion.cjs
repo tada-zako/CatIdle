@@ -18,6 +18,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
   let stop,
     settingsWindow,
     active,
+    choosing = false,
     visible = true,
     failed = false,
     lastKey = 0
@@ -84,8 +85,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       const changed = !!active !== !!page
       active = page
       if (!win.isDestroyed()) {
-        if (!page) win.setFocusable(true)
-        else if (!win.isFocused()) win.setFocusable(false)
+        if (!page || !win.isFocused()) win.setFocusable(false)
       }
       send('notice', page)
       shortcuts()
@@ -98,10 +98,11 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     deck,
     secret: prefs.secret,
   })
+  const lines = require('./lines.cjs').lines()
   function shortcuts() {
     const prefix = prefs.get().keys
     const wanted = new Map()
-    if ((!smoke || integration) && visible && prefix && active) {
+    if ((!smoke || integration) && visible && !choosing && prefix && active) {
       const allowed = available(active)
       for (const [key, name] of [
         ['Right', 'next'],
@@ -260,7 +261,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
       return history.view()
     }
     if (op === 'replay') {
-      if (!['chat','done','open','story'].includes(input?.sample)) return
+      if (!['chat', 'done', 'open', 'story'].includes(input?.sample)) return
       if (input.sample !== 'chat' && !visible) show(true)
       return deck.replay(input.sample, {
         predict: input.predict === true,
@@ -411,6 +412,13 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     onReady,
     deck,
     daily,
+    choosing(value) {
+      choosing = value
+      deck.visible(visible && !choosing)
+    },
+    interact(action, id) {
+      daily.dispatch({ id, source: 'wheel', at: Date.now(), action }, lines(action))
+    },
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,
     fixture: smoke ? { prefs, restart, history } : null,
@@ -423,7 +431,7 @@ function companion({ win, data, send, smoke, menuChanged, show }) {
     visible(value) {
       visible = value
       if (!value) daily.cancel((e) => e.source !== 'reminder')
-      deck.visible(value)
+      deck.visible(value && !choosing)
     },
     dispose() {
       stop?.()

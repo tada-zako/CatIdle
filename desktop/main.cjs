@@ -47,6 +47,25 @@ let companion,
   sleeping = false
 // The saved bounds describe the original pet + quote area, independent of notifications.
 let baseBounds, frame
+let wheelId
+function wheel(action = 'close') {
+  if (action === 'open') {
+    if (!ready || !visible || s.pass || s.loop || drag || wheelId) return
+    wheelId = require('node:crypto').randomUUID()
+    companion.choosing(true)
+    send('wheel', wheelId)
+  } else if (wheelId) {
+    const id = wheelId
+    wheelId = null
+    send('wheel', null)
+    companion.choosing(false)
+    if (!visible || s.pass || s.loop || drag) return
+    if (['hello', 'love', 'bonk', 'bye'].includes(action)) {
+      send('gesture', action)
+      companion.interact(action, id)
+    }
+  }
+}
 function petBounds() {
   const { x, y } = win.getBounds()
   // Avoid feeding fractional-DPI rounding back into the stored pet position.
@@ -84,6 +103,7 @@ function pointerPolicy() {
 }
 function show(value) {
   visible = value
+  if (!value) wheel()
   if (value) {
     if (!smoke && ready) win.showInactive()
   } else {
@@ -96,6 +116,7 @@ function show(value) {
 }
 function change(k) {
   s[k] = !s[k]
+  if (s.pass || s.loop) wheel()
   if (s.pass) endDrag()
   if (k === 'top') win.setAlwaysOnTop(s.top)
   if (k === 'loop') sleeping = false
@@ -149,7 +170,11 @@ function refresh() {
     {
       label: '逗逗她',
       enabled: !s.loop && visible,
-      submenu: reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      submenu: [
+        { label: '互动轮盘', enabled: !s.pass, click: () => wheel('open') },
+        divider,
+        ...reactions.map(([label, type]) => ({ label, click: () => send('react', type) })),
+      ],
     },
     {
       label: '桌面与互动',
@@ -291,6 +316,7 @@ async function start() {
     resizable: false,
     maximizable: false,
     fullscreenable: false,
+    focusable: false,
     alwaysOnTop: s.top,
     show: false,
     hasShadow: false,
@@ -342,6 +368,7 @@ async function start() {
       case 'error':
         return fail(String(val))
       case 'lost':
+        wheel()
         endDrag()
         ready = false
         hover = false
@@ -357,11 +384,18 @@ async function start() {
         cursor()
         break
       case 'notice':
-        if (!s.pass && visible && typeof val?.id === 'string')
+        if (!s.pass && visible && !wheelId && typeof val?.id === 'string')
           companion.deck.action(val.action, val.rev, val.id)
         break
       case 'marker':
-        if (!s.pass && visible && typeof val === 'string') companion.deck.openMarker(val)
+        if (!s.pass && visible && !wheelId && typeof val === 'string')
+          companion.deck.openMarker(val)
+        break
+      case 'wheel-open':
+        wheel('open')
+        break
+      case 'wheel':
+        if (wheelId && val?.id === wheelId) wheel(val.action)
         break
       case 'hover':
         hover = !!val
@@ -399,6 +433,7 @@ async function start() {
     }
   })
   win.on('blur', endDrag)
+  win.on('blur', () => wheel())
   const refit = () => {
     if (!win.isDestroyed()) resize(s.height)
   }

@@ -217,11 +217,28 @@ module.exports = async ({
     await wait(75)
     return ignoring()
   }
+  const checkWheel = (h, below = false) =>
+    require('./wheel-smoke.cjs')({
+      win,
+      mover,
+      run,
+      point,
+      click,
+      noticeText,
+      companion,
+      change,
+      capture,
+      dpi,
+      h,
+      menu,
+      below,
+    })
   for (const h of [344, 196]) {
     resize(h)
     await wait(200)
     const dims = await run('testPet.p.canvas.clientHeight')
     const native = mover.bounds()
+    await checkWheel(h)
     companion.deck.replay('story', { predict: true })
     await wait(200)
     await run('testPet.draw()')
@@ -326,6 +343,7 @@ module.exports = async ({
   toTop()
   await wait(160)
   const upper = mover.bounds()
+  await checkWheel(196, true)
   companion.deck.replay('story', { predict: true })
   await wait(200)
   await run('testPet.draw()')

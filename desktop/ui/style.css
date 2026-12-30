@@ -46,6 +46,10 @@ canvas:active {
   opacity: 1;
   transform: none;
 }
+body:has(#notice:not([hidden])) #speech,
+body.choosing #speech {
+  display: none;
+}
 #line {
   position: relative;
   max-width: 290px;
@@ -284,4 +288,96 @@ canvas:active {
   cursor: pointer;
   pointer-events: auto;
 }
-#markers button:hover { background: #ffdfb6 }
+#markers button:hover {
+  background: #ffdfb6;
+}
+.choosing :is(#speech, #notice, #markers) {
+  visibility: hidden;
+}
+#star,
+#wheel button {
+  position: absolute;
+  z-index: 5;
+  background: #fffdf7;
+  border: 1.5px solid #59416f;
+  color: #533971;
+  padding: 0;
+  font:
+    600 12px/17px 'Microsoft YaHei UI',
+    sans-serif;
+  cursor: pointer;
+  box-shadow:
+    0 3px 0 #49315445,
+    inset 0 -3px 0 #ebdfef;
+  touch-action: none;
+}
+#star,
+#wheel #fold {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 21px;
+  line-height: 28px;
+  background: #644892;
+  color: #ffe7a4;
+  border: 2px solid #fff9fa;
+  box-shadow: 0 2px 0 #5338628e;
+}
+#wheel button {
+  translate: -50% -50%;
+  border-radius: 21px;
+  width: 50px;
+  height: 56px;
+  padding-bottom: 3px;
+}
+#wheel .arc {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  left: 50%;
+  translate: -50% 0;
+  border: 3px dashed #fff2cb;
+  border-bottom: none;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  filter: drop-shadow(0 1px 1px #4b2e64);
+}
+#wheel .arc.down {
+  transform: rotate(180deg);
+}
+#wheel svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 1px auto 3px;
+  fill: #ffe5a4;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#wheel [data-wheel='love'] svg {
+  fill: #ffadbf;
+}
+#wheel [data-wheel='bonk'] svg {
+  fill: #d7bef6;
+}
+#wheel [data-wheel='bye'] svg {
+  fill: #b5d3ff;
+}
+#wheel button:hover {
+  background: #fff0cd;
+  border-color: #7b5096;
+}
+#star:hover,
+#wheel #fold:hover {
+  background: #805abb;
+}
+#star:active,
+#wheel button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+#star:focus-visible,
+#wheel button:focus-visible {
+  outline: 2px solid #ffc976;
+}
