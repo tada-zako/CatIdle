@@ -237,5 +237,11 @@ export function mountMemory(api, roots, current, compact) {
   api.onMemory(() => {
     if (!busy) refresh()
   })
+  api.onRecent((recent) => {
+    if (!data) return
+    data.recent = recent
+    if (layer === 'recent' && !editing && !confirm && !busy) render()
+    else summary()
+  })
   return { summary, refresh }
 }

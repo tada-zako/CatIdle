@@ -471,6 +471,10 @@ module.exports = async ({
   assert.equal(local[0].source, 'wheel')
   assert.equal(local[0].phase, 'not_called')
   assert.equal(local[0].display, 'displayed')
+  assert.match(
+    await setup("document.getElementById('memoryInfo').textContent"),
+    new RegExp('本次互动 ' + companion.fixture.recent.view().length + ' '),
+  )
   await click('close')
   companion.fixture.history.clear()
   report.offline = { persona: true, frequency: true, requestCount: 0 }

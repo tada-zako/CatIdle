@@ -92,6 +92,15 @@ test('C5 计划、缺凭据未测试、陈旧的否定和简答', () => {
   )
   assert.match(show(now), /通过/)
   assert.deepEqual(now.suggestions, [])
+  const stale = validate(reply(['A 已通过。', 'B 也通过了。']), true, 'A 已通过测试。')
+  assert.equal(show(stale), 'A 已通过测试。')
+  const wrong = validate(
+    reply(['A 已通过，B 依然没测。'], { text: '请验证 A。', evidence: '上次未验证' }),
+    true,
+    'A 上次未验证，这次明确通过。',
+  )
+  assert.doesNotMatch(show(wrong), /B/)
+  assert.deepEqual(wrong.suggestions, [])
   assert.equal(show(validate(reply(['53。'], null, 'answer'), true, '结果是 42。')), '42。')
   assert.equal(show(validate(reply(['通过。'], null, 'done'), true, '未通过。')), '未通过。')
 })

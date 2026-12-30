@@ -232,6 +232,35 @@ test('C4 回包已重排也保存通过校验的原始顺序，兜底、静默�
   )
   assert.deepEqual(invalid.memory, {})
 })
+test('C4 精简只影响展示，仍保存校验过的全部原段，隐藏段含凭据也不能写入', async (t) => {
+  const { get, cfg, db } = harness(t)
+  const context = get()
+  const run = (lead) =>
+    generate(
+      { ...cfg, detail: 'brief', context, project: A },
+      '导航已修好。预览仍未验证。',
+      new AbortController().signal,
+      () => 'DemoSecret.120',
+      {
+        provider: () => ({ kind: 'open', beats: [{ text: lead }, { text: '预览仍未验证。' }] }),
+      },
+    )
+  const valid = await run('导航已修好！')
+  assert.deepEqual(
+    valid.beats.map((b) => b.text),
+    ['预览仍未验证。'],
+  )
+  assert.equal(valid.corrected, undefined)
+  db.commit(context.ticket, valid)
+  assert.deepEqual(
+    db.view().summaries.map((s) => s.summary),
+    ['导航已修好！\n预览仍未验证。'],
+  )
+  const unsafe = await run('导航已修好！DemoSecret.120')
+  assert.equal(unsafe.memory, undefined)
+  const wrong = await run('预览已通过。')
+  assert.equal(wrong.memory, undefined)
+})
 test('C4 写入失败保留可用口述，损坏不覆盖', (t) => {
   const { config, data, recent } = harness(t)
   const broken = memory({

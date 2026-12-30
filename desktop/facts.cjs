@@ -21,6 +21,7 @@ const next =
 const task =
   /验证|检查|排查|复测|复现|修复|确认|对比|回归|运行|执行|测试|重跑|补充|核对|修正|检查|调试|重试|调整|更新|比较|补齐|校对|构建|打包|重新生成/
 const percent = /\d+(?:\.\d+)?[%％]/g
+const ids = (s) => s.match(/(?<![A-Za-z\d])[A-Z](?![A-Za-z\d])/g) ?? []
 const length = (s) => Array.from(s).length
 const parts = (s) =>
   s
@@ -117,6 +118,7 @@ function reconcile(source, beats, brief) {
     /(?:破事|你小子|小伙子|你这小东西|废物|这能怪谁|小家伙|别浪费时间)/.test(message)
   const numbers = (s) => s.match(/\d+(?:\.\d+)?/g) ?? []
   if (facts.length && numbers(message).some((n) => !numbers(source).includes(n))) conflict = true
+  if (facts.length && ids(message).some((id) => !ids(source).includes(id))) conflict = true
   // 有新状态时逐一比对，不能在复述本轮结论后再夹带旧对象或相反状态
   for (const claim of claims) {
     const status = type(claim)
@@ -168,10 +170,6 @@ function reconcile(source, beats, brief) {
     conflict = true
   }
   if (conflict) return repair(source, brief)
-  if (brief && beats.length > 1) {
-    const important = beats.find((b) => strong(b.text))
-    return [important ?? beats[0]]
-  }
   return beats
 }
 function grounded(source, text, evidence) {
@@ -210,7 +208,7 @@ function grounded(source, text, evidence) {
     )
   )
     return false
-  const ids = (s) => s.match(/(?<![A-Za-z\d])[A-Z](?![A-Za-z\d])/g) ?? []
+  if (/上次|之前|当时|上一轮|此前|过去/.test(clause)) return false
   if (ids(text).some((id) => !ids(clause).includes(id))) return false
   if ((text.match(percent) ?? []).some((s) => !source.includes(s))) return false
   const core = (s) =>

@@ -61,6 +61,10 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     : clipboard
   let suspended = false
   const recent = require('./lines.cjs').moments()
+  function addMoment(type) {
+    if (recent.add(type) && settingsWindow && !settingsWindow.isDestroyed())
+      settingsWindow.webContents.send('recent-changed', recent.view())
+  }
   const memory = require('./memory.cjs').memory({
     data,
     config: prefs.get,
@@ -156,7 +160,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     ready: canShow,
     resume: check,
     menuChanged,
-    completed: () => recent.add('complete'),
+    completed: () => addMoment('complete'),
   })
   function check() {
     if (!canShow()) {
@@ -542,11 +546,9 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       clock.resume()
       check()
     },
-    touch(type) {
-      recent.add(type)
-    },
+    touch: addMoment,
     interact(action, id) {
-      recent.add(action)
+      addMoment(action)
       daily.dispatch(
         { id, source: 'wheel', at: Date.now(), action },
         lines(action, undefined, recent.view()),

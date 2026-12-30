@@ -76,7 +76,7 @@ function exact(source) {
   if (/^(?:结果是\s*)?-?\d+(?:\.\d+)?[。.]?$/.test(source) && source.length <= 30)
     return source.replace(/^结果是\s*/, '')
 }
-function validate(value, predict, source, detail = 'auto') {
+function validate(value, predict, source, detail = 'auto', accept) {
   const { kind, line, suggestion } = value ?? {}
   if (!['answer', 'done', 'open', 'blocked', 'chat'].includes(kind)) invalid()
   const precise = exact(source)
@@ -94,7 +94,10 @@ function validate(value, predict, source, detail = 'auto') {
   })
   const message = beats.map((b) => b.text).join('')
   if (Array.from(message).length > 320) invalid()
-  if (precise) return single(precise)
+  if (precise) {
+    if (raw.length === 1 && raw[0].text === precise) accept?.([precise])
+    return single(precise)
+  }
   if (/特么|他妈|傻逼/.test(message)) invalid()
   if (
     Array.from(source).length <= 6 &&
@@ -105,6 +108,8 @@ function validate(value, predict, source, detail = 'auto') {
   }
   if (/无法解决|没法解决|无解/.test(message) && !/无法解决|没法解决|无解/.test(source)) invalid()
   const checked = reconcile(source, beats, detail === 'brief')
+  // 校验过的模型原文按返回顺序留存，优先讲风险与精简均只作用在展示副本上
+  if (checked === beats) accept?.(raw.map((b) => b.text))
   const warning = checked.findIndex((b) => strong(b.text))
   if (warning > 0 && /全(?:部|都)?(?:通过|过了|完成|搞定)|都好了|收工|没问题/.test(checked[0].text))
     checked.unshift(...checked.splice(warning, 1))
@@ -120,7 +125,11 @@ function validate(value, predict, source, detail = 'auto') {
       text = plain(suggestion.text, 45)
     if (grounded(source, text, evidence)) suggestions.push(text)
   }
-  const result = bubble(checked, suggestions)
+  const shown =
+    detail === 'brief' && checked.length > 1
+      ? [checked.find((b) => strong(b.text)) ?? checked[0]]
+      : checked
+  const result = bubble(shown, suggestions)
   if (checked !== beats) result.corrected = true
   return result
 }
@@ -256,8 +265,11 @@ async function once(config, event, fallback, signal, secret, options, record) {
       ? await provider(config, codex ? data.final : data, limit, secret, track)
       : await chat(config, messages, limit, key, track)
     limit.throwIfAborted()
+    let original
     let result = codex
-      ? validate(value, config.predict, data.final, config.detail)
+      ? validate(value, config.predict, data.final, config.detail, (lines) => {
+          original = lines
+        })
       : dailyResult(value, source)
     if (codex && result.mode === 'bubble') {
       const name = nickname(data.persona)
@@ -281,13 +293,8 @@ async function once(config, event, fallback, signal, secret, options, record) {
       if (config.context?.ticket) {
         const optional = extracted(value, data, key)
         if (!codex) result.memory = optional
-        else if (value.kind !== 'chat' && !result.corrected) {
-          // 记原始段落与顺序，猜测、校正后的本地句子和回退不进入项目总结
-          const raw = (value.beats ?? [{ text: value.line }]).map((b) => b.text)
-          const visible = result.beats.map((b) => b.text).sort()
-          if (raw.length === visible.length && [...raw].sort().every((s, i) => s === visible[i]))
-            result.memory = { ...optional, summary: raw.join('\n'), status: value.kind }
-        }
+        else if (!result.corrected && original?.every((text) => safe(text) === text))
+          result.memory = { ...optional, summary: original.join('\n'), status: value.kind }
       }
     }
     return address(result, data.persona)
