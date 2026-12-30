@@ -57,6 +57,9 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 fs.writeFileSync(
   path.join(root, 'config.toml'),
   `model = "gpt-5"
+cli_auth_credentials_store = "file"
+check_for_update_on_startup = false
+analytics.enabled = false
 model_provider = "fixture"
 [model_providers.fixture]
 name="fixture"
@@ -68,7 +71,30 @@ ${Object.values(dirs)
   .join('\n')}
 `,
 )
-const env = { ...process.env, CODEX_HOME: root, APPDATA: root }
+// 只继承启动本地运行时需要的系统变量，模拟服务不读取真实账号或网络凭据
+const env = {
+  ...Object.fromEntries(
+    [
+      'PATH',
+      'SystemRoot',
+      'WINDIR',
+      'COMSPEC',
+      'PATHEXT',
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramData',
+      'PROCESSOR_ARCHITECTURE',
+    ].map((k) => [k, process.env[k]]),
+  ),
+  CODEX_HOME: root,
+  APPDATA: root,
+  LOCALAPPDATA: root,
+  USERPROFILE: root,
+  HOME: root,
+  TMP: root,
+  TEMP: root,
+  POWERSHELL_TELEMETRY_OPTOUT: '1',
+}
 const data = path.join(root, 'CatIdle')
 fs.mkdirSync(data)
 const projects = [],
@@ -231,6 +257,10 @@ async function matrix(client, cwd, roots, shell = false) {
     assert.equal(e.thread, thread.id)
     assert.equal(e.rootId, expected.id)
     assert.equal(e.text, e.stop && expected.share ? 'Demo OK' : '')
+    assert.equal(
+      e.prompt,
+      !e.stop && expected.share && expected.prompt ? 'Reply Demo OK' : undefined,
+    )
   }
   return thread.id
 }
@@ -334,12 +364,14 @@ try {
     await matrix(c, B, [B])
     await matrix(c, C, [C])
     assert.equal(verified.size, 2)
-    projects[0] = { ...projects[0], unified: true }
+    projects[0] = { ...projects[0], unified: true, prompt: true }
     listenNow()
     await matrix(c, A, [A])
     assert.ok(!fs.existsSync(path.join(B, '.codex/hooks.json')))
     undo()
     assert.ok(!fs.existsSync(file))
+    assert.equal(requests.length, 4)
+    console.log('隔离回环收包', requests.length)
     console.log('H3 OK')
   } else if (process.argv.includes('--stop'))
     await (

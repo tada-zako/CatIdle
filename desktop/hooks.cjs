@@ -2,6 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const net = require('node:net')
 const { randomUUID } = require('node:crypto')
+const { clipped } = require('./privacy.cjs')
 
 function atomic(file, value) {
   const tmp = file + '.' + randomUUID() + '.tmp'
@@ -180,15 +181,24 @@ function eventFor(raw, projects, rootId, globalId) {
     if (!globalId || rootId !== globalId) return
   } else if (project.id !== rootId) return
   const stop = raw.hook_event_name === 'Stop'
+  const message =
+    stop && project.share
+      ? clipped(raw.last_assistant_message, 6000, true, null, raw.truncated === true)
+      : null
+  const question =
+    !stop && project.share && project.prompt
+      ? clipped(raw.prompt, 4000, false, null, raw.promptTruncated === true)
+      : null
   return {
     rootId: project.id,
     thread: raw.session_id,
     turn: raw.turn_id,
     stop,
-    text:
-      stop && project.share && typeof raw.last_assistant_message === 'string'
-        ? raw.last_assistant_message.slice(-6000).trim()
-        : '',
+    text: message?.text?.trim() ?? '',
+    ...(message?.truncated ? { truncated: true } : {}),
+    ...(question?.text.trim()
+      ? { prompt: question.text, promptTruncated: question.truncated }
+      : {}),
   }
 }
 // Only publish a fresh, unpredictable local pipe while a project is listening.
@@ -237,11 +247,12 @@ function listen(data, projects, onEvent, onError, globalId, onProof) {
       atomic(file, {
         key,
         globalId,
-        projects: projects.map(({ id, path, enabled, share, unified }) => ({
+        projects: projects.map(({ id, path, enabled, share, prompt, unified }) => ({
           id,
           path,
           enabled,
           share,
+          prompt: !!(enabled && share && prompt),
           unified,
         })),
       })

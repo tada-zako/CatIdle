@@ -22,12 +22,15 @@ module.exports = async function ({
   const project = path.join(data, 'test project')
   fs.mkdirSync(project)
   let calls = 0
+  const receipts = []
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
     calls++
     assert.equal(req.headers.authorization, 'Bearer fixture')
-    const text = JSON.parse(JSON.parse(body).messages[1].content).final
+    const input = JSON.parse(JSON.parse(body).messages[1].content)
+    receipts.push(input)
+    const text = input.final
     if (text === 'Too many') {
       res.writeHead(429)
       return res.end('SECRET ERROR')
@@ -80,7 +83,7 @@ module.exports = async function ({
         session_id: 'thread-A',
         turn_id: turn,
         hook_event_name: stop ? 'Stop' : 'UserPromptSubmit',
-        prompt: 'private',
+        prompt: '这次只需要计划吗？',
         last_assistant_message: reply,
       }),
     )
@@ -253,10 +256,52 @@ module.exports = async function ({
     assert.equal(await ui("document.querySelector('#model').value"), 'unsaved')
     await ui("document.querySelector('#logging').click()")
     await wait(120)
-    settings.close()
     assert.equal(calls, 4)
     await click('close')
     assert.ok(!globalShortcut.isRegistered('Ctrl+Alt+Right'))
+    assert.ok(receipts.every((r) => !Object.hasOwn(r, 'question')))
+    await ui("document.querySelector('#model').value='demo-small'")
+    await press('nav [data-panel=roots]')
+    await press('#prompt')
+    await press('#apply')
+    assert.equal(prefs.get().projects[0].prompt, true)
+    await ui("document.getElementById('prompt').scrollIntoView({block:'center'})")
+    await ui("document.getElementById('path').textContent='D:/Demo/test project'")
+    await shot('grant')
+    const listener = () => JSON.parse(fs.readFileSync(path.join(data, 'listener.json'), 'utf8')).key
+    const key = listener()
+    await press('nav [data-panel=pet]')
+    await press('#llm')
+    await press('#apply')
+    assert.equal(listener(), key)
+    assert.equal(prefs.get().llm, true)
+    await send(false, 'six')
+    assert.equal(calls, 4)
+    await send(true, 'six')
+    await wait(160)
+    assert.equal(calls, 5)
+    assert.equal(receipts.at(-1).question, '这次只需要计划吗？')
+    assert.equal(receipts.at(-1).final, 'Synthetic result')
+    assert.equal((await ui('window.preferences.memory()')).summaries.at(-1).usedPrompt, true)
+    assert.equal((await ui('window.preferences.history()')).rows[0].question, true)
+    await click('close')
+    await press('nav [data-panel=roots]')
+    await press('#prompt')
+    await press('#apply')
+    assert.equal(prefs.get().projects[0].prompt, false)
+    await send(false, 'seven')
+    await send(true, 'seven')
+    await wait(160)
+    assert.equal(calls, 6)
+    assert.ok(!Object.hasOwn(receipts.at(-1), 'question'))
+    const rowsAfter = (await ui('window.preferences.history()')).rows
+    assert.deepEqual(
+      rowsAfter.map((r) => r.question),
+      [false, true],
+    )
+    assert.doesNotMatch(JSON.stringify(rowsAfter), /只需要计划|Synthetic/)
+    await click('close')
+    settings.close()
   } finally {
     win.hide()
     prefs.detach(prefs.get().projects[0].id)

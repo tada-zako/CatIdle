@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { once } from 'node:events'
 import { setTimeout as wait } from 'node:timers/promises'
 import { history } from '../desktop/history.cjs'
 import { generate } from '../desktop/generate.cjs'
@@ -186,19 +187,12 @@ test('missing CLI stays not_called, without a second provider', async (t) => {
   assert.equal(r.reason, 'cli_error')
 })
 test('discard a real late response after clearing, disabling or revoking a root', async (t) => {
-  let send
-  const server = createServer((req, res) => {
-    req.resume()
-    send = () =>
-      res.end(
-        JSON.stringify({ choices: [{ message: { content: JSON.stringify({ kind: 'chat' }) } }] }),
-      )
-  })
+  const server = createServer()
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   t.after(() => server.close())
   const log = history()
   for (const op of ['clear', 'stop', 'detach']) {
-    send = null
+    const received = once(server, 'request', { signal: AbortSignal.timeout(500) })
     const record = log.begin({ ...config, thread: '1', turn: op })
     const req = generate(
       { ...config, url: 'http://127.0.0.1:' + server.address().port },
@@ -207,13 +201,17 @@ test('discard a real late response after clearing, disabling or revoking a root'
       () => '',
       { record },
     )
-    for (let i = 0; i < 100 && !send; i++) await wait(5)
+    const [request, res] = await received
+    request.resume()
+    assert.equal(request.method, 'POST')
     assert.equal(log.view().rows[0].phase, 'api_started')
     if (op === 'stop') {
       log.set(false)
       log.set(true)
     } else log.clear(op === 'detach' ? project.id : undefined)
-    send()
+    res.end(
+      JSON.stringify({ choices: [{ message: { content: JSON.stringify({ kind: 'chat' }) } }] }),
+    )
     await req
     assert.equal(log.view().rows.length, 0)
   }

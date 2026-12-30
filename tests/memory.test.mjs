@@ -75,6 +75,7 @@ test('C4 两个同名根 31+1 次总结，跨线程重启原文与实际第 32 �
       stop: true,
       text: '原始不保存的工作报告 #' + i,
     }
+    await deck.event({ ...event, stop: false, text: '', prompt: '请报告这一次的结果。' })
     await deck.event(event)
     await deck.event(event)
     assert.match(page.text, /进展/)
@@ -101,6 +102,7 @@ test('C4 两个同名根 31+1 次总结，跨线程重启原文与实际第 32 �
   deck = make(next)
   await send(A.id, 32)
   assert.equal(calls.length, 33)
+  assert.equal(calls.at(-1).question, '请报告这一次的结果。')
   assert.deepEqual(calls.at(-1).summaries, [29, 30, 31].map(summary))
   assert.doesNotMatch(JSON.stringify(calls.at(-1)), /other|D:|Sample|rootId|thread/)
   assert.equal(log.view().rows.at(0).memories, 3)

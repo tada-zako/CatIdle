@@ -46,7 +46,7 @@ const fields = () => ({
   url: $('url').value,
   key: $('key').value,
   forget: keyMode === 'clear',
-  projects: roots.map(({ id, enabled, share }) => ({ id, enabled, share })),
+  projects: roots.map(({ id, enabled, share, prompt }) => ({ id, enabled, share, prompt })),
 })
 function dirty() {
   const v = fields()
@@ -67,7 +67,10 @@ function dirty() {
       'url',
     ].some((k) => v[k] !== saved[k]) ||
     roots.some(
-      (p, i) => p.enabled !== saved.projects[i].enabled || p.share !== saved.projects[i].share,
+      (p, i) =>
+        p.enabled !== saved.projects[i].enabled ||
+        p.share !== saved.projects[i].share ||
+        p.prompt !== saved.projects[i].prompt,
     )
   )
 }
@@ -189,6 +192,11 @@ function list() {
   $('enabled').checked = p.enabled
   const host = saved.url && saved.model && !changed() ? new URL(saved.url).host : ''
   $('share').checked = p.share
+  $('prompt').checked = !!p.prompt
+  $('prompt').disabled = !host || !p.enabled || !p.share
+  $('promptTarget').textContent = host
+    ? '随回复发给 ' + host + '，最多前 4000 字符，可能体现在保存的总结中。'
+    : '需先启用接收并允许发送最终回复。'
   $('share').disabled = !host
   $('configure').hidden = !!host
   $('configure').textContent = changed() ? '请先保存模型服务 ›' : '配置模型服务 ›'
@@ -212,7 +220,12 @@ function load(value, preserve) {
   saved = value
   roots = value.projects.map((p) =>
     preserve && pending.has(p.id)
-      ? { ...p, enabled: pending.get(p.id).enabled, share: pending.get(p.id).share }
+      ? {
+          ...p,
+          enabled: pending.get(p.id).enabled,
+          share: pending.get(p.id).share,
+          prompt: pending.get(p.id).prompt,
+        }
       : { ...p },
   )
   selected = value.selected || current()?.id || roots[0]?.id
@@ -317,13 +330,16 @@ for (const [id, mode] of [
 document.oninput = (e) => {
   if (e.target.closest('#history,#memory')) return
   if (e.target === $('url')) {
-    if (changed()) for (const p of roots) p.share = false
+    if (changed()) for (const p of roots) p.share = p.prompt = false
     if (changed() && saved.url) $('llm').checked = false
     if (changed()) $('todoText').checked = false
     keyMode = 'keep'
     $('key').value = ''
   }
-  if (['enabled', 'share'].includes(e.target.id)) current()[e.target.id] = e.target.checked
+  if (['enabled', 'share', 'prompt'].includes(e.target.id)) {
+    current()[e.target.id] = e.target.checked
+    if (!current().enabled || !current().share) current().prompt = false
+  }
   edited()
 }
 import { mountHistory } from './history.mjs'

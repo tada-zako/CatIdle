@@ -50,7 +50,12 @@ async function run() {
               turn_id: event.turn,
               cwd: raw.cwd,
               hook_event_name: raw.hook_event_name,
-              last_assistant_message: event.text,
+              ...(event.text
+                ? { last_assistant_message: event.text, truncated: event.truncated }
+                : {}),
+              ...(event.prompt
+                ? { prompt: event.prompt, promptTruncated: event.promptTruncated }
+                : {}),
             },
       ),
     ),

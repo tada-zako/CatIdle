@@ -50,6 +50,7 @@ function notices({
   received,
   history,
   memory,
+  questionOptions,
   markers = () => {},
   voice = {},
   canShow = () => true,
@@ -159,6 +160,7 @@ function notices({
     shown = true,
     page
   const latest = new Map()
+  const questions = require('./questions.cjs').questions(questionOptions)
   function schedule() {
     clearTimeout(timer)
     if (
@@ -300,7 +302,8 @@ function notices({
   function invalidate(thread) {
     remove((e) => e.thread === thread, true)
   }
-  async function event({ rootId, thread, turn, stop, text }) {
+  async function event({ rootId, thread, turn, stop, text, prompt, promptTruncated, truncated }) {
+    if (!rootId || !thread || !turn || typeof stop !== 'boolean') return
     const settings = config()
     const project = settings.projects.find((p) => p.id === rootId)
     if (!project?.enabled) return
@@ -319,14 +322,20 @@ function notices({
     const state = latest.get(thread)
     if (
       state.rootId !== rootId ||
-      state.stopped ||
+      (state.stopped && (stop || !questions.waiting(state))) ||
       state.controller.signal.aborted ||
       (!stop && state.prompted)
     )
       return
-    received?.(rootId, stop)
+    if (!state.stopped) received?.(rootId, stop)
     if (!stop) {
       state.prompted = true
+      questions.submit(
+        state,
+        project.share && project.prompt && typeof prompt === 'string' && prompt.trim()
+          ? { question: prompt, questionTruncated: !!promptTruncated }
+          : undefined,
+      )
       return
     }
     state.stopped = true
@@ -336,10 +345,40 @@ function notices({
       record = history?.begin({ thread, turn, project, url, model })
     } catch {}
     state.generating = true
-    const context = project.share ? memory?.snapshot({ source: 'codex', rootId }) : undefined
+    const pending = questions.take(state, !!(project.share && project.prompt && text?.trim()))
+    const answer = pending instanceof Promise ? await pending : pending
+    const latestSettings = config()
+    const live = latestSettings.projects.find((p) => p.id === rootId)
+    if (
+      state.controller.signal.aborted ||
+      latest.get(thread) !== state ||
+      !live?.enabled ||
+      live.share !== project.share ||
+      latestSettings.url !== url ||
+      latestSettings.model !== model
+    ) {
+      state.generating = false
+      record?.('cancelled', 'superseded')
+      return
+    }
+    const question = live.prompt && live.share ? answer?.question : undefined
+    const context = project.share
+      ? memory?.snapshot({ source: 'codex', rootId, question })
+      : undefined
     state.ticket = context?.ticket
     const result = await makeResult(
-      { project, persona, predict, url, model, detail, context },
+      {
+        project,
+        persona,
+        predict,
+        url,
+        model,
+        detail,
+        context,
+        question,
+        questionTruncated: answer?.questionTruncated,
+        truncated,
+      },
       project.share ? text : '',
       state.controller.signal,
       record,
