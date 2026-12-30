@@ -28,7 +28,9 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     if (settingsWindow && !settingsWindow.isDestroyed())
       settingsWindow.webContents.send('history-changed')
   })
-  const home = process.env.CODEX_HOME || path.join(require('node:os').homedir(), '.codex')
+  const home = smoke
+    ? path.join(data, 'test-home')
+    : process.env.CODEX_HOME || path.join(require('node:os').homedir(), '.codex')
   const proof = new Map()
   const statuses = new Map()
   const statusesForView = () =>
@@ -116,6 +118,17 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     secret: prefs.secret,
     context: memory.snapshot,
     remember: (_event, cfg, result) => memory.commit(cfg.context.ticket, result),
+  })
+  let mockServer
+  const guard = require('./quota.cjs').quota({
+    data,
+    deck,
+    // 隔离冒烟仅允许启动本地替身，未装入替身时也不能连接个人账号
+    start: smoke ? () => mockServer() : undefined,
+    notify(state) {
+      if (settingsWindow && !settingsWindow.isDestroyed())
+        settingsWindow.webContents.send('quota-changed', state)
+    },
   })
   const lines = require('./lines.cjs').lines()
   const allowed = (source) =>
@@ -256,6 +269,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
         report(p.id, { generation: 'idle' })
     }
     prior = next
+    guard.set(next.quota)
     clock.sync()
     shortcuts()
     if (!reroute) return
@@ -285,6 +299,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   restart()
   function onReady() {
     tasks.start()
+    guard.start()
     if (!smoke) clock.start()
   }
   const icon = require('./icon.cjs')(16)
@@ -292,6 +307,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   function view() {
     return {
       ...prefs.view(),
+      quotaState: guard.view(),
       home,
       globalStatus: prefs.get().global ? inspect(prefs.get().global) : null,
       icon: [...icon],
@@ -307,6 +323,10 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     )
       return
     if (op === 'get') return view()
+    if (op === 'refreshQuota') {
+      guard.refresh()
+      return guard.view()
+    }
     if (op === 'memory') return memory.view()
     if (op === 'manageMemory') {
       if (busy) return { problem: '请等设置保存完成。' }
@@ -506,6 +526,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     check,
     suspend() {
       suspended = true
+      guard.suspend()
       clock.suspend()
       tasks.suspend()
       daily.cancel((e) => e.source !== 'reminder')
@@ -514,6 +535,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     resume() {
       suspended = false
       tasks.start()
+      guard.start()
       deck.visible(visible && !choosing && !paused)
       clock.resume()
       check()
@@ -530,7 +552,21 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     },
     hasNotice: () => !!active,
     integration: integration ? { prefs, restart, copied: () => copied } : null,
-    fixture: smoke ? { prefs, restart, history, recent, clock, automatic, memory } : null,
+    fixture: smoke
+      ? {
+          prefs,
+          restart,
+          history,
+          recent,
+          clock,
+          automatic,
+          memory,
+          guard,
+          quotaServer(start) {
+            mockServer = start
+          },
+        }
+      : null,
     focus() {
       if (active && visible) {
         win.setFocusable(true)
@@ -546,6 +582,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     dispose() {
       stop?.()
       visible = false
+      guard.dispose()
       clock.dispose()
       tasks.dispose()
       daily.cancel()

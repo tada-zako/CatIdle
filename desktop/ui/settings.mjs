@@ -35,6 +35,7 @@ const changed = () => address() !== saved.url
 const fields = () => ({
   llm: $('llm').checked,
   todoText: $('todoText').checked,
+  quota: $('quota').checked,
   frequency: $('frequency').value,
   detail: $('detail').value,
   greet: $('greet').checked,
@@ -56,6 +57,7 @@ function dirty() {
     v.forget ||
     [
       'frequency',
+      'quota',
       'llm',
       'detail',
       'greet',
@@ -78,7 +80,44 @@ function hint(message, error = false) {
   output.textContent = message
   output.classList.toggle('warn', error)
 }
+let quotaState
+function renderQuota(state) {
+  quotaState = state
+  if (!saved || !state) return
+  const { enabled, busy: reading, remaining, valid, reason, at, reset, warning } = state
+  const switching = $('quota').checked !== enabled
+  $('guardHint').textContent = switching
+    ? enabled
+      ? '保存后停止查询和提醒。'
+      : '保存后每 5 分钟读取一次，无需接入项目或调用模型。'
+    : enabled
+      ? '来自 Codex App Server，每 5 分钟刷新一次。'
+      : '保存后只读查询，无需接入项目或调用模型。'
+  $('guard').hidden = !enabled
+  $('refreshQuota').disabled = switching || !enabled || reading
+  $('refreshQuota').textContent = reading ? '刷新中…' : '刷新'
+  if (!enabled) return
+  const value = Number.isFinite(remaining) ? Number(remaining.toFixed(2)) + '%' : ''
+  const date = (t) => new Date(t).toLocaleString('zh-CN', { hour12: false })
+  $('remaining').textContent = valid
+    ? '本周剩余 ' + value
+    : !reason && reading
+      ? '正在读取周额度…'
+      : '周额度暂不可用'
+  $('guard').classList.toggle('low', valid && remaining <= 30)
+  $('meter').hidden = !valid
+  $('meter').value = valid ? remaining : 0
+  $('quotaReason').textContent = reason
+  $('quotaTime').textContent =
+    at == null ? '暂无成功读数' : '上次刷新　' + date(at) + (valid ? '' : ' · 当时剩余 ' + value)
+  $('quotaReset').textContent = '下次重置　' + (reset == null ? '未知' : date(reset))
+  $('quotaWarning').textContent =
+    warning || (valid && reset == null ? '缺少重置时间，仅本次连接内去重。' : '')
+}
+api.onQuota(renderQuota)
+$('refreshQuota').onclick = () => api.refreshQuota()
 function sync() {
+  renderQuota(quotaState)
   const configured = saved.url && saved.model && !changed()
   $('frequencyHint').textContent = {
     high: '每 8～15 分钟有 65% 机会',
@@ -218,6 +257,7 @@ function list() {
 function load(value, preserve) {
   const pending = new Map(roots.map((p) => [p.id, p]))
   saved = value
+  quotaState = value.quotaState
   roots = value.projects.map((p) =>
     preserve && pending.has(p.id)
       ? {
@@ -233,7 +273,8 @@ function load(value, preserve) {
   for (const s of value.statuses) statuses.set(s.rootId, s)
   if (!preserve) {
     for (const k of ['url', 'keys', 'model', 'detail', 'frequency']) $(k).value = value[k]
-    for (const k of ['auto', 'predict', 'greet', 'llm', 'todoText']) $(k).checked = value[k]
+    for (const k of ['auto', 'predict', 'greet', 'llm', 'todoText', 'quota'])
+      $(k).checked = value[k]
     $('persona').value = value.persona
     keyMode = 'keep'
     $('key').value = ''

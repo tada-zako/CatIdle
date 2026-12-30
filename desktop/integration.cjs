@@ -17,6 +17,8 @@ module.exports = async function ({
   restart,
   open,
   copied,
+  fixture,
+  capture,
 }) {
   const data = path.dirname(config)
   const project = path.join(data, 'test project')
@@ -300,8 +302,22 @@ module.exports = async function ({
       [false, true],
     )
     assert.doesNotMatch(JSON.stringify(rowsAfter), /只需要计划|Synthetic/)
-    await click('close')
+    const quota = await require('./quota-smoke.cjs')({
+      win,
+      fixture,
+      ui,
+      run,
+      noticeText,
+      press,
+      click,
+      shot,
+      capture,
+      data,
+      foreground,
+    })
+    assert.equal(calls, 6)
     settings.close()
+    return { quota, calls }
   } finally {
     win.hide()
     prefs.detach(prefs.get().projects[0].id)

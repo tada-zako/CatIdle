@@ -99,6 +99,22 @@
         <p id="replayed" role="status"></p>
       </section>
       <section id="roots" hidden>
+        <label class="row" id="guardSwitch">
+          <span>周额度提醒<small>本机 Codex 账号 · 剩余不超过 30% 时每周提醒一次</small></span>
+          <input id="quota" type="checkbox" />
+        </label>
+        <small id="guardHint">保存后只读查询，无需接入项目或调用模型。</small>
+        <div id="guard" class="pocket" hidden>
+          <div class="group">
+            <strong id="remaining" role="status"></strong>
+            <button id="refreshQuota">刷新</button>
+          </div>
+          <progress id="meter" max="100" value="0" aria-label="周剩余额度"></progress>
+          <small id="quotaReason" class="warn"></small>
+          <small id="quotaTime"></small>
+          <small id="quotaReset"></small>
+          <small id="quotaWarning" class="warn"></small>
+        </div>
         <div class="group">
           <h2>工作目录</h2>
           <button id="attach">＋ 添加</button>

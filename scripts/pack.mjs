@@ -59,6 +59,7 @@ for (const f of [
     'smoke.cjs',
     'wheel-smoke.cjs',
     'todos-smoke.cjs',
+    'quota-smoke.cjs',
     'integration.cjs',
     'quotes.txt',
   ].map((x) => 'desktop/' + x),

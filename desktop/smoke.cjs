@@ -590,16 +590,20 @@ module.exports = async ({
   restart()
   report.companion = { demo: true, passThrough: true, settings: true, encryption: true }
   if (companion.integration) {
-    await require('./integration.cjs')({
+    const integration = await require('./integration.cjs')({
       win,
       config,
       click,
       run,
       noticeText,
       open: companion.open,
+      fixture: companion.fixture,
+      capture: (w, name) => capture(w, 'daily-' + dpi + '-' + name),
       ...companion.integration,
     })
     report.companion.integration = true
+    report.companion.gatewayCalls = integration.calls
+    report.quota = integration.quota
   }
   console.log(report.companion)
   resize(440)

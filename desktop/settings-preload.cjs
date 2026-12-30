@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 const request = (op, value) => ipcRenderer.invoke('preferences', op, value)
 contextBridge.exposeInMainWorld('preferences', {
   get: () => request('get'),
+  refreshQuota: () => request('refreshQuota'),
+  onQuota: (fn) => ipcRenderer.on('quota-changed', (_event, value) => fn(value)),
   apply: (value) => request('apply', value),
   install: () => request('install'),
   uninstall: () => request('uninstall'),

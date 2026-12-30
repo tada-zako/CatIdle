@@ -384,6 +384,36 @@ footer {
 .pocket button {
   background: #fff;
 }
+#guardSwitch {
+  border: 0;
+  padding: 0;
+}
+#guardHint {
+  margin: 3px 0 18px;
+}
+#guardHint:has(+ #guard:not([hidden])) {
+  margin-bottom: 0;
+}
+#guard {
+  margin-bottom: 22px;
+  font-variant-numeric: tabular-nums;
+}
+#remaining {
+  font-size: 17px;
+}
+#meter {
+  display: block;
+  accent-color: var(--iris);
+  width: 100%;
+  height: 10px;
+  margin: 8px 0;
+}
+#guard.low #meter {
+  accent-color: var(--berry);
+}
+#guard.low #remaining {
+  color: var(--berry);
+}
 #memoryInfo,
 #lastSummary {
   overflow-wrap: anywhere;
