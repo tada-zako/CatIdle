@@ -190,10 +190,10 @@ module.exports = async function ({
     assert.ok((await ui('window.preferences.memory()')).recent.length > 0)
     await shot('profile')
     const todos = fs.readFileSync(path.join(data, 'todos.json'), 'utf8')
-    // 近期事件不再作为长期记忆的子页显示，原有清除隔离性仍通过同一接口核对
-    await ui(
-      "window.preferences.memory().then(m=>window.preferences.manageMemory({op:'clear',layer:'recent',version:m.revision}))",
-    )
+    await press('#openRecent')
+    await shot('recent')
+    await press('#forgetLayer')
+    await press('#confirmMemory')
     assert.equal((await ui('window.preferences.memory()')).recent.length, 0)
     assert.equal(fs.readFileSync(path.join(data, 'todos.json'), 'utf8'), todos)
     assert.equal((await ui('window.preferences.history()')).rows.length, 1)

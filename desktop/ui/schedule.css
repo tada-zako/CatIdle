@@ -7,6 +7,7 @@
   z-index: 3;
   max-height: calc(100vh - 134px);
   overflow: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   padding: 11px 13px 12px;
   border-radius: 17px;

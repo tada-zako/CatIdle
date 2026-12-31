@@ -120,7 +120,15 @@
         <small id="personaHelp"
           >日常与 Codex 口述共用。详略偏好也可写在这里，离线时使用预设台词。</small
         >
-        <button class="row jump" id="openMemory">
+        <button class="row jump" id="openRecent" data-layer="recent">
+          <span>短期记忆<small>本次运行中的轻点、拖动和轮盘互动</small></span
+          ><span id="recentInfo"></span>
+        </button>
+        <button class="row jump" id="openSummaries" data-layer="summaries">
+          <span>项目记忆<small>按工作目录查看项目总结</small></span
+          ><span id="summariesInfo"></span>
+        </button>
+        <button class="row jump" id="openMemory" data-layer="notes">
           <span>长期记忆<small>补充、修正或忘记通用偏好</small></span
           ><span id="memoryInfo"></span>
         </button>
@@ -130,14 +138,11 @@
         <div class="pair">
           <h2 id="memoryName"></h2>
           <div class="actions">
-            <button id="forgetLayer" class="danger">清空</button>
-            <button id="addMemory" class="link">添加记忆</button>
+            <button id="forgetLayer" class="danger" hidden>清空</button>
+            <button id="addMemory" class="link" hidden>添加记忆</button>
           </div>
         </div>
-        <div id="layers" class="choices" role="group" aria-label="项目记忆">
-          <button data-layer="summaries">项目总结</button>
-          <button data-layer="notes">长期记忆</button>
-        </div>
+        <select id="memoryScope" aria-label="工作目录" hidden></select>
         <small id="memoryRule"></small>
         <div id="memoryError" class="warn" role="alert"></div>
         <button class="link" id="reloadMemory" hidden>恢复文件后重新载入</button>
@@ -205,7 +210,7 @@
         </details>
         <details id="retired" hidden>
           <summary>
-            已移除目录的记忆<svg viewBox="0 0 24 24"><use href="#down" /></svg>
+            已移除目录的总结<svg viewBox="0 0 24 24"><use href="#down" /></svg>
           </summary>
           <small>这些记录只在本机留存，重新添加目录也不会恢复引用。</small>
           <div id="retiredList"></div>
@@ -284,9 +289,9 @@
           autocomplete="off"
           placeholder="可选，使用系统加密保存"
         />
-        <details>
-          <summary>
-            发送范围与脱敏<svg viewBox="0 0 24 24"><use href="#down" /></svg>
+        <details id="privacy">
+          <summary title="发送范围与脱敏">
+            <span aria-hidden="true">⚠︎</span>发送范围与脱敏<svg viewBox="0 0 24 24"><use href="#down" /></svg>
           </summary>
           <p>
             陪伴模式和项目独立授权。日常互动可能发送人设、近期动作和相关记忆。到期提醒会发送时间、重要程度和数量，正文需要单独开启。

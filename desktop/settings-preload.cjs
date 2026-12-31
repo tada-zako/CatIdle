@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('preferences', {
   memory: () => request('memory'),
   manageMemory: (input) => request('manageMemory', input),
   onMemory: (fn) => ipcRenderer.on('memory-changed', () => fn()),
+  onRecent: (fn) => ipcRenderer.on('recent-changed', (_event, recent) => fn(recent)),
   clearHistory: () => request('clearHistory'),
   logging: (value) => request('logging', value),
   onHistory: (fn) => ipcRenderer.on('history-changed', () => fn()),

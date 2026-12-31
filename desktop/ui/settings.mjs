@@ -49,15 +49,15 @@ function decide(title, info, accept, action) {
   $('decisionText').textContent = title
   $('decisionInfo').textContent = info
   $('proceed').textContent = accept
-  modal.returnValue = ''
-  modal.onclose = () => {
-    modal.onclose = null
-    if (modal.returnValue === 'ok') action()
+  // 确认时立即执行一次，不依赖隐藏窗口下一帧才分发的 close 事件
+  $('proceed').onclick = () => {
+    if (!modal.open) return
+    modal.close()
+    action()
   }
   modal.showModal()
 }
 $('cancelDecision').onclick = () => $('decision').close()
-$('proceed').onclick = () => $('decision').close('ok')
 
 const labels = {
   stale: '安装位置已变',
@@ -220,20 +220,6 @@ function renderQuota(state) {
 }
 api.onQuota(renderQuota)
 $('refreshQuota').onclick = () => api.refreshQuota()
-// 只在保存时授权切换目标，输入地址的过程中不撤销权限或丢弃密钥草稿
-function movingNotice(destination) {
-  if (saved.url === destination.url || !destination.url) return ''
-  const items = []
-  if (saved.hasKey && keyMode === 'keep') items.push('已保存的 API 密钥')
-  if ($('llm').checked) items.push('陪伴 LLM 模式')
-  if ($('todoText').checked) items.push('到期便签正文')
-  const shared = roots.filter((r) => r.share)
-  const prompts = shared.filter((r) => r.prompt)
-  if (shared.length) items.push(shared.length + ' 个项目的最终回复')
-  if (prompts.length) items.push(prompts.length + ' 个项目的本轮提问')
-  if (!items.length) return ''
-  return '保存后将沿用' + items.join('、') + '。后续获准的请求将发往\n' + destination.url
-}
 function serviceProblem({ url, problem }) {
   if (problem) return problem
   if (keyMode === 'replace' && !$('key').value.trim()) return '请输入新密钥，或取消替换'
@@ -266,8 +252,8 @@ function sync() {
     (!$('persona').value.trim() ? '请填写人设' : n > 2000 ? '超过上限 · ' : '') +
     (n ? ' ' + n + ' / 2000' : '')
   const problem = serviceProblem(destination)
-  $('changed').textContent = problem || movingNotice(destination)
-  $('changed').hidden = !$('changed').textContent
+  $('changed').textContent = problem
+  $('changed').hidden = !problem
   $('apply').disabled = busy || saved.invalid || invalid || !!problem || !dirty()
   const keep = saved.hasKey && keyMode === 'keep'
   $('keyActions').hidden = !saved.hasKey
@@ -497,10 +483,7 @@ $('detach').onclick = () => {
 }
 $('apply').onclick = () => {
   if (sync() || $('apply').disabled) return
-  const input = fields()
-  const message = movingNotice(service())
-  if (message) decide('确认模型服务的接收方', message, '确认并保存', () => run('apply', input))
-  else run('apply', input)
+  run('apply', fields())
 }
 function edited() {
   const problem = sync()

@@ -6,6 +6,7 @@
 }
 
 :root {
+  contain: paint;
   color-scheme: dark;
   --surface: #282730;
   --inset: #12111b70;
@@ -242,9 +243,10 @@ header button {
 }
 .list {
   overflow: auto;
+  scrollbar-gutter: stable;
   min-height: 0;
   flex: 1;
-  margin-inline: -7px;
+  margin-inline: -7px -17px;
   padding-inline: 7px;
   scrollbar-width: thin;
   scrollbar-color: #ffffff23 transparent;

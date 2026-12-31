@@ -8,7 +8,7 @@ const {
 } = require('electron')
 const path = require('node:path')
 const { preferences } = require('./preferences.cjs')
-const { panelOptions } = require('./window.cjs')
+const { panelOptions, shapePanel } = require('./window.cjs')
 const { notices, available } = require('./notices.cjs')
 const { checkTrust } = require('./trust.cjs')
 const { listen, inspect } = require('./hooks.cjs')
@@ -62,7 +62,10 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     : clipboard
   let suspended = false
   const recent = require('./lines.cjs').moments()
-  const addMoment = (type) => recent.add(type)
+  function addMoment(type) {
+    if (recent.add(type) && settingsWindow && !settingsWindow.isDestroyed())
+      settingsWindow.webContents.send('recent-changed', recent.view())
+  }
   const memory = require('./memory.cjs').memory({
     data,
     config: prefs.get,
@@ -469,7 +472,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       ...panelOptions(),
       title: 'CatIdle · 设置',
       width: 490,
-      height: 620,
+      height: 560,
       minWidth: 414,
       minHeight: 488,
       webPreferences: {
@@ -481,6 +484,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       },
     })
     const w = settingsWindow
+    shapePanel(w)
     w.setMenu(null)
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     w.webContents.on('will-navigate', (e) => e.preventDefault())

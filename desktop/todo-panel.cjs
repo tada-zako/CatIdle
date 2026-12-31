@@ -3,7 +3,7 @@ const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const { todoStore, dueAt } = require('./todos.cjs')
 const { reminders } = require('./reminders.cjs')
-const { panelOptions } = require('./window.cjs')
+const { panelOptions, shapePanel } = require('./window.cjs')
 
 function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuChanged, badge }) {
   let panel,
@@ -104,6 +104,7 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
       },
     })
     const w = panel
+    shapePanel(w)
     w.setMenu(null)
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     w.webContents.on('will-navigate', (event) => event.preventDefault())
