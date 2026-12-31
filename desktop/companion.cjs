@@ -484,7 +484,6 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       },
     })
     const w = settingsWindow
-    shapePanel(w)
     w.setMenu(null)
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     w.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -493,6 +492,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       check()
     })
     await w.loadURL('catidle://pet/desktop/ui/settings.html')
+    if (!w.isDestroyed()) await shapePanel(w)
     if (!smoke && !w.isDestroyed()) w.show()
     return w
   }

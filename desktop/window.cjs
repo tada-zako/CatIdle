@@ -97,12 +97,12 @@ function panelOptions() {
     show: false,
     autoHideMenuBar: true,
     backgroundColor: acrylic ? '#00000000' : '#282730',
-    // 系统会在整个窗口上铺毛玻璃，不能在内容区外预留透明的缩放边框
-    ...(acrylic ? { backgroundMaterial: 'acrylic', thickFrame: false } : {}),
+    // 整个窗口都是内容区，透明角和模糊背景分别由上下两层合成
+    ...(acrylic ? { transparent: true, thickFrame: false, roundedCorners: false } : {}),
   }
 }
 
-function glassFrame(user, hwnd) {
+async function glassFrame(win, user, hwnd) {
   // 保留 Windows 拖边缩放，Electron 仍将整个窗口作为内容区
   const get = user.func('long __stdcall GetWindowLongW(uintptr_t, int)')
   const set = user.func('long __stdcall SetWindowLongW(uintptr_t, int, long)')
@@ -122,16 +122,81 @@ function glassFrame(user, hwnd) {
     if (set(hwnd, GWL_STYLE, style | WS_THICKFRAME)) refresh(hwnd, 0, 0, 0, 0, 0, flags)
   }
 
-  // 让 DWM 对内容、遮罩、材质一次性裁圆，避免两种圆角之间露出底层
+  const { app, nativeTheme, screen } = require('electron')
   const attribute = require('koffi')
     .load('dwmapi.dll')
     .func('long __stdcall DwmSetWindowAttribute(uintptr_t, unsigned int, void *, unsigned int)')
+  const setDwm = (key, value) => attribute(hwnd, key, new Uint32Array([value]), 4) >= 0
+  const DWMWA_NCRENDERING_POLICY = 2
+  const DWMWA_USE_HOSTBACKDROPBRUSH = 17
   const DWMWA_WINDOW_CORNER_PREFERENCE = 33
   const DWMWA_BORDER_COLOR = 34
-  const DWMWCP_ROUND = 2
-  const DWMWA_COLOR_NONE = 0xfffffffe
-  attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, new Uint32Array([DWMWCP_ROUND]), 4)
-  attribute(hwnd, DWMWA_BORDER_COLOR, new Uint32Array([DWMWA_COLOR_NONE]), 4)
+  const radius = 22
+  let layer, css, lastSize
+  function dispose() {
+    win.off('resize', resize)
+    win.off('restore', resize)
+    win.off('moved', resize)
+    layer?.dispose()
+    layer = undefined
+  }
+  function fallback() {
+    dispose()
+    if (win.isDestroyed()) return
+    if (css) win.webContents.removeInsertedCSS(css).catch(() => {})
+    setDwm(DWMWA_USE_HOSTBACKDROPBRUSH, 0)
+    setDwm(DWMWA_NCRENDERING_POLICY, 0)
+    win.setBackgroundMaterial('acrylic')
+    setDwm(DWMWA_WINDOW_CORNER_PREFERENCE, 2)
+    setDwm(DWMWA_BORDER_COLOR, 0xfffffffe)
+  }
+  const client = new Int32Array(4)
+  const getClient = user.func('int __stdcall GetClientRect(uintptr_t, void *)')
+  function resize() {
+    if (!layer || win.isDestroyed() || win.isMinimized()) return
+    if (!getClient(hwnd, client)) return fallback()
+    if (!client[2] || !client[3]) return
+    const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
+    const size = [client[2], client[3], scale].join(':')
+    if (size === lastSize) return
+    try {
+      layer.resize(client[2], client[3], radius * scale)
+      lastSize = size
+    } catch (error) {
+      if (process.argv.includes('--pet-smoke')) console.warn(error)
+      fallback()
+    }
+  }
+  if (
+    !app.isHardwareAccelerationEnabled() ||
+    nativeTheme.shouldUseHighContrastColors ||
+    nativeTheme.prefersReducedTransparency
+  )
+    return fallback()
+  try {
+    // 关闭整窗阴影，避免圆角外露出矩形阴影的四个尖角
+    if (
+      !setDwm(DWMWA_WINDOW_CORNER_PREFERENCE, 1) ||
+      !setDwm(DWMWA_NCRENDERING_POLICY, 1) ||
+      !setDwm(DWMWA_USE_HOSTBACKDROPBRUSH, 1)
+    )
+      return fallback()
+    layer = require('./glass.cjs').createBackdrop(hwnd)
+    win.once('closed', dispose)
+    resize()
+    if (!layer) return
+    css = await win.webContents.insertCSS(
+      `:root { --panel-radius: ${radius}px; --panel-edge: #ffffff15; }`,
+    )
+    if (win.isDestroyed()) return
+    win.on('resize', resize)
+    win.on('restore', resize)
+    win.on('moved', resize)
+    resize()
+  } catch (error) {
+    if (process.argv.includes('--pet-smoke')) console.warn(error)
+    fallback()
+  }
 }
 
 function shapePanel(win) {
@@ -140,7 +205,7 @@ function shapePanel(win) {
   const user = koffi.load('user32.dll')
   const handle = win.getNativeWindowHandle()
   const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE()
-  if (acrylic) return glassFrame(user, hwnd)
+  if (acrylic) return glassFrame(win, user, hwnd)
 
   // 旧系统使用不透明底色，仍按内容区裁切窗口
   const gdi = koffi.load('gdi32.dll')

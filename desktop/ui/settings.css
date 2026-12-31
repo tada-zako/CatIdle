@@ -25,8 +25,10 @@ body {
   display: grid;
   grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   padding: 22px 25px 18px;
-  /* 窗口统一裁圆，底色铺满到系统边界 */
-  border: 1px solid transparent;
+  /* 只在原生模糊层可单独裁切时使用同一半径 */
+  border-radius: var(--panel-radius, 0);
+  border: 1px solid var(--panel-edge, transparent);
+  border-top-color: transparent;
   box-shadow: inset 0 1px #eeeaff22;
   background: rgb(41 40 51 / 89%);
   color: var(--text);
@@ -699,6 +701,7 @@ dialog {
   color: var(--text);
 }
 dialog::backdrop {
+  border-radius: var(--panel-radius, 0);
   background: #0d0d10b3;
 }
 dialog p {

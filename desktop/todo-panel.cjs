@@ -104,7 +104,6 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
       },
     })
     const w = panel
-    shapePanel(w)
     w.setMenu(null)
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     w.webContents.on('will-navigate', (event) => event.preventDefault())
@@ -115,6 +114,7 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     })
     w.on('minimize', resume)
     await w.loadURL('catidle://pet/desktop/ui/todos.html')
+    if (!w.isDestroyed()) await shapePanel(w)
     if (!w.isDestroyed()) {
       if (!smoke) w.show()
       w.webContents.send('todos-open')

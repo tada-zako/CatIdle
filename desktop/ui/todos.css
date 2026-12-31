@@ -39,8 +39,10 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0.02em;
   background: rgb(41 40 51 / 89%);
-  /* 窗口统一裁圆，底色铺满到系统边界 */
-  border: 1px solid transparent;
+  /* 只在原生模糊层可单独裁切时使用同一半径 */
+  border-radius: var(--panel-radius, 0);
+  border: 1px solid var(--panel-edge, transparent);
+  border-top-color: transparent;
   box-shadow: inset 0 1px 0 #eeeaff22;
   overflow: hidden;
 }
