@@ -3,7 +3,6 @@ const dialog = document.querySelector('dialog')
 const narrow = matchMedia('(max-width: 819px)')
 const pressed = (el, on) => el.setAttribute('aria-pressed', on)
 const still = () => document.body.classList.contains('still')
-const experimenting = () => document.body.classList.contains('trial')
 const svgNS = 'http://www.w3.org/2000/svg'
 
 function sizeIcon(svg) {
@@ -66,6 +65,7 @@ function reveal(el) {
   else el.scrollIntoView({ block: 'center', behavior })
 }
 function panel(id) {
+  schedule.close()
   $('window').hidden = !id
   $('notes').hidden = id !== 'notes'
   $('settings').hidden = id !== 'settings'
@@ -78,10 +78,8 @@ $('dismiss').onclick = () => panel(null)
 $('showNotes').onclick = () => panel($('notes').hidden ? 'notes' : null)
 $('showSettings').onclick = () => panel($('settings').hidden ? 'settings' : null)
 
-const menuButtons = document.querySelectorAll('[data-menu]')
 const orbit = $('orbit')
 const speech = $('speech')
-let layout = 'fan'
 let speechTimer, pages, pageIndex
 
 function quiet() {
@@ -90,25 +88,20 @@ function quiet() {
   pressed($('bubble'), false)
 }
 
-function wheel(open, nextLayout = layout) {
-  layout = nextLayout
-  orbit.dataset.layout = layout
+function wheel(open) {
   orbit.inert = !open
   orbit.hidden = !open
   $('open').setAttribute('aria-expanded', open)
   $('open').title = open ? '收起轮盘' : '展开轮盘'
-  for (const b of menuButtons) pressed(b, open && layout === b.dataset.menu)
+  pressed($('wheel'), open)
   if (open) {
     quiet()
     reveal($('pet'))
   }
 }
-for (const b of menuButtons) {
-  b.onclick = () => wheel(orbit.hidden || layout !== b.dataset.menu, b.dataset.menu)
-}
-$('open').onclick = () => wheel(orbit.hidden)
+$('wheel').onclick = $('open').onclick = () => wheel(orbit.hidden)
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || dialog.open || e.isComposing) return
+  if (e.key !== 'Escape' || dialog.open || e.isComposing || e.defaultPrevented) return
   if (!orbit.hidden) {
     if (orbit.contains(document.activeElement)) $('open').focus()
     wheel(false)
@@ -157,26 +150,7 @@ $('bubble').onclick = () => {
 }
 let previous,
   knocks = 0
-// 对比时只切换样式，保留草稿、对白页码和同一份模型
-if (
-  document.body.hasAttribute('data-comparison') ||
-  new URLSearchParams(location.search).has('experiment')
-) {
-  document.title = 'CatIdle · 第二版与实验版'
-  $('compare').hidden = false
-  document.querySelector('[data-menu="stack"]').hidden = true
-  $('menuHelp').textContent =
-    '顶部切换第二版和实验版。点右耳旁的星星开合扇形轮盘，悬停查看动作名。试试勾掉一条便签，或换到夜景桌面观察面板的透光。'
-  function compare(trial) {
-    document.body.classList.toggle('trial', trial)
-    pressed($('baseline'), !trial)
-    pressed($('trial'), trial)
-  }
-  $('baseline').onclick = () => compare(false)
-  $('trial').onclick = () => compare(true)
-  compare(true)
-  wheel(true)
-} else say(whisper, null, false)
+wheel(true)
 $('actor').onclick = () => {
   previous = 'touch'
   say('嘘，有颗小星星\n掉在我头发里了。')
@@ -199,7 +173,7 @@ function choose(action) {
   say(replies[action], action)
 }
 
-// 右耳旁的入口是两种布局共同的原点，扇形从 11 点到 3 点
+// 以右耳旁的星钮为圆心，只有图形跟随开合动画
 const actions = { hello: '你好', love: '示爱', todos: '便签', bonk: '敲头', bye: '拜拜' }
 for (const [i, action] of Object.keys(actions).entries()) {
   const b = document.createElement('button')
@@ -214,22 +188,12 @@ for (const [i, action] of Object.keys(actions).entries()) {
   orbit.append(b)
 }
 
-const today = new Date()
-const tomorrow = new Date(today)
-tomorrow.setDate(today.getDate() + 1)
-const dateKey = (date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((v) => String(v).padStart(2, '0'))
-    .join('-')
-$('today').dateTime = dateKey(today)
-const weekday = today.toLocaleDateString('zh-CN', { weekday: 'short' })
-$('today').textContent = `${today.getMonth() + 1} 月 ${today.getDate()} 日　${weekday}`
 function due(date, time) {
-  const day = date === dateKey(today) ? '今天' : date === dateKey(tomorrow) ? '明天' : date
+  const day = date === relativeDay(0) ? '今天' : date === relativeDay(1) ? '明天' : date
   return time ? day + ' ' + time : day
 }
 const items = [
-  { text: '给窗台的薄荷浇水', date: dateKey(tomorrow), time: '09:30', star: true },
+  { text: '给窗台的薄荷浇水', date: relativeDay(1), time: '09:30', star: true },
   { text: '把今晚的月亮画下来' },
   { text: '睡前读两页书' },
   { text: '和猫猫说晚安', done: true },
@@ -241,6 +205,47 @@ function peek() {
   cat.classList.add('peek')
   snooze = setTimeout(() => cat.classList.remove('peek'), 1350)
 }
+const noteButton = orbit.querySelector('[data-action="todos"]')
+function syncCounts() {
+  const pending = items.filter((item) => !item.done)
+  const count = pending.length
+  $('left').textContent = count
+  $('count').textContent = items.length - count
+  $('empty').hidden = count > 0
+  $('noHistory').hidden = count < items.length
+  // 日期按本地日历判断，预约提醒按实际时刻判断
+  const soon = pending.some(
+    ({ date, time }) =>
+      date &&
+      (time ? new Date(date + 'T' + time).getTime() <= Date.now() + 86400000 : date <= relativeDay(0)),
+  )
+  if (count) noteButton.dataset.badge = soon ? 'due' : 'pending'
+  else delete noteButton.dataset.badge
+  noteButton.setAttribute('aria-label', '便签，' + count + ' 条待办' + (soon ? '，有临期或逾期事项' : ''))
+}
+
+function selectList(done) {
+  for (const [name, selected] of [
+    ['pending', !done],
+    ['done', done],
+  ]) {
+    const tab = $(name + 'Tab')
+    tab.setAttribute('aria-selected', selected)
+    tab.tabIndex = selected ? 0 : -1
+    $(name + 'List').hidden = !selected
+  }
+  if ($('active').querySelector('.completed')) drawList()
+}
+$('pendingTab').onclick = () => selectList(false)
+$('doneTab').onclick = () => selectList(true)
+document.querySelector('.note-tabs').onkeydown = (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const done = e.key === 'End' || (e.key !== 'Home' && e.target === $('pendingTab'))
+  selectList(done)
+  $(done ? 'doneTab' : 'pendingTab').focus()
+}
+
 function drawList(added) {
   $('active').replaceChildren()
   $('done').replaceChildren()
@@ -296,8 +301,6 @@ function drawList(added) {
       if (!still()) {
         check.animate([{ scale: 0.78 }, { scale: 1.17 }, { scale: 1 }], { duration: 230 })
         peek()
-      }
-      if (experimenting() && !still()) {
         // 划线回弹后再合起整行，多行便签按实测高度收起
         const fold = row.animate(
           [
@@ -312,25 +315,40 @@ function drawList(added) {
           row.hidden = true
           if (!$('active').querySelector('.completed:not([hidden])')) drawList()
         }
-      } else setTimeout(() => drawList(), still() ? 0 : 270)
+      } else drawList()
     }
     $(item.done ? 'done' : 'active').append(row)
   }
-  $('left').textContent = $('active').childElementCount
-  $('empty').hidden = !!$('active').childElementCount
-  $('count').textContent = $('done').childElementCount
-  $('archive').hidden = !$('done').childElementCount
+  syncCounts()
 }
-drawList()
-function dates(show) {
-  $('when').hidden = !show
-  $('schedule').setAttribute('aria-expanded', show)
-  $('schedule').classList.toggle('set', !!($('date').value || $('time').value))
+function showSchedule({ date, time }) {
+  const text = date ? due(date, time) : ''
+  $('stamp').hidden = !date
+  $('stamp').textContent = text ? (time ? '提醒  ' : '日期  ') + text : ''
+  $('stamp').toggleAttribute('data-alarm', !!time)
+  $('schedule').classList.toggle('set', !!date)
+  $('schedule').toggleAttribute('data-alarm', !!time)
+  $('schedule').title = text || '日期与提醒'
+  $('schedule').setAttribute('aria-label', '日期与提醒 ' + text)
+  $('feedback').textContent = ''
 }
-$('schedule').onclick = () => dates($('when').hidden)
+const schedule = mountSchedule($('schedule'), showSchedule)
+function refreshToday() {
+  const now = new Date()
+  if ($('today').dateTime === dateKey(now)) return syncCounts()
+  $('today').dateTime = dateKey(now)
+  $('today').textContent =
+    `${now.getMonth() + 1} 月 ${now.getDate()} 日　${now.toLocaleDateString('zh-CN', { weekday: 'short' })}`
+  showSchedule(schedule.get())
+  drawList()
+}
+refreshToday()
+setInterval(refreshToday, 60000)
+window.addEventListener('focus', refreshToday)
+
 $('important').onclick = () =>
   pressed($('important'), $('important').getAttribute('aria-pressed') !== 'true')
-$('composer').oninput = () => {
+$('text').oninput = () => {
   const length = Array.from($('text').value).length
   $('feedback').textContent = length > 180 ? length + ' / 200' : ''
 }
@@ -339,15 +357,14 @@ $('text').onkeydown = (e) => {
 }
 $('composer').onsubmit = (event) => {
   event.preventDefault()
-  const text = $('text').value.trim(),
-    date = $('date').value,
-    time = $('time').value
+  const text = $('text').value.trim()
+  const { date, time } = schedule.get()
   if (!text || Array.from(text).length > 200) {
     $('feedback').textContent = '写下 1 到 200 个字吧。'
     return
   }
   if (time && (!date || new Date(date + 'T' + time) <= new Date())) {
-    dates(true)
+    $('schedule').click()
     $('feedback').textContent = '提醒要选未来的日期和时间。'
     return
   }
@@ -355,8 +372,8 @@ $('composer').onsubmit = (event) => {
   items.unshift(note)
   $('composer').reset()
   pressed($('important'), false)
-  dates(false)
-  $('feedback').textContent = ''
+  schedule.set()
+  selectList(false)
   drawList(note)
   document.querySelector('.list').scrollTop = 0
   $('text').focus()
