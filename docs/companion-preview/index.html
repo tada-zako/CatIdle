@@ -159,14 +159,16 @@
                 <div class="pair"><label for="voice">猫猫人设</label><small id="letters"></small></div>
                 <textarea rows="3" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙的时候陪我发会儿呆。讲代码时先说结果，细节留到我问起再说。</textarea>
                 <small>日常对白与 Codex 口述共用。想听多细，也可以写在这里。</small>
-                <button class="row jump" data-memory="long"><span>长期记忆<small>可以补充、修正或忘记偏好</small></span><span></span></button>
+                <button class="row jump" data-memory="recent" data-layer="recent"><span>短期记忆<small>本次运行中的轻点、拖动和轮盘互动</small></span><span id="recentInfo"></span></button>
+                <button class="row jump" data-memory="summary" data-layer="summaries"><span>项目记忆<small>按工作目录查看项目总结</small></span><span id="summariesInfo"></span></button>
+                <button class="row jump" data-memory="long" data-layer="notes"><span>长期记忆<small>补充、修正或忘记通用偏好</small></span><span id="memoryInfo"></span></button>
               </div>
               <div id="memoryPage" hidden>
                 <button class="return" id="leaveMemory">人设与记忆</button>
                 <div class="pair"><h2 id="memoryName"></h2><div class="actions">
                   <button id="clearLong" hidden>清空</button><button class="link" id="memoryAction"></button>
                 </div></div>
-                <div class="choices" id="scope" role="group" aria-label="记忆范围"></div>
+                <label id="scope" hidden><select id="memoryScope" aria-label="工作目录"></select><svg><use href="#down"/></svg></label>
                 <small id="memoryHint"></small>
                 <div id="memoryRows"></div>
                 <div id="editMemory" hidden>
@@ -221,11 +223,14 @@
                 </label>
                 <small>完整的 Chat Completions 地址，支持 HTTPS 和本机 HTTP</small>
                 <label class="field">模型名称<input id="modelId" maxlength="150" value="cat-mini" autocomplete="off" spellcheck="false"></label>
-                <small id="serviceNotice" hidden></small>
                 <div class="row">
                   <span>API 密钥<small id="keyState">已设置示例密钥</small></span>
                   <div class="actions"><button id="replaceKey">替换</button><button id="clearKey">清除</button></div>
                 </div>
+                <details id="sharing">
+                  <summary><span aria-hidden="true">⚠︎</span> 发送范围与脱敏<svg><use href="#down"/></svg></summary>
+                  <small>陪伴和各项目分别授权。桌面端发送前会遮盖已配置的密钥、常见鉴权串和系统路径，仍可能漏掉其他敏感信息。此预览不会发送数据。</small>
+                </details>
                 <div class="pair heading-row"><h2>请求记录</h2><button class="link" id="openLog">查看全部</button></div>
                 <div id="recentLog"></div>
               </div>

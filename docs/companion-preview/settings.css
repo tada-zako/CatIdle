@@ -1,6 +1,6 @@
 /* 设置沿用便签的中心线，给长标题和服务地址留出空间 */
 #window:has(#settings:not([hidden])) {
-  height: clamp(468px, 80svh - 24px, 584px);
+  height: clamp(468px, 80svh - 24px, 560px);
 }
 @media (min-width: 820px) {
   main:has(#settings:not([hidden])) { padding-block: 8px; }
@@ -9,7 +9,7 @@
   #window:has(#settings:not([hidden])) { width: 460px; margin-inline: -30px; }
 }
 @media (max-width: 819px) {
-  #window:has(#settings:not([hidden])) { width: min(460px, 100%); height: 584px; }
+  #window:has(#settings:not([hidden])) { width: min(460px, 100%); height: 560px; }
 }
 #window #settings { padding-bottom: 18px; }
 #settings .heading { margin-bottom: 13px; }
@@ -45,7 +45,7 @@
 #settings h2, #settings .pair label[for=voice] { font-size: 15px; letter-spacing: .035em; font-weight: 550; }
 #settings small { display: block; font-size: 12px; color: #aca8b4; line-height: 1.55; overflow-wrap: anywhere; }
 .row, .pair, .save { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.row { min-height: 64px; padding: 10px 0; }
+.row { min-height: 60px; padding: 8px 0; }
 .row small, #rootPath { margin-top: 4px; }
 .row > span:first-child, .field, .frequency { font-weight: 500; }
 .row small, .field input { font-weight: 400; }
@@ -130,7 +130,7 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
 .heading-row .link { margin-right: -6px; }
 .compact { min-height: 39px; padding-block: 7px; }
 #projectLog::after { display: none; }
-#personaHome [data-memory] { margin-top: 20px; }
+#personaHome small + [data-memory] { margin-top: 12px; }
 
 #settings textarea, .field input {
   display: block;
@@ -150,13 +150,15 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
 #memoryRows p { white-space: pre-wrap; overflow-wrap: anywhere; }
 #memoryRows .actions { justify-content: flex-start; margin: 2px 0 0 -6px; }
 #memoryRows button { font-size: 12px; }
-#scope { flex-wrap: wrap; gap: 2px; }
+#scope { display: block; position: relative; }
+#memoryRows .moment { display: flex; align-items: center; gap: 15px; }
+#memoryRows .moment time { color: var(--dim); font-variant-numeric: tabular-nums; margin-left: auto; }
 #memoryHint { margin: 6px 0 3px; }
 #editMemory { margin: 12px 0 4px; }
 #memoryPage:has(#editMemory:not([hidden])) :is(#memoryRows,#memoryAction,#clearLong) { display: none; }
 #memoryAction:disabled, #saveMemory:disabled { opacity: .5; }
 
-.quota { padding: 9px 15px 7px; margin-top: 5px; background: var(--inset); border-radius: 13px; }
+.quota { padding: 6px 15px 4px; margin-top: 5px; background: var(--inset); border-radius: 13px; }
 .quota .pair { font-size: 13px; flex-wrap: wrap; gap: 2px; }
 #settings #limit { color: var(--rose); font-size: 14px; font-variant-numeric: tabular-nums; }
 #threshold {
@@ -172,8 +174,8 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
   appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--rose);
 }
 #threshold::-moz-range-thumb { width: 13px; height: 13px; border: none; background: var(--rose); }
-#codex .row:not(.compact) { min-height: 56px; padding-block: 6px; }
-#codex .heading-row { margin-top: 15px; }
+#codex .row:not(.compact) { min-height: 53px; padding-block: 5px; }
+#codex .heading-row { margin-top: 12px; }
 .folder { gap: 12px; }
 .folder svg { --icon: 20px; color: var(--sub); }
 .folder .access { text-align: right; line-height: 1.6; }
@@ -189,14 +191,17 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
 .field { display: block; margin-bottom: 4px; }
 .field input { font-size: 13px; }
 #serviceHome .field + small + .field { margin-top: 19px; }
-#settings #serviceNotice { color: var(--rose); margin-block: 6px; }
+#sharing summary { font-size: 12px; font-weight: 400; color: var(--dim); }
+#sharing summary svg { --icon: 13px; }
+#sharing small { margin: 2px 0 8px; }
+#sharing + .heading-row { margin-top: 10px; }
 .event { padding: 10px 0; }
 .event small { margin-top: 1px; }
 .event .pair { min-height: 25px; font-size: 13px; }
 .event .pair span + span { color: var(--sub); font-size: 12px; }
 #filters { display: flex; gap: 6px; margin: 12px 0; }
 #filters label { position: relative; min-width: 0; flex: 1; }
-#filters select {
+#filters select, #memoryScope {
   font: inherit;
   font-size: 12px;
   width: 100%;
@@ -209,8 +214,9 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
   background: var(--inset);
   text-overflow: ellipsis;
 }
-#filters option { background: var(--surface); }
-#filters svg { position: absolute; right: 7px; top: 10px; --icon: 13px; color: var(--sub); }
+#memoryScope { font-size: 13px; padding-right: 26px; }
+#filters option, #memoryScope option { background: var(--surface); }
+#filters svg, #scope svg { position: absolute; right: 7px; top: 10px; --icon: 13px; color: var(--sub); }
 #settings .save { padding-top: 14px; }
 #apply { flex: none; padding: 7px 15px; font-size: 13px; border-radius: 11px; background: #e4abb924; color: var(--rose); }
 #apply:hover:not(:disabled) { background: #e4abb935; }
@@ -221,7 +227,6 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
   #window #settings { padding-top: 18px; padding-bottom: 14px; }
   #settings .heading, .menus { margin-bottom: 6px; }
   .row { min-height: 58px; padding-block: 7px; }
-  #codex .row:not(.compact) { min-height: 53px; padding-block: 5px; }
   #codex .heading-row { margin-top: 10px; }
   .quota { padding-block: 5px; }
 }
