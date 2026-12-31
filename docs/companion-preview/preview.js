@@ -247,6 +247,11 @@ document.querySelector('.note-tabs').onkeydown = (e) => {
 }
 
 function drawList(added) {
+  // 只还原仍留在清单内的焦点，划线期间切到其他控件时不打断操作
+  const focused = document.activeElement
+  const list = focused.closest('.list')
+  const rows = () => [...list.querySelectorAll('li:not(:has(.check:disabled))')]
+  const index = list ? rows().indexOf(focused.closest('li')) : -1
   $('active').replaceChildren()
   $('done').replaceChildren()
   for (const item of items) {
@@ -295,6 +300,11 @@ function drawList(added) {
       }
       previous = 'done'
       item.done = true
+      if (document.activeElement === check) {
+        const buttons = [...$('active').querySelectorAll('.check:enabled')]
+        const i = buttons.indexOf(check)
+        ;(buttons[i + 1] || buttons[i - 1] || $('pendingTab')).focus()
+      }
       row.classList.add('completed')
       check.setAttribute('aria-checked', 'true')
       check.disabled = true
@@ -320,6 +330,12 @@ function drawList(added) {
     $(item.done ? 'done' : 'active').append(row)
   }
   syncCounts()
+  if (index >= 0) {
+    const remaining = rows()
+    const row = remaining[Math.min(index, remaining.length - 1)]
+    const fallback = $(list.getAttribute('aria-labelledby'))
+    ;(row?.querySelector(focused.classList.contains('pin') ? '.pin' : '.check') || fallback).focus()
+  }
 }
 function showSchedule({ date, time }) {
   const text = date ? due(date, time) : ''

@@ -192,7 +192,9 @@ function mountSchedule(trigger, onChange) {
   }
   confirm.onclick = () => {
     update()
-    if (!confirm.disabled) set({ date: selected, time: readTime() })
+    if (confirm.disabled) return
+    set({ date: selected, time: readTime() })
+    trigger.closest('form').querySelector('#text').focus({ preventScroll: true })
   }
   trigger.onclick = () => {
     if (!popup.hidden) return close()
