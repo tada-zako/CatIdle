@@ -1,6 +1,6 @@
 # CatIdle · 维护交接
 
-**当前基线为 Windows x64 v0.7.0。** 日用候选版的持续执行已结束。下一轮讨论桌宠 UI/UX，尚未确定改版范围。没有正在执行的开发计划。
+**当前基线为 Windows x64 v0.7.0。** 日用候选版的持续执行已结束。界面讨论已确定冷紫灰毛玻璃、灰粉选中态、琥珀提醒和右耳旁扇形轮盘。[交互预览](companion-preview/README.md)正在试用便签月历、清单切换、轮盘角标和四页设置。具体交互仍待确认，尚未移植到桌面端。
 
 [桌宠指南](desktop.zh-CN.md) · [交互约定](companion.md) · [开发与复测](development.md) · [版本说明](release.md) · [历史档案](archive/README.md)
 

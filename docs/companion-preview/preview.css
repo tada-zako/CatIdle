@@ -280,64 +280,6 @@ details[open] summary svg { transform: rotate(0); }
 .awake, .peek .asleep { display: none; }
 .peek .awake { display: block; }
 
-#sample { color: var(--rose); font-size: 12px; gap: 4px; --icon: 13px; padding: 3px 5px; }
-#sample svg { align-self: center; }
-#window #settings { padding-bottom: 18px; }
-#settings .heading { gap: 9px; margin-bottom: 18px; }
-.options small { display: block; font-size: 12px; line-height: 18px; }
-textarea {
-  display: block;
-  resize: none;
-  width: 100%;
-  margin: 9px 0 6px;
-  min-height: 72px;
-  border-radius: 12px;
-  padding: 10px 13px;
-  line-height: 1.7;
-  background: var(--inset);
-  border: 1px solid transparent;
-  outline: none;
-}
-textarea:focus { border-color: #e4abb95e; }
-.row, .save { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
-.row { padding: 14px 0; }
-#freq { padding: 3px; background: var(--inset); border-radius: 10px; display: flex; }
-#freq button { color: var(--sub); font-size: 13px; padding: 4px 10px; border-radius: 8px; }
-#freq [aria-pressed=true] { color: var(--text); background: #3e3c41; }
-#pace { margin-top: -8px; }
-#greet {
-  cursor: pointer;
-  appearance: none;
-  margin: 0;
-  width: 37px;
-  height: 21px;
-  padding: 3px;
-  background: #504e55;
-  border-radius: 14px;
-  transition: background-color .18s;
-}
-#greet::after {
-  content: "";
-  display: block;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--text);
-  transition: transform .26s var(--spring);
-}
-#greet:checked { background: var(--rose); }
-#greet:checked::after { transform: translateX(16px); background: var(--surface); }
-.options summary { padding: 10px 0; }
-.options summary svg { margin-left: auto; color: var(--dim); }
-.options summary span { margin-left: auto; color: var(--dim); font-size: 12px; }
-.options summary span + svg { margin-left: 4px; }
-.options summary:hover { color: var(--rose); }
-.options p { font-size: 13px; line-height: 1.75; color: var(--sub); margin-bottom: 12px; }
-.save { padding-top: 14px; }
-#apply { padding: 7px 15px; border-radius: 11px; background: #e4abb924; color: var(--rose); }
-#apply:hover:not(:disabled) { background: #e4abb935; }
-#apply:disabled { background: var(--tint); color: var(--dim); }
-
 /* 星钮始终以角色画布为基准，切换布局和翻页均不改画布位置 */
 #pet {
   --width: clamp(270px, 36svh, 318px);
@@ -529,7 +471,6 @@ li.new { animation: settle .2s var(--out); }
   .utilities { gap: 0; }
   .swatches { margin-right: 4px; }
   .brand img + img { width: 76px; }
-  #freq button { padding-inline: 6px; }
   footer { position: sticky; bottom: 0; z-index: 4; }
   nav button { padding-inline: 10px; gap: 5px; }
   nav > span { margin-inline: 2px; }

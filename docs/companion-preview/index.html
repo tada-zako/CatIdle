@@ -7,13 +7,16 @@
     <link rel="stylesheet" href="preview.css">
     <link rel="stylesheet" href="interactions.css">
     <link rel="stylesheet" href="schedule.css">
+    <link rel="stylesheet" href="settings.css">
     <script defer src="schedule.js"></script>
     <script defer src="preview.js"></script>
+    <script defer src="settings.js"></script>
     <script defer src="actor.js"></script>
   </head>
   <body>
     <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
+        <g id="folder"><path d="M3 7V5.5A1.5 1.5 0 0 1 4.5 4H9l3 3h7.5A1.5 1.5 0 0 1 21 8.5V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></g>
         <g id="star"><path d="M12 2c1.6 6.8 3.2 8.4 10 10-6.8 1.6-8.4 3.2-10 10-1.6-6.8-3.2-8.4-10-10 6.8-1.6 8.4-3.2 10-10Z"/></g>
         <g id="play"><path d="M7 5.9a1 1 0 0 1 1.5-.9l10.2 6.1a1 1 0 0 1 0 1.8L8.5 19a1 1 0 0 1-1.5-.9Z"/></g>
         <g id="pause"><path d="M8 5v14m8-14v14" stroke-width="2.6"/></g>
@@ -98,36 +101,154 @@
           </svg>
         </section>
 
-        <section id="settings" aria-label="陪伴设置" hidden>
-          <div class="heading">
-            <h1>陪伴设置</h1>
-            <button id="sample" title="播放固定示例，不受人设影响"><svg><use href="#play"/></svg>试播问候</button>
+        <section id="settings" aria-label="设置" hidden>
+          <div class="heading"><h1>设置</h1></div>
+          <div class="menus" role="tablist" aria-label="设置分类">
+            <button id="dailyMenu" role="tab" aria-controls="daily" aria-selected="true">陪伴</button>
+            <button id="personaMenu" role="tab" aria-controls="persona" aria-selected="false" tabindex="-1">人设与记忆</button>
+            <button id="codexMenu" role="tab" aria-controls="codex" aria-selected="false" tabindex="-1">Codex 接入</button>
+            <button id="serviceMenu" role="tab" aria-controls="service" aria-selected="false" tabindex="-1">模型服务</button>
           </div>
           <div class="options">
-            <label for="voice">想让我怎么说话？</label>
-            <textarea rows="2" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙了一天的时候，就陪我一起发会儿呆。</textarea>
-            <small>日常与 Codex 共用，离线时使用预设台词。</small>
-            <div class="row">
-              <span>主动搭话</span>
-              <div id="freq" role="group" aria-label="主动搭话">
-                <button aria-pressed="false">关</button>
-                <button aria-pressed="true">偶尔</button>
-                <button aria-pressed="false">适中</button>
-                <button aria-pressed="false">常常</button>
+            <div id="daily" role="tabpanel" aria-labelledby="dailyMenu">
+              <div id="dailyHome">
+                <label class="row">
+                  <span>陪伴 LLM 模式<small id="dailyHint"></small></span>
+                  <input type="checkbox" id="llm" checked>
+                </label>
+                <button class="link" id="goService" hidden>去配置模型服务</button>
+                <label class="row">
+                  <span>发送到期便签正文<small id="todoHint"></small></span>
+                  <input type="checkbox" id="todoText">
+                </label>
+                <div class="row frequency">
+                  <span>主动搭话</span>
+                  <div class="choices" id="freq" role="group" aria-label="主动搭话频率">
+                    <button aria-pressed="false">关</button>
+                    <button aria-pressed="true">偶尔</button>
+                    <button aria-pressed="false">适中</button>
+                    <button aria-pressed="false">常常</button>
+                  </div>
+                  <small id="pace" aria-live="polite"></small>
+                </div>
+                <label class="row">
+                  <span>猜下一句<small>下一步明确时，给一条建议</small></span>
+                  <input type="checkbox" id="suggest" checked>
+                </label>
+                <label class="row">
+                  <span>自动翻页<small>长对白自动往下读，悬停暂停</small></span>
+                  <input type="checkbox" id="autoRead">
+                </label>
+                <button class="row jump" id="openKeys">后台快捷键<span>关闭</span></button>
+              </div>
+              <div id="keysPage" hidden>
+                <button class="return" data-back="daily">陪伴</button>
+                <h2>后台快捷键</h2>
+                <div class="choices" id="keys" role="group" aria-label="快捷键前缀">
+                  <button aria-pressed="true">关闭</button>
+                  <button aria-pressed="false">Ctrl+Alt</button>
+                  <button aria-pressed="false">Ctrl+Shift</button>
+                  <button aria-pressed="false">Alt+Shift</button>
+                </div>
+                <div id="keyList"></div>
+                <small>聚焦气泡后也可按 Tab 采纳。预览不会注册系统快捷键。</small>
               </div>
             </div>
-            <small id="pace" aria-live="polite"></small>
-            <label class="row" for="greet">每日问候 <input type="checkbox" id="greet" checked></label>
-            <details>
-              <summary>记忆 <svg><use href="#down"/></svg></summary>
-              <p>最近的互动只在本次运行中保留。项目总结按目录分开，长期偏好可以随时修正。</p>
-            </details>
-            <details>
-              <summary>模型与项目权限 <span>仅本地</span><svg><use href="#down"/></svg></summary>
-              <p>陪伴生成和到期便签正文发送已关闭。Codex 按项目单独授权，周额度查询只读。此处只展示布局。</p>
-            </details>
+            <div id="persona" role="tabpanel" aria-labelledby="personaMenu" hidden>
+              <div id="personaHome">
+                <div class="pair"><label for="voice">猫猫人设</label><small id="letters"></small></div>
+                <textarea rows="3" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙的时候陪我发会儿呆。讲代码时先说结果，细节留到我问起再说。</textarea>
+                <small>日常对白与 Codex 口述共用。想听多细，也可以写在这里。</small>
+                <div class="caption">记忆</div>
+                <button class="row jump" data-memory="recent"><span>近期互动<small>只在本次运行中保留</small></span><span></span></button>
+                <button class="row jump" data-memory="summary"><span>项目总结<small>按工作目录分开，带上最近 3 次总结</small></span><span></span></button>
+                <button class="row jump" data-memory="long"><span>长期记忆<small>可以补充、修正或忘记偏好</small></span><span></span></button>
+              </div>
+              <div id="memoryPage" hidden>
+                <button class="return" id="leaveMemory">人设与记忆</button>
+                <div class="pair"><h2 id="memoryName"></h2><div class="actions">
+                  <button id="clearLong" hidden>清空</button><button class="link" id="memoryAction"></button>
+                </div></div>
+                <div class="choices" id="scope" role="group" aria-label="记忆范围"></div>
+                <small id="memoryHint"></small>
+                <div id="memoryRows"></div>
+                <div id="editMemory" hidden>
+                  <textarea rows="3" id="memoryText" maxlength="500" placeholder="写下想让我记住的事…" aria-label="记忆内容"></textarea>
+                  <div class="actions"><button id="cancelMemory">取消</button><button class="link" id="saveMemory">记住</button></div>
+                </div>
+              </div>
+            </div>
+            <div id="codex" role="tabpanel" aria-labelledby="codexMenu" hidden>
+              <div id="codexHome">
+                <label class="row">
+                  <span>周额度提醒<small>只读查询，与工作目录和模型服务无关</small></span>
+                  <input type="checkbox" id="guard" checked>
+                </label>
+                <div class="quota">
+                  <div class="pair">
+                    <label for="threshold">剩余 <output id="limit" for="threshold"></output> 时提醒</label>
+                    <small>本周剩余 62% · 示例</small>
+                  </div>
+                  <input id="threshold" type="range" min="5" max="95" step="5" value="30">
+                </div>
+                <div class="pair heading-row">
+                  <h2>工作目录</h2>
+                  <button class="link" id="addProject"><svg><use href="#plus"/></svg>添加目录</button>
+                </div>
+                <div id="roots"></div>
+                <small id="emptyRoots" hidden>添加一个示例目录，在一轮结束时收到消息。</small>
+                <details id="globalAccess">
+                  <summary>统一接入<svg><use href="#down"/></svg></summary>
+                  <label class="row"><span>为已添加的目录统一接入<small id="unifiedHint"></small></span><input id="unified" type="checkbox"></label>
+                </details>
+              </div>
+              <div id="projectPage" hidden>
+                <button class="return" data-back="codex">全部工作目录</button>
+                <h2 id="rootName"></h2><small id="rootPath"></small>
+                <label class="row"><span>接收轮次<small>在一轮结束时提醒我</small></span><input type="checkbox" id="receive"></label>
+                <label class="row"><span>允许发送最终回复<small id="target"></small></span><input type="checkbox" id="share"></label>
+                <label class="row"><span>同时发送本轮提问<small id="promptHint"></small></span><input type="checkbox" id="includePrompt"></label>
+                <button class="row jump compact" id="projectMemory">查看项目记忆</button>
+                <button class="row jump compact" id="projectLog">查看此项目记录</button>
+                <details id="diagnostics">
+                  <summary>接入与诊断<svg><use href="#down"/></svg></summary>
+                  <small id="diagnosis"></small>
+                  <div class="actions"><button id="changeAccess"></button><button class="link" id="detach">撤销接入</button></div>
+                </details>
+              </div>
+            </div>
+            <div id="service" role="tabpanel" aria-labelledby="serviceMenu" hidden>
+              <div id="serviceHome">
+                <label class="field">服务地址
+                  <input id="endpoint" spellcheck="false" autocomplete="off" value="https://api.example.com/v1/chat/completions">
+                </label>
+                <small>完整的 Chat Completions 地址，支持 HTTPS 和本机 HTTP</small>
+                <label class="field">模型名称<input id="modelId" maxlength="150" value="cat-mini" autocomplete="off" spellcheck="false"></label>
+                <small id="serviceNotice" hidden></small>
+                <div class="row">
+                  <span>API 密钥<small id="keyState">已设置示例密钥</small></span>
+                  <div class="actions"><button id="replaceKey">替换</button><button id="clearKey">清除</button></div>
+                </div>
+                <div class="pair heading-row"><h2>请求记录</h2><button class="link" id="openLog">查看全部</button></div>
+                <div id="recentLog"></div>
+              </div>
+              <div id="logPage" hidden>
+                <button class="return" id="leaveLog">模型服务</button>
+                <h2>请求记录</h2>
+                <label class="row">
+                  <span>记录调用情况<small>保留本次运行最近 100 条，不保存正文。关闭即清空。</small></span>
+                  <input type="checkbox" id="logging" checked>
+                </label>
+                <div id="filters">
+                  <label><span class="sr">按项目筛选</span><select id="byProject"></select><svg><use href="#down"/></svg></label>
+                  <label><span class="sr">按来源筛选</span><select id="bySource"></select><svg><use href="#down"/></svg></label>
+                  <label><span class="sr">按状态筛选</span><select id="byStatus"></select><svg><use href="#down"/></svg></label>
+                </div>
+                <div id="logRows"></div>
+              </div>
+            </div>
           </div>
-          <div class="save"><output id="state">仅本次预览有效</output><button class="primary" id="apply" disabled>保存设置</button></div>
+          <div class="save"><output id="state">仅在本页预览，刷新后重置</output><button id="apply" disabled>保存设置</button></div>
         </section>
       </div>
 
@@ -170,6 +291,10 @@
       <p id="mode"></p>
       <small>角色原案 <a href="https://space.bilibili.com/4168597">ZipZipPipe</a> · 参考图 <a href="https://x.com/shino_ojisan/status/2135037455304982661">SHINO</a> · CatIdle 非商用二创</small>
       <details><summary>模型与运行时许可</summary><pre><a href="../../assets/models/README.md">角色与素材使用说明</a> · <a href="../../THIRD_PARTY_NOTICES.md">第三方声明</a></pre></details>
+    </dialog>
+    <dialog id="decision" aria-labelledby="decisionText">
+      <h2 id="decisionText"></h2><p id="decisionInfo"></p>
+      <form method="dialog" class="actions"><button value="cancel" autofocus>取消</button><button value="ok" class="link" id="proceed">确定</button></form>
     </dialog>
   </body>
 </html>

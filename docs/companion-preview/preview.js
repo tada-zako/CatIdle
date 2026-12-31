@@ -46,18 +46,6 @@ $('guide').onclick = () => {
 }
 $('back').onclick = () => dialog.close()
 
-// 矮窗口中把刚展开的内容带入视野，只滚动所在的列表
-for (const details of document.querySelectorAll('#window details')) {
-  details.ontoggle = () => {
-    if (!details.open) return
-    const list = details.parentElement
-    const bounds = details.getBoundingClientRect()
-    const area = list.getBoundingClientRect()
-    const dy = Math.min(bounds.bottom - area.bottom, bounds.top - area.top)
-    if (dy > 0) list.scrollBy({ top: dy, behavior: still() ? 'instant' : 'smooth' })
-  }
-}
-
 function reveal(el) {
   if (!narrow.matches) return
   const behavior = still() ? 'instant' : 'smooth'
@@ -101,7 +89,8 @@ function wheel(open) {
 }
 $('wheel').onclick = $('open').onclick = () => wheel(orbit.hidden)
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || dialog.open || e.isComposing || e.defaultPrevented) return
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]') || e.isComposing || e.defaultPrevented)
+    return
   if (!orbit.hidden) {
     if (orbit.contains(document.activeElement)) $('open').focus()
     wheel(false)
@@ -109,12 +98,28 @@ document.addEventListener('keydown', (e) => {
   else panel(null)
 })
 
-// 多页对白等用户翻页，只有单句回应会自动淡出
+// 自动翻页只读到最后一句，留给用户手动收起
+let autoRead = false
+function queuePage() {
+  if (speech.hidden || pages.length === 1) return
+  clearTimeout(speechTimer)
+  if (autoRead && pageIndex + 1 < pages.length && !speech.matches(':hover, :focus-within')) {
+    speechTimer = setTimeout(() => $('line').click(), 4000)
+  }
+}
+function previewAutoRead(enabled) {
+  autoRead = enabled
+  queuePage()
+}
+for (const type of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) {
+  speech.addEventListener(type, () => queueMicrotask(queuePage))
+}
 function readPage() {
   const more = pageIndex < pages.length - 1
   $('words').textContent = pages[pageIndex]
   $('pageHint').textContent = more ? '下一句' : '收起气泡'
   $('line').classList.toggle('more', more)
+  queuePage()
   if (!still() && pageIndex) {
     $('words').animate(
       [
@@ -131,8 +136,8 @@ function say(line, action, scroll = true) {
   clearTimeout(speechTimer)
   pages = Array.isArray(line) ? line : [line]
   pageIndex = 0
-  readPage()
   speech.hidden = false
+  readPage()
   pressed($('bubble'), true)
   if (pages.length === 1) speechTimer = setTimeout(quiet, 4700)
   if (scroll) reveal($('pet'))
@@ -394,29 +399,3 @@ $('composer').onsubmit = (event) => {
   document.querySelector('.list').scrollTop = 0
   $('text').focus()
 }
-
-const rhythms = [
-  '不主动闲聊，问候和提醒照常。',
-  '隔上好一阵才冒个泡，忙时跳过。',
-  '有空就聊上两句，忙时跳过。',
-  '常来桌角探探头，忙时跳过。',
-]
-function changed() {
-  $('apply').disabled = !$('voice').value.trim()
-  $('state').textContent = $('apply').disabled ? '请留下说话偏好' : '有改动 · 仅本次预览'
-}
-$('voice').oninput = $('greet').onchange = changed
-$('pace').textContent = rhythms[1]
-for (const [i, button] of Array.from($('freq').children).entries()) {
-  button.onclick = () => {
-    for (const other of $('freq').children) pressed(other, other === button)
-    $('pace').textContent = rhythms[i]
-    changed()
-  }
-}
-$('apply').onclick = () => {
-  $('state').textContent = '已保留在本次预览中'
-  $('apply').disabled = true
-}
-$('sample').onclick = () =>
-  say(['夜深啦，我把声音放轻一点。', '今天也辛苦了。\n我就在这里陪着你。'], 'nod')

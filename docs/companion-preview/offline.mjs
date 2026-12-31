@@ -33,10 +33,10 @@ const credits = [
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
 
-const scripts = ['schedule.js', 'preview.js'].map(read).concat(actor)
+const scripts = ['schedule.js', 'preview.js', 'settings.js'].map(read).concat(actor)
 const html = read('index.html')
   .replace(
-    /<link rel="stylesheet" href="(preview|interactions|schedule)\.css">/g,
+    /<link rel="stylesheet" href="(preview|interactions|schedule|settings)\.css">/g,
     (_, name) => '<style>' + read(name + '.css') + '</style>',
   )
   .replace(/\s*<script defer src="[^"]+"><\/script>/g, '')
