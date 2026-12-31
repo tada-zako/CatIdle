@@ -17,6 +17,7 @@ const defaults = {
   llm: false,
   todoText: false,
   quota: false,
+  quotaThreshold: 30,
   frequency: 'low',
   predict: true,
   keys: '',
@@ -57,12 +58,22 @@ function decode(value) {
   const auto = version === 1 ? true : value.auto
   const projects = version === 2 ? value.projects : value.project === null ? [] : [value.project]
   const { detail = 'auto', greet = false, greeted = '', logging = true } = value
-  const { llm = false, todoText = false, quota = false, frequency = 'low' } = value
+  const {
+    llm = false,
+    todoText = false,
+    quota = false,
+    frequency = 'low',
+    quotaThreshold = defaults.quotaThreshold,
+  } = value
   const serviceId = value.serviceId ?? (url ? 'legacy' : 'initial')
   if (typeof serviceId !== 'string' || !/^(initial|legacy|[a-f0-9-]{36})$/.test(serviceId))
     throw Error('Invalid service')
   if (
     ![llm, todoText, quota].every((v) => typeof v === 'boolean') ||
+    !Number.isInteger(quotaThreshold) ||
+    quotaThreshold < 5 ||
+    quotaThreshold > 95 ||
+    quotaThreshold % 5 !== 0 ||
     !['off', 'low', 'medium', 'high'].includes(frequency) ||
     !['auto', 'brief'].includes(detail) ||
     typeof greet !== 'boolean' ||
@@ -85,6 +96,7 @@ function decode(value) {
     llm,
     todoText,
     quota,
+    quotaThreshold,
     frequency,
   }
   checkBase(base)
@@ -183,11 +195,12 @@ function preferences(data, storage, write = atomic) {
       return {
         ...root,
         enabled: p.enabled,
-        share: !changed && p.share,
-        prompt: !changed && (p.prompt ?? root.prompt),
+        share: p.share,
+        prompt: p.prompt ?? root.prompt,
       }
     })
-    const replace = changed || forget || !!key.trim()
+    // 改地址保留原密文，只有用户明确替换或清除时才退役旧密钥
+    const replace = forget || !!key.trim()
     let previous
     if (state.cipher && (replace || persona !== state.persona)) {
       try {
@@ -198,7 +211,7 @@ function preferences(data, storage, write = atomic) {
       }
     }
     const safePersona = retired.hide(persona, previous, key.trim())
-    let cipher = changed || forget ? '' : state.cipher
+    let cipher = forget ? '' : state.cipher
     if (key.trim()) {
       if (!(await storage.isAsyncEncryptionAvailable())) throw Error('No encryption')
       cipher = (await storage.encryptStringAsync(key.trim())).toString('base64')
@@ -207,9 +220,10 @@ function preferences(data, storage, write = atomic) {
       ...state,
       detail: input.detail ?? state.detail,
       greet: input.greet ?? state.greet,
-      llm: changed && state.url ? false : (input.llm ?? state.llm),
-      todoText: !changed && !!url && (input.todoText ?? state.todoText),
+      llm: input.llm ?? state.llm,
+      todoText: !!url && (input.todoText ?? state.todoText),
       quota: input.quota ?? state.quota,
+      quotaThreshold: input.quotaThreshold ?? state.quotaThreshold,
       frequency: input.frequency ?? state.frequency,
       projects: roots,
       serviceId: changed && state.url ? randomUUID() : state.serviceId,

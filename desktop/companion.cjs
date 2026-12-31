@@ -275,7 +275,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
         report(p.id, { generation: 'idle' })
     }
     prior = next
-    guard.set(next.quota)
+    guard.set(next.quota, next.quotaThreshold)
     clock.sync()
     shortcuts()
     if (!reroute) return
