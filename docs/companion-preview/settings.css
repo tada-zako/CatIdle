@@ -129,7 +129,8 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
 .heading-row { margin-top: 22px; }
 .heading-row .link { margin-right: -6px; }
 .compact { min-height: 39px; padding-block: 7px; }
-#settings .caption { margin: 23px 0 2px; color: var(--sub); font-size: 13px; font-weight: 500; }
+#projectLog::after { display: none; }
+#personaHome [data-memory] { margin-top: 20px; }
 
 #settings textarea, .field input {
   display: block;
@@ -220,7 +221,6 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
   #window #settings { padding-top: 18px; padding-bottom: 14px; }
   #settings .heading, .menus { margin-bottom: 6px; }
   .row { min-height: 58px; padding-block: 7px; }
-  #settings .caption { margin-top: 14px; }
   #codex .row:not(.compact) { min-height: 53px; padding-block: 5px; }
   #codex .heading-row { margin-top: 10px; }
   .quota { padding-block: 5px; }

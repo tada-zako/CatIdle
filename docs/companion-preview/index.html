@@ -159,9 +159,6 @@
                 <div class="pair"><label for="voice">猫猫人设</label><small id="letters"></small></div>
                 <textarea rows="3" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙的时候陪我发会儿呆。讲代码时先说结果，细节留到我问起再说。</textarea>
                 <small>日常对白与 Codex 口述共用。想听多细，也可以写在这里。</small>
-                <div class="caption">记忆</div>
-                <button class="row jump" data-memory="recent"><span>近期互动<small>只在本次运行中保留</small></span><span></span></button>
-                <button class="row jump" data-memory="summary"><span>项目总结<small>按工作目录分开，带上最近 3 次总结</small></span><span></span></button>
                 <button class="row jump" data-memory="long"><span>长期记忆<small>可以补充、修正或忘记偏好</small></span><span></span></button>
               </div>
               <div id="memoryPage" hidden>
@@ -209,7 +206,7 @@
                 <label class="row"><span>允许发送最终回复<small id="target"></small></span><input type="checkbox" id="share"></label>
                 <label class="row"><span>同时发送本轮提问<small id="promptHint"></small></span><input type="checkbox" id="includePrompt"></label>
                 <button class="row jump compact" id="projectMemory">查看项目记忆</button>
-                <button class="row jump compact" id="projectLog">查看此项目记录</button>
+                <button class="row jump compact" id="projectLog">查看此项目记录<span>前往模型服务 ↗</span></button>
                 <details id="diagnostics">
                   <summary>接入与诊断<svg><use href="#down"/></svg></summary>
                   <small id="diagnosis"></small>

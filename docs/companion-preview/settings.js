@@ -73,7 +73,11 @@
   const endpoint = () => $('endpoint').value.trim()
   function invalid() {
     if (!$('voice').value.trim()) return '请在人设与记忆中填写人设'
-    if (!endpoint() && !$('modelId').value.trim()) return ''
+    if (!endpoint() && !$('modelId').value.trim()) {
+      if (!$('clearKey').hidden || $('llm').checked || projects.some((p) => p.share))
+        return '请先清除密钥并关闭外发'
+      return ''
+    }
     if (!$('modelId').value.trim()) return '请填写模型名称'
     let url
     try {
@@ -94,9 +98,7 @@
     $('apply').disabled = !!issue
     $('state').textContent = issue || '有改动 · 仅本次预览'
     $('serviceNotice').hidden = !moving
-    $('serviceNotice').textContent =
-      '更换地址并保存后会清除旧密钥，关闭陪伴 LLM 模式、便签正文和所有项目外发。'
-    $('replaceKey').disabled = moving
+    $('serviceNotice').textContent = '保存时将沿用当前密钥设置、陪伴模式、便签正文和各项目的发送权限。'
   }
   function keyState(text, exists) {
     $('keyState').textContent = text
@@ -118,11 +120,7 @@
       address = endpoint()
       configured = !!address
       host = configured ? new URL(address).host : ''
-      keyState('未设置 · 可选', false)
-      $('llm').checked = $('todoText').checked = false
-      for (const p of projects) p.share = p.prompt = false
       $('serviceNotice').hidden = true
-      $('replaceKey').disabled = false
       drawProjects()
       if (current) fillProject()
       daily()
@@ -133,7 +131,14 @@
   }
   $('apply').onclick = () => {
     if (endpoint() === address) apply()
-    else decide('更换模型服务？', $('serviceNotice').textContent, '更换并保存', apply)
+    else if (endpoint() && (!$('clearKey').hidden || $('llm').checked || projects.some((p) => p.share)))
+      decide(
+        '更换模型服务？',
+        '新地址为 ' + endpoint() + '。' + $('serviceNotice').textContent,
+        '沿用并保存',
+        apply,
+      )
+    else apply()
   }
   for (const id of ['modelId', 'endpoint', 'voice', 'threshold', 'suggest', 'autoRead', 'unified'])
     $(id).addEventListener('input', changed)
@@ -353,65 +358,53 @@
     name: '通用',
     long: ['忙的时候，尽量用一句话说清结果。', '喜欢把新月当作一个月的小小起点。'],
   }
-  const recent = ['摸了摸猫猫的头。', '一起看了会儿窗外的月亮。']
-  const memoryNames = { recent: '近期互动', summary: '项目总结', long: '长期记忆' }
+  const memoryNames = { summary: '项目总结', long: '长期记忆' }
   // 用各目录自己的记忆列表暂存草稿，切换目录不串用内容
   const drafts = new WeakMap()
-  let layer, scope, entries, editing, memoryOrigin
+  let layer, scope, entries, editing
   function letters() {
     $('letters').textContent = $('voice').value.length + ' / 2000'
   }
   $('voice').oninput = letters
   letters()
   function counts() {
-    for (const b of view.querySelectorAll('[data-memory]')) {
-      const kind = b.dataset.memory
-      const count =
-        kind === 'recent'
-          ? recent.length
-          : projects.reduce((sum, p) => sum + p[kind].length, kind === 'long' ? general.long.length : 0)
-      b.lastElementChild.textContent = count + ' 条'
-    }
+    view.querySelector('[data-memory=long] span:last-child').textContent = general.long.length + ' 条'
   }
   counts()
-  function openMemory(kind, from) {
-    layer = kind
-    memoryOrigin = from
-    $('memoryName').textContent = memoryNames[kind]
+  function openMemory(from) {
+    scope = from || general
+    layer = from ? 'summary' : 'long'
+    $('memoryName').textContent = from ? '项目记忆' : '长期记忆'
     $('leaveMemory').textContent = from ? from.name : '人设与记忆'
-    $('scope').hidden = kind === 'recent'
-    const scopes = kind === 'long' ? [general, ...projects] : projects
-    scope = from || scopes[0]
+    $('scope').hidden = !from
     $('scope').replaceChildren()
-    if (kind !== 'recent')
-      for (const p of scopes) {
-        const b = button(p.name, () => {
-          scope = p
+    if (from)
+      for (const key of ['summary', 'long']) {
+        const b = button(memoryNames[key], () => {
+          layer = key
           select($('scope'), b)
           drawMemory()
         })
-        pressed(b, p === scope)
+        pressed(b, key === layer)
         $('scope').append(b)
       }
-    show('persona', 'memoryPage')
+    const panel = from ? 'codex' : 'persona'
+    $(panel).append($('memoryPage'))
+    show(panel, 'memoryPage')
     drawMemory()
-    $('scope')
-      .querySelector('[aria-pressed=true]')
-      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }
-  for (const b of view.querySelectorAll('[data-memory]')) b.onclick = () => openMemory(b.dataset.memory)
-  $('projectMemory').onclick = () => openMemory('summary', current)
-  $('leaveMemory').onclick = () => (memoryOrigin ? openProject(memoryOrigin) : show('persona'))
+  view.querySelector('[data-memory=long]').onclick = () => openMemory()
+  $('projectMemory').onclick = () => openMemory(current)
+  $('leaveMemory').onclick = () => (scope === general ? show('persona') : openProject(scope))
 
   function drawMemory() {
     counts()
-    entries = layer === 'recent' ? recent : scope[layer]
+    entries = scope[layer]
     $('editMemory').hidden = true
-    $('clearLong').hidden = layer !== 'long' || !entries.length
-    $('memoryAction').textContent = layer === 'long' ? '添加记忆' : '清空'
-    $('memoryAction').disabled = layer === 'long' ? entries.length >= 50 : !entries.length
+    $('clearLong').hidden = scope !== general || !entries.length
+    $('memoryAction').textContent = scope === general ? '添加记忆' : '清空'
+    $('memoryAction').disabled = scope === general ? entries.length >= 50 : !entries.length
     $('memoryHint').textContent = {
-      recent: '本次运行最近 12 条，重启后清空',
       summary: '每个项目最多 30 条，授权后可引用最近 3 条',
       long: '每个范围最多 50 条，项目偏好仅在该项目使用',
     }[layer]
@@ -419,15 +412,15 @@
     entries.forEach((entry, i) => {
       const line = el('div')
       line.append(el('p', entry))
-      if (layer !== 'recent') {
+      if (layer === 'long') {
         const actions = el('div', '', 'actions')
         actions.append(button('编辑', () => edit(i)))
-        if (layer === 'long' && scope !== general && general.long.length < 50)
+        if (scope !== general && general.long.length < 50)
           actions.append(
             button('转为通用', () =>
               decide('将偏好转为通用？', '其他项目和日常陪伴也能使用这条记忆。', '转为通用', () => {
                 general.long.push(...entries.splice(i, 1))
-                openMemory('long')
+                drawMemory()
               }),
             ),
           )
@@ -455,14 +448,12 @@
     $('saveMemory').disabled = !$('memoryText').value.trim()
     if (draft === undefined) $('memoryText').focus()
   }
-  $('memoryAction').onclick = () => (layer === 'long' ? edit(-1) : clearMemory())
+  $('memoryAction').onclick = () => (scope === general ? edit(-1) : clearMemory())
   $('clearLong').onclick = clearMemory
   function clearMemory() {
     decide(
       '清空' + memoryNames[layer] + '？',
-      layer === 'recent'
-        ? '不会影响项目总结、长期记忆和便签。'
-        : '仅清空「' + scope.name + '」的' + memoryNames[layer] + '，其他范围不受影响。',
+      '仅清空「' + scope.name + '」的' + memoryNames[layer] + '，其他范围不受影响。',
       '清空',
       () => {
         entries.length = 0
