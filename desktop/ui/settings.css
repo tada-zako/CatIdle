@@ -531,7 +531,7 @@ textarea[aria-invalid='true'] {
 .folder {
   gap: 12px;
 }
-.folder svg {
+.folder > svg {
   --icon: 20px;
   color: var(--sub);
 }
@@ -563,11 +563,11 @@ summary {
 summary:hover {
   color: var(--rose);
 }
-summary svg {
+summary > svg {
   --icon: 15px;
   transform: rotate(-90deg);
 }
-details[open] summary svg {
+details[open] summary > svg {
   transform: rotate(0);
 }
 #diagnostics .actions {
@@ -592,10 +592,17 @@ details[open] summary svg {
   padding-block: 5px;
   width: fit-content;
 }
-#privacy summary span {
-  font: 14px/1 'Segoe UI Symbol', sans-serif;
+.warning-label {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  gap: 4px;
+  --icon: 14px;
 }
-#privacy summary svg {
+.warning-label svg {
+  translate: 0 -0.5px;
+}
+#privacy summary > svg {
   --icon: 12px;
 }
 #privacy[open] summary,

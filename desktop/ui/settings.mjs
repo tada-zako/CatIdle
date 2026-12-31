@@ -275,11 +275,26 @@ function compact(p) {
   const same = roots.filter((r) => r.path.split(/[\\/]/).filter(Boolean).at(-1) === parts.at(-1))
   return parts.slice(same.length > 1 ? -2 : -1).join(' / ')
 }
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const use = document.createElementNS(svg.namespaceURI, 'use')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  use.setAttribute('href', '#' + name)
+  svg.append(use)
+  return svg
+}
+function warningLabel(text) {
+  const label = document.createElement('span')
+  label.className = 'warning-label'
+  label.append(icon('warning'), text)
+  return label
+}
 function summary(p, s) {
-  if (labels[s.install]) return '⚠ ' + labels[s.install]
+  if (labels[s.install]) return warningLabel(labels[s.install])
   if (!p.enabled) return '已暂停'
   if (['pending', 'disabled'].includes(s.trust)) return trustNames[s.trust]
-  if (s.generation === 'failed') return '⚠ 生成失败'
+  if (s.generation === 'failed') return warningLabel('生成失败')
   if (!s.lastEvent && s.trust === 'unknown') return '未核实'
   return '接收中'
 }
@@ -319,12 +334,7 @@ function list() {
         const path = document.createElement('small')
         path.textContent = r.path
         title.append(compact(r), path)
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-        const use = document.createElementNS(svg.namespaceURI, 'use')
-        svg.setAttribute('viewBox', '0 0 24 24')
-        use.setAttribute('href', '#folder')
-        svg.append(use)
-        b.append(svg, title, document.createElement('span'))
+        b.append(icon('folder'), title, document.createElement('span'))
         b.onclick = () => openRoot(r.id)
         return b
       }),
@@ -368,7 +378,7 @@ function list() {
       ? '暂停期间不外发，保留已有的回复授权'
       : '发给 ' + host + ' · 末尾 6000 字，可能含其他目录的隐私'
   $('problem').hidden = !labels[s.install]
-  $('issue').textContent = '⚠ ' + (labels[s.install] || '')
+  $('issue').replaceChildren(labels[s.install] ? warningLabel(labels[s.install]) : '')
   $('repair').hidden = !['stale', 'missing'].includes(s.install)
   $('status').textContent =
     '最近接收　' +
