@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id)
 const dialog = document.querySelector('dialog')
-const narrow = matchMedia('(max-width: 755px)')
+const narrow = matchMedia('(max-width: 819px)')
 const pressed = (el, on) => el.setAttribute('aria-pressed', on)
 const still = () => document.body.classList.contains('still')
 const svgNS = 'http://www.w3.org/2000/svg'
@@ -19,18 +19,13 @@ function icon(name) {
   return svg
 }
 
-for (const tab of document.querySelectorAll('[data-skin]')) {
-  tab.onclick = () => {
-    document.body.classList.toggle('paper', tab.dataset.skin === 'paper')
-    for (const other of tab.parentElement.children) pressed(other, other === tab)
+for (const button of document.querySelectorAll('[data-desk]')) {
+  button.onclick = () => {
+    document.body.dataset.desk = button.dataset.desk
+    for (const other of button.parentElement.children) pressed(other, other === button)
   }
 }
-$('day').onclick = () => {
-  const light = document.body.classList.toggle('light')
-  pressed($('day'), light)
-  $('day').replaceChildren(icon(light ? 'moon' : 'sun'))
-  $('day').title = light ? '夜景桌面' : '浅色桌面'
-}
+
 function setMotion(reduce) {
   document.body.classList.toggle('still', reduce)
   pressed($('motion'), reduce)
@@ -64,7 +59,10 @@ for (const details of document.querySelectorAll('#window details')) {
 }
 
 function reveal(el) {
-  if (narrow.matches) el.scrollIntoView({ block: 'center', behavior: still() ? 'instant' : 'smooth' })
+  if (!narrow.matches) return
+  const behavior = still() ? 'instant' : 'smooth'
+  if (el === $('pet')) window.scrollTo({ top: 0, behavior })
+  else el.scrollIntoView({ block: 'center', behavior })
 }
 function panel(id) {
   $('window').hidden = !id
@@ -79,52 +77,99 @@ $('dismiss').onclick = () => panel(null)
 $('showNotes').onclick = () => panel($('notes').hidden ? 'notes' : null)
 $('showSettings').onclick = () => panel($('settings').hidden ? 'settings' : null)
 
-let speechTimer
-function wheel(open) {
-  $('orbit').hidden = !open
-  $('open').hidden = open
-  pressed($('wheel'), open)
+const menuButtons = document.querySelectorAll('[data-menu]')
+const orbit = $('orbit')
+const speech = $('speech')
+let layout = 'fan'
+let speechTimer, pages, pageIndex
+
+function quiet() {
+  clearTimeout(speechTimer)
+  speech.hidden = true
+  pressed($('bubble'), false)
+}
+
+function wheel(open, nextLayout = layout) {
+  layout = nextLayout
+  orbit.dataset.layout = layout
+  orbit.hidden = !open
+  $('open').setAttribute('aria-expanded', open)
+  $('open').title = open ? '收起轮盘' : '展开轮盘'
+  for (const b of menuButtons) pressed(b, open && layout === b.dataset.menu)
   if (open) {
-    $('speech').hidden = true
-    clearTimeout(speechTimer)
+    quiet()
     reveal($('pet'))
   }
 }
-$('wheel').onclick = () => wheel($('orbit').hidden)
-$('open').onclick = () => wheel(true)
-$('fold').onclick = () => wheel(false)
+for (const b of menuButtons) {
+  b.onclick = () => wheel(orbit.hidden || layout !== b.dataset.menu, b.dataset.menu)
+}
+$('open').onclick = () => wheel(orbit.hidden)
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || dialog.open || e.isComposing) return
-  if (!$('orbit').hidden) wheel(false)
-  else if (!$('speech').hidden) $('speech').hidden = true
+  if (!orbit.hidden) {
+    if (orbit.contains(document.activeElement)) $('open').focus()
+    wheel(false)
+  } else if (!speech.hidden) quiet()
   else panel(null)
 })
-function say(line, action) {
+
+// 多页对白等用户翻页，只有单句回应会自动淡出
+function readPage() {
+  const more = pageIndex < pages.length - 1
+  $('words').textContent = pages[pageIndex]
+  $('pageHint').textContent = more ? '下一句' : '收起气泡'
+  $('line').classList.toggle('more', more)
+  if (!still() && pageIndex) {
+    $('words').animate(
+      [
+        { opacity: 0.3, transform: 'translateY(2px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 145 },
+    )
+  }
+}
+function say(line, action, scroll = true) {
   wheel(false)
-  window.reactToPet?.(action)
-  $('speech').textContent = line
-  $('speech').hidden = false
+  if (action) window.reactToPet?.(action)
   clearTimeout(speechTimer)
-  speechTimer = setTimeout(() => {
-    $('speech').hidden = true
-  }, 4400)
-  reveal($('pet'))
+  pages = Array.isArray(line) ? line : [line]
+  pageIndex = 0
+  readPage()
+  speech.hidden = false
+  pressed($('bubble'), true)
+  if (pages.length === 1) speechTimer = setTimeout(quiet, 4700)
+  if (scroll) reveal($('pet'))
+}
+$('line').onclick = () => {
+  if (pageIndex + 1 === pages.length) return quiet()
+  pageIndex++
+  readPage()
+}
+$('hideSpeech').onclick = quiet
+const whisper = ['店长，稍微靠近一点点。\n有句话想悄悄告诉你。', '和你一起发呆的时候，\n我也很开心。']
+$('bubble').onclick = () => {
+  if (speech.hidden) say(whisper, 'nod')
+  else quiet()
 }
 let previous,
   knocks = 0
+say(whisper, null, false)
 $('actor').onclick = () => {
   previous = 'touch'
-  say('嘘，刚才有颗小星星掉在我头发里了。')
+  say('嘘，有颗小星星\n掉在我头发里了。')
 }
 function choose(action) {
-  wheel(false)
-  if (action === 'todos') return panel('notes')
-  const again = previous === 'bonk'
-  knocks = action === 'bonk' && again ? knocks + 1 : 1
+  if (action === 'todos') {
+    wheel(false)
+    return panel('notes')
+  }
+  knocks = action === 'bonk' && previous === 'bonk' ? knocks + 1 : 1
   const replies = {
-    hello: previous === 'done' ? '刚划掉一件事，给你一颗小星星！' : '嗨，桌角这边，在等你呢！',
-    love: '突然这么直白……我的耳朵都红了。',
-    bonk: ['这里是猫猫脑袋，不是门铃呀。', '第二下！我可记着呢。', '再敲我要收摸头补偿啦！'][
+    hello: previous === 'done' ? '刚划掉一件事，\n给你一颗小星星！' : '嗨，桌角这边，在等你呢！',
+    love: '突然这么直白……\n我的耳朵都红了。',
+    bonk: ['这里是猫猫脑袋，\n不是门铃呀。', '第二下！我可记着呢。', '再敲我要收摸头补偿啦！'][
       Math.min(knocks, 3) - 1
     ],
     bye: '回头见，我在这儿守着桌角。',
@@ -133,35 +178,20 @@ function choose(action) {
   say(replies[action], action)
 }
 
-// 只改变图标与指示点，五个命中区始终留在半环上
+// 右耳旁的入口是两种布局共同的原点，扇形从 11 点到 3 点
 const actions = { hello: '你好', love: '示爱', todos: '便签', bonk: '敲头', bye: '拜拜' }
 for (const [i, action] of Object.keys(actions).entries()) {
-  const angle = (i - 2) * 45
-  const radians = (angle * Math.PI) / 180
   const b = document.createElement('button')
-  b.className = 'choice'
+  const label = document.createElement('span')
+  label.textContent = actions[action]
   b.dataset.action = action
-  b.style.left = 135 + 107 * Math.sin(radians) + 'px'
-  b.style.top = 147 - 107 * Math.cos(radians) + 'px'
-  b.style.setProperty('--lean', -angle / 15 + 'deg')
-  b.style.setProperty('--delay', Math.abs(i - 2) * 24 + 'ms')
-  const token = document.createElement('span')
-  token.className = 'token'
-  token.append(icon(action), actions[action])
-  b.append(token)
-  b.onpointerenter = b.onfocus = () => $('orbit').style.setProperty('--angle', angle + 'deg')
+  b.setAttribute('aria-label', actions[action])
+  b.style.setProperty('--angle', (i - 1) * 30 + 'deg')
+  b.style.setProperty('--delay', i * 14 + 'ms')
+  b.append(icon(action), label)
   b.onclick = () => choose(action)
-  if (action === 'bye') b.title = '桌宠中会暂停主动搭话 15 分钟'
-  $('orbit').append(b)
+  orbit.append(b)
 }
-// 整圈刻度共用一条路径，渐变沿半环连续过渡
-let ticks = ''
-for (let i = -32; i <= 32; i++) {
-  const a = (i * Math.PI) / 64
-  const point = (r) => [135 + r * Math.sin(a), 147 - r * Math.cos(a)].join(' ')
-  ticks += 'M' + point(71) + 'L' + point(i % 4 ? 74 : 77)
-}
-$('ticks').setAttribute('d', ticks)
 
 const today = new Date()
 const tomorrow = new Date(today)
@@ -170,11 +200,9 @@ const dateKey = (date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((v) => String(v).padStart(2, '0'))
     .join('-')
-$('today').textContent = today.toLocaleDateString('zh-CN', {
-  month: 'long',
-  day: 'numeric',
-  weekday: 'long',
-})
+$('today').dateTime = dateKey(today)
+const weekday = today.toLocaleDateString('zh-CN', { weekday: 'short' })
+$('today').textContent = `${today.getMonth() + 1} 月 ${today.getDate()} 日　${weekday}`
 function due(date, time) {
   const day = date === dateKey(today) ? '今天' : date === dateKey(tomorrow) ? '明天' : date
   return time ? day + ' ' + time : day
@@ -316,4 +344,5 @@ $('apply').onclick = () => {
   $('state').textContent = '已保留在本次预览中'
   $('apply').disabled = true
 }
-$('sample').onclick = () => say('夜深啦，我把声音放轻一点。', 'nod')
+$('sample').onclick = () =>
+  say(['夜深啦，我把声音放轻一点。', '今天也辛苦了。\n我就在这里陪着你。'], 'nod')

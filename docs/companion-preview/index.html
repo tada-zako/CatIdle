@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CatIdle · 午夜星盘与枕边手札</title>
+    <title>CatIdle · 陪伴交互预览</title>
     <link rel="stylesheet" href="preview.css">
     <script defer src="preview.js"></script>
     <script defer src="actor.js"></script>
@@ -11,45 +11,42 @@
   <body>
     <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <g id="star"><path d="M12 1c1.1 7.8 3.4 10 11 11-7.6 1-9.9 3.2-11 11-1.1-7.8-3.4-10-11-11 7.6-1 9.9-3.2 11-11Z" fill="currentColor" stroke="none"/></g>
-        <g id="prism" stroke="none">
-          <path d="M0-16 4-5 16-4 7 4 10 15 0 8-10 15-7 4-16-4-4-5Z" fill="#ffe6b4"/>
-          <path d="M0 0 0-16 4-5ZM0 0 16-4 7 4ZM0 0 10 15 0 8ZM0 0-10 15-7 4ZM0 0-16-4-4-5Z" fill="#c48869"/>
-          <path d="M0 0 0-16-4-5ZM0 0-16-4-7 4Z" fill="#fff8e1"/>
-          <path d="M0 0 4-5 16-4ZM0 0-10 15 0 8Z" fill="#ffc588"/>
-        </g>
-        <g id="moon"><path d="M10 2.5A9.6 9.6 0 1 0 21.6 15 9 9 0 0 1 10 2.5Z"/><path d="m17 2 .9 3.2L21 6l-3.1.9L17 10l-.9-3.1L13 6l3.1-.8Z" fill="currentColor" stroke="none"/></g>
-        <g id="pen"><path d="M3 21 16 8M6 18Q4 3 22 2L20 9l-5 2 3 .8Q15 18 6 18Z"/></g>
-        <g id="sun"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
-        <g id="play"><path d="M6 4v16l14-8Z"/></g>
-        <g id="pause"><path d="M8 5v14m8-14v14" stroke-width="3"/></g>
+        <g id="star"><path d="M12 2c1.6 6.8 3.2 8.4 10 10-6.8 1.6-8.4 3.2-10 10-1.6-6.8-3.2-8.4-10-10 6.8-1.6 8.4-3.2 10-10Z"/></g>
+        <g id="play"><path d="M7 5.9a1 1 0 0 1 1.5-.9l10.2 6.1a1 1 0 0 1 0 1.8L8.5 19a1 1 0 0 1-1.5-.9Z"/></g>
+        <g id="pause"><path d="M8 5v14m8-14v14" stroke-width="2.6"/></g>
         <g id="help"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1-1.5 2.4m0 3h.01"/></g>
         <g id="close"><path d="m6 6 12 12M18 6 6 18"/></g>
         <g id="plus"><path d="M5 12h14M12 5v14"/></g>
         <g id="down"><path d="m6 9 6 6 6-6"/></g>
         <g id="bell"><path d="M12 2v2m6 6a6 6 0 0 0-12 0c0 3-1 5-2 6q-1 1.5 1 1.5h14q2 0 1-1.5c-1-1-2-3-2-6ZM10 20.5q2 2 4 0"/></g>
-        <g id="flag"><path d="m12 2 3 6.4 7 1-5 5 1.1 7-6.1-3.3-6.1 3.3 1.1-7-5-5 7-1Z"/></g>
+        <g id="flag"><path d="m11 3.7-2.4 5-5.4.8a1 1 0 0 0-.6 1.8l4 3.8-.9 5.2a1 1 0 0 0 1.5 1l4.8-2.6 4.8 2.6a1 1 0 0 0 1.5-1l-.9-5.2 4-3.8a1 1 0 0 0-.6-1.8l-5.4-.8-2.4-5a1.1 1.1 0 0 0-2 0Z"/></g>
         <g id="tick"><path d="m5 12 4.5 4.5L19 7" stroke-width="2.4"/></g>
-        <g id="gear"><path d="m10 2-.6 2.3-2.1 1.2-2.4-.6-2 3.5 1.7 1.8v3.6l-1.7 1.8 2 3.5 2.4-.6 2.1 1.2L10 22h4l.6-2.3 2.1-1.2 2.4.6 2-3.5-1.7-1.8v-3.6l1.7-1.8-2-3.5-2.4.6-2.1-1.2L14 2Z"/><circle cx="12" cy="12" r="3.4"/></g>
-        <g id="paw"><ellipse cx="4.4" cy="10.4" rx="1.9" ry="2.6" transform="rotate(-22 4.4 10.4)"/><ellipse cx="9" cy="6" rx="1.8" ry="2.7"/><ellipse cx="15" cy="6" rx="1.8" ry="2.7"/><ellipse cx="19.6" cy="10.4" rx="1.9" ry="2.6" transform="rotate(22 19.6 10.4)"/><path d="M6 16c5-7 7-7 12 0 2 3-1 6-4 4.5q-2-1-4 0C7 22 4 19 6 16Z"/></g>
-        <g id="hello"><path d="m7 13-2-6a1.5 1.5 0 0 1 2.8-1l2 5-2-7a1.4 1.4 0 0 1 2.7-.8l2.1 7-1-6a1.4 1.4 0 0 1 2.8-.6l1.1 6.2-.1-3.4A1.4 1.4 0 0 1 18.2 6l.8 7c.9 8-7.3 12-12 6l-4.4-6a1.5 1.5 0 0 1 2.2-2Z"/><path d="M20 3q2 1 2.1 4M2 17q.6 2 3 3.5" fill="none"/></g>
-        <g id="love"><path d="M12 21S2 15 2 8.6C2 3 9 1.5 12 7c3-5.5 10-4 10 1.6C22 15 12 21 12 21Z"/><path d="M6 9q0-2 2-2" stroke="white"/></g>
-        <g id="todos"><path d="M4 4q0-1 1-1h14q1 0 1 1v11l-6 6H5q-1 0-1-1Z"/><path d="M14 21v-6h6M8 8h8m-8 4h5"/></g>
-        <g id="bonk"><path d="m12 11-8 8q-1 1 0 2t2 0l8-8m-6-8 3-3 10 10-3 3Z"/><path d="m16 17-1 4m4-5 3 1M5 5 2 4"/></g>
-        <g id="bye"><path d="M20 14A8 8 0 1 1 10 4a8 8 0 0 0 10 10Z"/><path d="M15 6h5l-5 5h5" fill="none"/></g>
+        <g id="gear"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></g>
+        <g id="fan"><circle cx="5" cy="10" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="10" r="2"/><circle cx="12" cy="17.5" r="2.5"/></g>
+        <g id="stack"><path d="M5 5.5h.1M5 12h.1M5 18.5h.1M10 5.5h9M10 12h9m-9 6.5h9"/></g>
+        <g id="chat"><path d="M8 19h8a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v5a5 5 0 0 0 1.6 3.6L4 21l4-2Z"/><path d="M8.5 11.5h.1m3.4 0h.1m3.4 0h.1" stroke-width="2.4"/></g>
+        <g id="hello">
+          <path d="M7 15c1-1 2-4 5-4s4 3 5 4c3 3.6.7 6.5-2 5.7-2.4-.8-3.6-.8-6 0C6.3 21.5 4 18.6 7 15Z"/>
+          <ellipse cx="4.1" cy="10" rx="1.65" ry="2.2" transform="rotate(-25 4.1 10)"/>
+          <ellipse cx="9.1" cy="5.5" rx="1.75" ry="2.4"/>
+          <ellipse cx="14.9" cy="5.5" rx="1.75" ry="2.4"/>
+          <ellipse cx="19.9" cy="10" rx="1.65" ry="2.2" transform="rotate(25 19.9 10)"/>
+        </g>
+        <g id="love"><path d="M12 20.5S2.5 15 2.5 9.1a5.2 5.2 0 0 1 9.5-3 5.2 5.2 0 0 1 9.5 3C21.5 15 12 20.5 12 20.5Z"/></g>
+        <g id="todos"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5L13.5 21H7a3 3 0 0 1-3-3Z"/><path d="M13.5 21v-4a2.5 2.5 0 0 1 2.5-2.5h4M8.5 8h7m-7 4h3"/></g>
+        <g id="bonk"><path d="m7.5 7 4.7-4.7 9.5 9.5-4.7 4.7Z M11 10.5l-7.5 7.6a1.8 1.8 0 0 0 2.5 2.5l7.5-7.6M4.8 5.5 3 3.7M16 19v2m3.5-3 1.5 1.5"/></g>
+        <g id="bye"><path d="M10 3a9.2 9.2 0 1 0 11 11A8 8 0 0 1 10 3Z"/><path d="M17 3v6m-3-3h6"/></g>
       </defs>
     </svg>
+
     <header class="bar">
-      <div class="brand">
-        <img src="../../web/cat.svg" alt=""><img src="../../web/lettering.svg" alt="CatIdle">
-        <span>交互预览</span>
-      </div>
-      <div class="looks" role="group" aria-label="视觉方向">
-        <button data-skin="night" aria-pressed="true"><svg><use href="#moon"/></svg>午夜星盘</button>
-        <button data-skin="paper" aria-pressed="false"><svg><use href="#pen"/></svg>枕边手札</button>
-      </div>
+      <div class="brand"><img src="../../web/cat.svg" alt=""><img src="../../web/lettering.svg" alt="CatIdle"><span>交互预览</span></div>
       <div class="utilities">
-        <button id="day" aria-label="浅色桌面" title="浅色桌面" aria-pressed="false"><svg><use href="#sun"/></svg></button>
+        <div class="swatches" role="group" aria-label="桌面背景">
+          <button data-desk="ink" title="深色桌面" aria-label="深色桌面" aria-pressed="true"></button>
+          <button data-desk="rose" title="浅色桌面" aria-label="浅色桌面" aria-pressed="false"></button>
+          <button data-desk="lake" title="夜景桌面" aria-label="夜景桌面" aria-pressed="false"></button>
+        </div>
         <button id="motion" aria-label="减少动效" title="减少动效" aria-pressed="false"><svg><use href="#pause"/></svg></button>
         <button id="guide" aria-label="预览说明" title="预览说明"><svg><use href="#help"/></svg></button>
       </div>
@@ -57,23 +54,6 @@
 
     <main>
       <div id="window">
-        <svg class="charms" viewBox="0 0 136 100" aria-hidden="true">
-          <g stroke="#f4d7a2" stroke-width=".8">
-            <path d="M29 0v47M64 0v70M94 0v29" stroke-dasharray="1.8 2.4"/>
-            <path d="M29 0v47M64 0v70M94 0v29" opacity=".45"/>
-          </g>
-          <g fill="#fff2c3"><circle cx="29" cy="29" r="2"/><circle cx="64" cy="46" r="2"/><circle cx="64" cy="53" r="1.2"/><circle cx="94" cy="18" r="1.6"/></g>
-          <use href="#prism" transform="translate(29 49) scale(.66)"/>
-          <use href="#prism" transform="translate(64 72) rotate(7) scale(.9)"/>
-          <use href="#prism" transform="translate(94 32) rotate(-8) scale(.47)"/>
-        </svg>
-        <svg class="stamp" viewBox="0 0 125 70" aria-hidden="true">
-          <g stroke="currentColor" stroke-width="1.2" fill="none">
-            <circle cx="87" cy="35" r="29"/><circle cx="87" cy="35" r="25" stroke-dasharray="1 3" stroke-width="2"/>
-            <path d="M2 31q13-7 26 0t26 0l7-3M2 37q13-7 26 0t26 0l7-3M2 43q13-7 26 0t26 0l7-3"/>
-            <use href="#paw" transform="translate(72 20) scale(1.25)"/>
-          </g>
-        </svg>
         <button id="dismiss" aria-label="关闭窗口"><svg><use href="#close"/></svg></button>
 
         <section id="notes" aria-label="便签">
@@ -83,10 +63,10 @@
           </div>
           <form id="composer">
             <div class="write">
+              <button type="submit" id="add" aria-label="添加便签" title="添加便签"><svg><use href="#plus"/></svg></button>
               <input id="text" required autocomplete="off" placeholder="记一件小事…" aria-label="便签内容">
               <button type="button" id="important" title="标为重要" aria-label="标为重要" aria-pressed="false"><svg><use href="#flag"/></svg></button>
               <button type="button" id="schedule" title="日期与提醒" aria-label="日期与提醒" aria-expanded="false" aria-controls="when"><svg><use href="#bell"/></svg></button>
-              <button type="submit" id="add" class="primary" aria-label="添加便签" title="添加便签"><svg><use href="#plus"/></svg></button>
             </div>
             <div id="when" hidden>
               <label>日期 <input type="date" id="date"></label>
@@ -104,11 +84,7 @@
               <ul id="done"></ul>
             </details>
           </div>
-          <svg class="sketch" aria-hidden="true" viewBox="0 0 420 68" preserveAspectRatio="xMaxYMax slice">
-            <g class="cloud">
-              <path d="M0 35Q25 12 47 37Q62 23 77 46Q115 39 120 68H0ZM420 26Q398 10 381 34Q350 19 340 51Q302 31 280 68H420Z"/>
-              <path d="M0 48Q20 28 40 49Q71 38 80 67M420 47Q385 26 380 58Q357 41 341 67" fill="none"/>
-            </g>
+          <svg class="sketch" aria-hidden="true" viewBox="216 8 120 56">
             <g class="sleeping" transform="translate(240 11) rotate(-4)">
               <path d="M6 43q-1-14 12-18l-2-12q0-3 3-1l9 8q7-1 13 2l11-6q3-2 2 2l-2 12q3 5 2 11c26 5 36-6 23-12-9-4-4-14 5-10 21 10 11 38-27 34H22Q6 54 6 43Z"/>
               <path d="M46 24Q60 11 75 19M14 50q-4-6 6-5m13 8q-5-8 6-7M24 40q2 2 3 0 1 2 3 0M4 37l-5-2m7 6-6 1m43-3 6-1m-6 4 5 2" fill="none"/>
@@ -118,19 +94,18 @@
                 <use href="#star" transform="translate(-15 10) scale(.85)"/>
               </g>
             </g>
-            <use href="#star" transform="translate(357 12) scale(.5)"/><use href="#star" transform="translate(205 48) scale(.34)"/><use href="#star" transform="translate(60 14) scale(.43)"/>
           </svg>
         </section>
 
         <section id="settings" aria-label="陪伴设置" hidden>
           <div class="heading">
             <h1>陪伴设置</h1>
-            <button id="sample"><svg><use href="#play"/></svg>试播问候<span> · 固定台词</span></button>
+            <button id="sample" title="播放固定示例，不受人设影响"><svg><use href="#play"/></svg>试播问候</button>
           </div>
           <div class="options">
             <label for="voice">想让我怎么说话？</label>
             <textarea rows="2" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙了一天的时候，就陪我一起发会儿呆。</textarea>
-            <small>日常和 Codex 共用。离线时使用预设台词。</small>
+            <small>日常与 Codex 共用，离线时使用预设台词。</small>
             <div class="row">
               <span>主动搭话</span>
               <div id="freq" role="group" aria-label="主动搭话">
@@ -156,55 +131,41 @@
       </div>
 
       <section id="pet" aria-label="桌宠">
-        <div id="orbit">
-          <svg id="dial" viewBox="0 0 270 200" aria-hidden="true">
-            <defs>
-              <linearGradient id="glint" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop stop-color="#b2caff"/><stop offset=".28" stop-color="#e7b6ee"/>
-                <stop offset=".5" stop-color="#ffe39c"/><stop offset=".75" stop-color="#f6b0ba"/>
-                <stop offset="1" stop-color="#b9caff"/>
-              </linearGradient>
-            </defs>
-            <g fill="none" stroke="url(#glint)">
-              <path d="M28 147a107 107 0 0 1 214 0"/>
-              <g class="inner">
-                <path d="M68 147a67 67 0 0 1 134 0M80 147a55 55 0 0 1 110 0" opacity=".6" stroke-width=".65"/>
-                <path d="M92 147a43 43 0 0 1 86 0" stroke-dasharray="1 4"/>
-              </g>
-            </g>
-            <path id="ticks" stroke="url(#glint)" stroke-linecap="round"/>
-            <path class="cord" d="M28 120Q32 67 57 44Q94 14 135 13Q176 14 213 44Q239 67 242 120" fill="none"/>
-            <g id="needle"><circle cx="135" cy="80" r="3.2" fill="currentColor"/></g>
-            <g color="currentColor"><use href="#star" transform="translate(30 59) scale(.51)"/><use href="#star" transform="translate(212 33) scale(.48)"/><use href="#star" transform="translate(164 122) scale(.32)"/></g>
-          </svg>
-          <button id="fold" aria-label="收起轮盘" title="收起轮盘">
-            <svg><use href="#moon"/></svg><svg><use href="#close"/></svg>
-          </button>
-        </div>
-        <div id="speech" hidden role="status"></div>
         <div id="actor" tabindex="0" role="button" aria-label="摸摸她">
           <img id="portrait" src="cat.webp" draggable="false" alt="">
           <canvas id="model"></canvas><canvas id="effects"></canvas>
         </div>
-        <button id="open" aria-label="展开轮盘" title="展开轮盘" hidden><svg><use href="#star"/></svg></button>
+        <div id="hub">
+          <button id="open" aria-label="互动轮盘" title="展开轮盘" aria-expanded="false" aria-controls="orbit">
+            <svg><use href="#star"/></svg><svg><use href="#close"/></svg>
+          </button>
+          <div id="orbit" role="group" aria-label="互动动作" hidden></div>
+        </div>
+        <div id="speech" hidden>
+          <button id="line" aria-describedby="pageHint"><span id="words" aria-live="polite"></span></button>
+          <svg class="heart"><use href="#love"/></svg>
+          <span id="pageHint" class="sr"></span>
+          <button id="hideSpeech" aria-label="关闭气泡"><svg><use href="#close"/></svg></button>
+        </div>
       </section>
     </main>
+
     <footer>
-      <small id="note">仅供预览 · 刷新后重置</small>
       <nav aria-label="预览场景">
-        <button id="wheel" aria-pressed="true"><svg><use href="#paw"/></svg>轮盘</button>
+        <button data-menu="fan" aria-pressed="false"><svg><use href="#fan"/></svg>扇形</button>
+        <button data-menu="stack" aria-pressed="false"><svg><use href="#stack"/></svg>竖排</button>
+        <button id="bubble" aria-pressed="true"><svg><use href="#chat"/></svg>气泡</button>
+        <span aria-hidden="true"></span>
         <button id="showNotes" aria-pressed="true"><svg><use href="#todos"/></svg>便签</button>
         <button id="showSettings" aria-pressed="false"><svg><use href="#gear"/></svg>设置</button>
       </nav>
-      <small class="credits">角色原案 ZipZipPipe　参考图 SHINO</small>
     </footer>
-
     <dialog>
-      <h2>试试这几个小动作</h2>
+      <h2>交互预览</h2>
       <button id="back" aria-label="关闭说明"><svg><use href="#close"/></svg></button>
-      <p>上方切换两套设计，右上角可换浅色桌面、减少动效。下方可以单独开关轮盘和窗口。</p>
-      <p>点月亮收起轮盘，点她身旁的星星再展开。勾掉一件小事，再对她说「你好」。也可以连续敲三下头。</p>
-      <p>这是一份独立的交互草稿。便签和设置只在本页试用，刷新即重置，不访问个人数据、不调用服务，也不会真的发提醒。</p>
+      <p>点右耳旁的星星展开或收起动作。下方「扇形」和「竖排」可直接对比两种位置。悬停或用 Tab 聚焦图标能看见动作名称。</p>
+      <p>气泡下方有小三角时，点气泡读下一句。点最后一句或按 Esc 收起。勾掉一条便签，再选「你好」试试。</p>
+      <p>右上角可换桌面、减少动效。便签与设置仅在本页试用，刷新后重置。问候使用固定台词，不会接入个人数据、模型服务或真实提醒。</p>
       <p id="mode"></p>
       <small>角色原案 <a href="https://space.bilibili.com/4168597">ZipZipPipe</a> · 参考图 <a href="https://x.com/shino_ojisan/status/2135037455304982661">SHINO</a> · CatIdle 非商用二创</small>
       <details><summary>模型与运行时许可</summary><pre><a href="../../assets/models/README.md">角色与素材使用说明</a> · <a href="../../THIRD_PARTY_NOTICES.md">第三方声明</a></pre></details>
