@@ -87,25 +87,62 @@ function petFrame(base, area) {
   }
 }
 
-// 保留系统缩放和调整大小，旧版 Windows 沿用不透明的冷灰底
+const acrylic =
+  process.platform === 'win32' && Number(require('node:os').release().split('.')[2]) >= 22621
+
 function panelOptions() {
-  const acrylic =
-    process.platform === 'win32' && Number(require('node:os').release().split('.')[2]) >= 22621
   return {
     frame: false,
     useContentSize: true,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: acrylic ? '#00000000' : '#282730',
-    ...(acrylic ? { backgroundMaterial: 'acrylic' } : {}),
+    // 系统会在整个窗口上铺毛玻璃，不能在内容区外预留透明的缩放边框
+    ...(acrylic ? { backgroundMaterial: 'acrylic', thickFrame: false } : {}),
   }
 }
 
-// 与两个面板的 22px 圆角一致，连同系统材质和鼠标命中区域一起裁切
+function glassFrame(user, hwnd) {
+  // 保留 Windows 拖边缩放，Electron 仍将整个窗口作为内容区
+  const get = user.func('long __stdcall GetWindowLongW(uintptr_t, int)')
+  const set = user.func('long __stdcall SetWindowLongW(uintptr_t, int, long)')
+  const refresh = user.func(
+    'int __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, unsigned int)',
+  )
+  const GWL_STYLE = -16
+  const WS_THICKFRAME = 0x40000
+  const style = get(hwnd, GWL_STYLE)
+  if (style && !(style & WS_THICKFRAME)) {
+    const SWP_NOSIZE = 1,
+      SWP_NOMOVE = 2,
+      SWP_NOZORDER = 4,
+      SWP_NOACTIVATE = 16,
+      SWP_FRAMECHANGED = 32
+    const flags = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER
+    if (set(hwnd, GWL_STYLE, style | WS_THICKFRAME)) refresh(hwnd, 0, 0, 0, 0, 0, flags)
+  }
+
+  // 让 DWM 对内容、遮罩、材质一次性裁圆，避免两种圆角之间露出底层
+  const attribute = require('koffi')
+    .load('dwmapi.dll')
+    .func('long __stdcall DwmSetWindowAttribute(uintptr_t, unsigned int, void *, unsigned int)')
+  const DWMWA_WINDOW_CORNER_PREFERENCE = 33
+  const DWMWA_BORDER_COLOR = 34
+  const DWMWCP_ROUND = 2
+  const DWMWA_COLOR_NONE = 0xfffffffe
+  attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, new Uint32Array([DWMWCP_ROUND]), 4)
+  attribute(hwnd, DWMWA_BORDER_COLOR, new Uint32Array([DWMWA_COLOR_NONE]), 4)
+}
+
 function shapePanel(win) {
   if (process.platform !== 'win32') return
   const koffi = require('koffi')
   const user = koffi.load('user32.dll')
+  const handle = win.getNativeWindowHandle()
+  const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE()
+  if (acrylic) return glassFrame(user, hwnd)
+
+  // 旧系统使用不透明底色，仍按内容区裁切窗口
   const gdi = koffi.load('gdi32.dll')
   const getRect = user.func('int __stdcall GetWindowRect(uintptr_t, void *)')
   const getClient = user.func('int __stdcall GetClientRect(uintptr_t, void *)')
@@ -113,8 +150,6 @@ function shapePanel(win) {
   const setRegion = user.func('int __stdcall SetWindowRgn(uintptr_t, void *, int)')
   const rounded = gdi.func('void * __stdcall CreateRoundRectRgn(int,int,int,int,int,int)')
   const dispose = gdi.func('int __stdcall DeleteObject(void *)')
-  const handle = win.getNativeWindowHandle()
-  const hwnd = handle.length === 8 ? handle.readBigUInt64LE() : handle.readUInt32LE()
   let lastSize
   function update() {
     if (win.isDestroyed() || win.isMinimized()) return

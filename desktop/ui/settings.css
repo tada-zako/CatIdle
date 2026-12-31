@@ -25,9 +25,8 @@ body {
   display: grid;
   grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   padding: 22px 25px 18px;
-  border-radius: 22px;
-  border: 1px solid #ffffff15;
-  border-top-color: transparent;
+  /* 窗口统一裁圆，底色铺满到系统边界 */
+  border: 1px solid transparent;
   box-shadow: inset 0 1px #eeeaff22;
   background: rgb(41 40 51 / 89%);
   color: var(--text);
