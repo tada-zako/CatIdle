@@ -13,6 +13,7 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
         function () {
           const rect = (q) => document.querySelector(q).getBoundingClientRect()
           const surface = testPet.p.canvas
+          testPet.draw()
           const canvas = surface.getBoundingClientRect()
           const buttons = [...document.querySelectorAll('#wheel button')].map((b) =>
             b.getBoundingClientRect(),
@@ -27,9 +28,15 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
               (b) =>
                 !buttons.some(
                   (c) =>
-                    b !== c && c.x < b.right && c.right > b.x && c.y < b.bottom && c.bottom > b.y,
+                    b !== c &&
+                    Math.hypot(
+                      c.x + c.width / 2 - b.x - b.width / 2,
+                      c.y + c.height / 2 - b.y - b.height / 2,
+                    ) <
+                      (c.width + b.width) / 2,
                 ),
             ),
+            clear: buttons.every((b) => !testPet.opaque(b.x + b.width / 2, b.y + b.height / 2)),
             above: buttons.every((b) => b.bottom <= canvas.top + 1),
             below: buttons.every((b) => b.top >= canvas.bottom - 1),
             canvas: [canvas.top, canvas.bottom],
@@ -79,9 +86,8 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
       assert.deepEqual(b.buffer, b.expected, JSON.stringify({ where, height, b }))
       assert.equal(b.buttons, 6)
       assert.ok(b.visible && b.separate, JSON.stringify({ where, height, b }))
-      if (where === 'top-left') assert.ok(b.below)
-      else if (where === 'bottom-right') assert.ok(b.above)
-      else assert.ok(b.below || b.above)
+      // 近耳扇形可进入画布透明区域，每个圆心都要避开角色并能命中按钮
+      assert.ok(b.clear, JSON.stringify({ where, height, b }))
       assert.ok(
         await run("getComputedStyle(document.querySelector('#notice')).visibility==='hidden'"),
       )
@@ -108,6 +114,7 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
         buffer: b.buffer,
         above: b.above,
         below: b.below,
+        clear: b.clear,
         stable: true,
       })
     }

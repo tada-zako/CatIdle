@@ -57,7 +57,7 @@ function decode(value) {
     throw Error('Invalid version or key')
   const auto = version === 1 ? true : value.auto
   const projects = version === 2 ? value.projects : value.project === null ? [] : [value.project]
-  const { detail = 'auto', greet = false, greeted = '', logging = true } = value
+  const { detail = 'auto', greet = defaults.greet, greeted = '', logging = true } = value
   const {
     llm = false,
     todoText = false,

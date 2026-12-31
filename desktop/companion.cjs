@@ -8,6 +8,7 @@ const {
 } = require('electron')
 const path = require('node:path')
 const { preferences } = require('./preferences.cjs')
+const { panelOptions } = require('./window.cjs')
 const { notices, available } = require('./notices.cjs')
 const { checkTrust } = require('./trust.cjs')
 const { listen, inspect } = require('./hooks.cjs')
@@ -61,10 +62,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     : clipboard
   let suspended = false
   const recent = require('./lines.cjs').moments()
-  function addMoment(type) {
-    if (recent.add(type) && settingsWindow && !settingsWindow.isDestroyed())
-      settingsWindow.webContents.send('recent-changed', recent.view())
-  }
+  const addMoment = (type) => recent.add(type)
   const memory = require('./memory.cjs').memory({
     data,
     config: prefs.get,
@@ -74,7 +72,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
         settingsWindow.webContents.send('memory-changed')
     },
   })
-  const { chatter, period } = require('./chatter.cjs')
+  const { chatter } = require('./chatter.cjs')
   let tasks
   const canShow = () => visible && !choosing && !suspended && !blocked() && !tasks?.editing()
   const deck = notices({
@@ -160,6 +158,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     ready: canShow,
     resume: check,
     menuChanged,
+    badge: (value) => send('todo-badge', value),
     completed: () => addMoment('complete'),
   })
   function check() {
@@ -233,7 +232,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
       prior.global?.id !== next.global?.id ||
       JSON.stringify(prior.projects) !== JSON.stringify(projects)
     const changed =
-      !prior || ['url', 'model', 'cipher', 'predict', 'detail'].some((k) => prior[k] !== next[k])
+      !prior || ['url', 'model', 'cipher', 'predict'].some((k) => prior[k] !== next[k])
     if (prior) {
       if (prior.frequency !== next.frequency) daily.cancel((e) => e.source === 'idle')
       if (!next.greet) daily.cancel((e) => e.source === 'greeting')
@@ -329,6 +328,7 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     )
       return
     if (op === 'get') return view()
+    if (op === 'minimize') return settingsWindow.minimize()
     if (op === 'refreshQuota') {
       guard.refresh()
       return guard.view()
@@ -350,26 +350,6 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
     if (op === 'clearHistory') {
       history.clear()
       return history.view()
-    }
-    if (op === 'replay') {
-      if (['idle', 'greeting'].includes(input?.sample)) {
-        if (!visible) show(true)
-        const result = require('./lines.cjs').lines()(
-          input.sample,
-          undefined,
-          [],
-          period(Date.now()),
-        )
-        result.beats[0].cue = input.sample === 'idle' ? 'nod' : 'peek'
-        deck.enqueue({ kind: 'demo', result })
-        return result.mode
-      }
-      if (!['chat', 'done', 'open', 'story'].includes(input?.sample)) return
-      if (input.sample !== 'chat' && !visible) show(true)
-      return deck.replay(input.sample, {
-        predict: input.predict === true,
-        detail: input.detail,
-      })
     }
     if (busy) return { error: '正在保存，请稍后再试' }
     busy = true
@@ -480,21 +460,21 @@ function companion({ win, data, send, smoke, menuChanged, show, blocked, resting
   })
   async function open() {
     if (settingsWindow) {
+      if (settingsWindow.isMinimized()) settingsWindow.restore()
       if (!smoke) settingsWindow.focus()
       return settingsWindow
     }
     daily.cancel((e) => ['idle', 'greeting'].includes(e.source))
     settingsWindow = new BrowserWindow({
-      title: 'CatIdle · 听我说嘛',
-      width: 514,
-      height: 656,
-      minWidth: 450,
-      minHeight: 500,
-      show: false,
-      backgroundColor: '#fffaf6',
-      autoHideMenuBar: true,
+      ...panelOptions(),
+      title: 'CatIdle · 设置',
+      width: 490,
+      height: 620,
+      minWidth: 414,
+      minHeight: 488,
       webPreferences: {
         preload: path.join(__dirname, 'settings-preload.cjs'),
+        backgroundThrottling: !smoke,
         sandbox: true,
         nodeIntegration: false,
         contextIsolation: true,

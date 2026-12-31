@@ -11,6 +11,7 @@ const inbound = [
   'gesture',
   'conflicts',
   'layout',
+  'todo-badge',
 ]
 contextBridge.exposeInMainWorld('desktop', {
   init: () => ipcRenderer.invoke('init'),

@@ -3,10 +3,12 @@ const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const { todoStore, dueAt } = require('./todos.cjs')
 const { reminders } = require('./reminders.cjs')
+const { panelOptions } = require('./window.cjs')
 
-function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuChanged }) {
+function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuChanged, badge }) {
   let panel,
     receipt,
+    lastBadge,
     label = '便签…',
     stopped = false
   let testTime
@@ -23,6 +25,17 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     if (stopped) return
     const { error, items, now } = store.view()
     const n = dueAt(items, now).length
+    // 日期按本地日历计算，提醒按绝对时间计算，桌宠只收到角标状态
+    const today = new Date(now).toLocaleDateString('sv-SE')
+    const pending = items.filter((item) => !item.done)
+    const soon = pending.some(({ date, reminder }) =>
+      reminder ? reminder.at <= now + 86400000 : date && date <= today,
+    )
+    const state = soon ? 'due' : pending.length ? 'pending' : ''
+    if (lastBadge !== state) {
+      lastBadge = state
+      badge(state)
+    }
     const next = error ? '便签 · 保存异常…' : n ? '便签 · ' + n + ' 条到期…' : '便签…'
     if (label !== next) {
       label = next
@@ -42,6 +55,7 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     )
       return
     if (op === 'get') return view()
+    if (op === 'minimize') return panel.minimize()
     if (op === 'seen') {
       if (receipt && input === receipt.id && panel.isVisible() && !panel.isMinimized()) {
         const { refs } = receipt
@@ -76,15 +90,14 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     daily.cancel((e) => ['idle', 'greeting'].includes(e.source))
     panel = new BrowserWindow({
       title: 'CatIdle · 便签',
-      width: 438,
-      height: 557,
-      minWidth: 394,
+      ...panelOptions(),
+      width: 400,
+      height: 494,
+      minWidth: 364,
       minHeight: 412,
-      show: false,
-      backgroundColor: '#fffdf8',
-      autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'todos-preload.cjs'),
+        backgroundThrottling: !smoke,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -113,6 +126,7 @@ function todoPanel({ data, smoke, deck, daily, ready, completed, resume, menuCha
     open,
     check,
     start() {
+      lastBadge = undefined
       clock.resume()
       changed()
     },

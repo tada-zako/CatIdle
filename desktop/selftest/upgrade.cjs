@@ -73,25 +73,20 @@ module.exports = async function seed(data, storage) {
       }
       assert.equal(await ui("document.querySelector('#persona').value"), actual.persona)
       assert.equal(await ui("document.querySelectorAll('#persona').length"), 1)
-      for (const id of [
-        'llm',
-        'todoText',
-        'greet',
-        'quota',
-        'prompt',
-        'predict',
-        'auto',
-        'logging',
-      ]) {
+      for (const id of ['llm', 'todoText', 'quota', 'prompt', 'predict', 'auto', 'logging']) {
         assert.equal(await ui("document.getElementById('" + id + "').checked"), false, id)
       }
+      assert.equal((await ui('window.preferences.get()')).greet, false)
       await capture(w, 'daily-' + dpi + '-upgrade')
       await press('nav [data-panel=roots]')
+      await press('#list [data-id="' + projects[0].id + '"]')
       await ui(
         "document.getElementById('path').textContent='D:/Demo/Upgrade';document.getElementById('prompt').scrollIntoView({block:'center'})",
       )
-      assert.match(await ui("document.querySelector('#root').innerText"), /30 次总结/)
       await capture(w, 'daily-' + dpi + '-upgrade-root')
+      await press('#projectMemory')
+      assert.match(await ui("document.querySelector('#memoryRule').innerText"), /30 次总结/)
+      await press('#memoryReturn')
       assert.equal(calls.length, 0)
       const event = (name, folder = directory) =>
         eventFor(
@@ -120,7 +115,7 @@ module.exports = async function seed(data, storage) {
       assert.equal(companion.fixture.history.view().rows.length, 0)
       assert.equal(companion.fixture.memory.view().summaries.length, 1)
       await click('close')
-      await press('nav [data-panel=pet]')
+      await press('nav [data-panel=profile]')
       const custom = '叫我队长，语气轻松一点。'
       await ui(
         'document.getElementById("persona").value=' +
@@ -156,6 +151,7 @@ module.exports = async function seed(data, storage) {
         url: '',
         model: '',
         key: '',
+        forget: true,
       })
       next.logging(true)
       reloaded.fixture.history.set(true)

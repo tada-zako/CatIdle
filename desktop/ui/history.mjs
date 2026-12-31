@@ -50,23 +50,40 @@ const node = (tag, text) => {
   el.textContent = text
   return el
 }
-export function mountHistory(api, roots, statuses, selected, hint) {
+function describe(row) {
+  const title = node('div', source(row))
+  title.className = 'pair'
+  title.append(node('small', time(row.at)))
+  const result = node('small', summary(row))
+  if (row.outcome === 'failed') result.className = 'warn'
+  return [title, result]
+}
+export function mountHistory(api, navigation, statuses, hint, decide) {
+  const { roots, current, compact, show, openRoot } = navigation
   let data,
     seq = 0
   const project = $('projectFilter'),
     filter = $('phaseFilter'),
     records = $('records')
+  function syncProjects() {
+    if (
+      project.length !== roots().length + 1 ||
+      roots().some((r, i) => project.options[i + 1].value !== r.id)
+    ) {
+      const prev = project.value
+      project.replaceChildren(
+        new Option('所有项目', ''),
+        ...roots().map((r) => new Option(compact(r), r.id)),
+      )
+      if (roots().some((r) => r.id === prev)) project.value = prev
+    }
+  }
   function render() {
     if (!data) return
     const { enabled, rows, cleared } = data
     $('logging').checked = enabled
     $('clearLog').disabled = !rows.length
-    const prev = project.value
-    project.replaceChildren(
-      new Option('所有项目', ''),
-      ...roots().map((r) => new Option(r.path.split(/[\\/]/).filter(Boolean).at(-1), r.id)),
-    )
-    if (roots().some((r) => r.id === prev)) project.value = prev
+    syncProjects()
     const id = project.value
     const latest = [...statuses.values()]
       .filter((s) => !id || s.rootId === id)
@@ -79,13 +96,14 @@ export function mountHistory(api, roots, statuses, selected, hint) {
     $('lastEvent').textContent = event
     $('checkRoot').hidden = !!latest && latest.name === 'Stop'
     const recent = rows[0]
-    $('recent').textContent = !enabled
-      ? '已关闭记录'
-      : recent
-        ? time(recent.at) + ' · ' + source(recent) + ' · ' + summary(recent)
-        : cleared
-          ? '清空后暂无记录'
-          : event
+    $('openLog').textContent = '查看全部 · ' + rows.length
+    if (enabled && recent) {
+      $('recent').replaceChildren(...describe(recent))
+    } else {
+      $('recent').replaceChildren(
+        node('small', !enabled ? '已关闭记录' : cleared ? '清空后暂无记录' : event),
+      )
+    }
     const found = rows.filter(
       (r) =>
         (!id || r.rootId === id) &&
@@ -97,6 +115,7 @@ export function mountHistory(api, roots, statuses, selected, hint) {
           error: ['failed', 'cancelled'].includes(r.outcome),
         }[filter.value],
     )
+    const focus = document.activeElement.closest('#records details')?.dataset.id
     const open = new Set([...records.querySelectorAll('details[open]')].map((el) => el.dataset.id))
     records.replaceChildren()
     if (!found.length) {
@@ -119,14 +138,7 @@ export function mountHistory(api, roots, statuses, selected, hint) {
       d.dataset.id = r.id
       d.open = open.has(r.id)
       const label = document.createElement('summary')
-      label.append(
-        node(
-          'small',
-          time(r.at) + '　' + source(r) + ' · ' + (r.eventTag ?? r.sessionTag + ' / ' + r.turnTag),
-        ),
-        node('span', summary(r)),
-      )
-      if (r.outcome === 'failed') label.lastChild.className = 'warn'
+      label.append(...describe(r))
       const info = [
         r.eventTag ? '事件 ' + r.eventTag : '会话 ' + r.sessionTag + '　轮次 ' + r.turnTag,
         '记忆 ' +
@@ -139,35 +151,67 @@ export function mountHistory(api, roots, statuses, selected, hint) {
       ]
       d.append(label, node('p', info.join('\n')))
       records.append(d)
+      if (focus === r.id) label.focus({ preventScroll: true })
     }
   }
   async function refresh() {
     const ticket = ++seq
-    const next = await api.history()
-    if (ticket === seq) {
-      data = next
-      render()
+    try {
+      const next = await api.history()
+      if (ticket === seq) {
+        data = next
+        render()
+      }
+    } catch {
+      if (ticket === seq) hint('无法读取请求记录。', true)
     }
   }
-  function show(id) {
-    document.querySelector('nav [data-panel=service]').click()
-    $('service').hidden = true
-    $('history').hidden = false
+  function open(origin) {
+    if (!show('service', 'history')) return
+    // 来路与筛选条件分开保存，切换筛选后仍可回到原目录
+    $('historyReturn').textContent = origin ? compact(origin) : '模型服务'
+    $('historyReturn').onclick = () => (origin ? openRoot(origin.id) : show('service'))
     filter.value = 'all'
     $('sourceFilter').value = ''
-    project.value = id
+    syncProjects()
+    project.value = origin?.id || ''
     render()
     refresh()
   }
-  $('openLog').onclick = () => show('')
-  $('projectLog').onclick = () => show(selected())
+  $('openLog').onclick = () => open()
+  $('projectLog').onclick = () => open(current())
+  $('checkRoot').onclick = () => openRoot(project.value)
   project.onchange = filter.onchange = $('sourceFilter').onchange = render
-  $('logging').onchange = async (e) => {
-    const value = await api.logging(e.target.checked)
-    if (value.error) hint(value.error, true)
-    await refresh()
+  async function update(op, enabled) {
+    $('logging').disabled = true
+    try {
+      const value = await api[op](enabled)
+      if (value.error) hint(value.error, true)
+    } catch {
+      hint('请求记录修改失败，请重试。', true)
+    } finally {
+      await refresh()
+      $('logging').disabled = false
+    }
   }
-  $('clearLog').onclick = () => api.clearHistory().then(refresh)
+  $('logging').onchange = () => {
+    const enabled = $('logging').checked
+    if (enabled || !data?.rows.length) return update('logging', enabled)
+    $('logging').checked = true
+    decide(
+      '关闭并清空记录？',
+      '本次运行的全部请求记录会一起清空，包括其他项目。',
+      '关闭并清空',
+      () => update('logging', false),
+    )
+  }
+  $('clearLog').onclick = () =>
+    decide(
+      '清空全部请求记录？',
+      '这会清空所有来源和项目的请求记录，记忆和便签不受影响。',
+      '清空',
+      () => update('clearHistory'),
+    )
   api.onHistory(refresh)
   return { refresh, render }
 }

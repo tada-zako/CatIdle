@@ -339,7 +339,7 @@ function notices({
       return
     }
     state.stopped = true
-    const { persona, predict, url, model, detail } = settings
+    const { persona, predict, url, model } = settings
     let record
     try {
       record = history?.begin({ thread, turn, project, url, model })
@@ -373,7 +373,6 @@ function notices({
         predict,
         url,
         model,
-        detail,
         context,
         question,
         questionTruncated: answer?.questionTruncated,

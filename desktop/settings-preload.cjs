@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const request = (op, value) => ipcRenderer.invoke('preferences', op, value)
 contextBridge.exposeInMainWorld('preferences', {
+  minimize: () => request('minimize'),
   get: () => request('get'),
   refreshQuota: () => request('refreshQuota'),
   onQuota: (fn) => ipcRenderer.on('quota-changed', (_event, value) => fn(value)),
@@ -17,10 +18,8 @@ contextBridge.exposeInMainWorld('preferences', {
   memory: () => request('memory'),
   manageMemory: (input) => request('manageMemory', input),
   onMemory: (fn) => ipcRenderer.on('memory-changed', () => fn()),
-  onRecent: (fn) => ipcRenderer.on('recent-changed', (_event, recent) => fn(recent)),
   clearHistory: () => request('clearHistory'),
   logging: (value) => request('logging', value),
   onHistory: (fn) => ipcRenderer.on('history-changed', () => fn()),
-  replay: (sample, predict, detail) => request('replay', { sample, predict, detail }),
   onStatus: (fn) => ipcRenderer.on('hook-status', (_event, status) => fn(status)),
 })

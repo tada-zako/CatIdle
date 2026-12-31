@@ -73,7 +73,9 @@ module.exports = async function ({
   const receipt = path.join(data, 'quota.json')
   const shotGuard = async (name) => {
     await ui(
-      "document.querySelector('main').scrollTop=0;document.getElementById('path').textContent='D:/Demo/test project'",
+      `document.querySelector('main').scrollTop=0
+      document.getElementById('path').textContent='D:/Demo/test project'
+      document.querySelectorAll('#list .folder > span:first-of-type small').forEach(label=>label.textContent='D:/Demo/test project')`,
     )
     await shot(name)
   }

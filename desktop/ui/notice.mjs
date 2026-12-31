@@ -1,4 +1,4 @@
-export function mountNotice(insets, show) {
+export function mountNotice(show) {
   const box = document.querySelector('#notice')
   const get = (s) => box.querySelector(s)
   const actions = get('footer')
@@ -44,7 +44,10 @@ export function mountNotice(insets, show) {
 
     const { kind, text, target, fullTarget, stage, demo, multi, copied, hasChoice, expanded } = page
     const choice = kind === 'choice'
-    box.classList.toggle('sample-line', demo && !choice && !multi)
+    const casual = ['idle', 'greeting', 'interaction'].includes(page.origin)
+    const advance = page.more && !choice && !expanded && page.origin !== 'reminder'
+    box.classList.toggle('casual', casual)
+    box.classList.toggle('more', advance)
     get('header').hidden = !demo && !multi && !choice
     get('b').hidden = !demo
     get('b').textContent = '演示'
@@ -55,8 +58,15 @@ export function mountNotice(insets, show) {
     source.setAttribute('aria-expanded', !!expanded)
     get('.target').textContent = expanded ? fullTarget : ''
     const message = get('.message')
-    message.textContent = text
-    // Prefer a phrase break for short lines without changing their text.
+    // 口述可点正文翻页，只有闲聊类气泡允许点末句收起，提醒与建议保留显式操作
+    const line = advance || casual ? document.createElement('button') : message
+    if (line !== message) {
+      line.dataset.action = advance ? 'next' : 'close'
+      line.setAttribute('aria-description', advance ? '下一句' : '收起气泡')
+      message.replaceChildren(line)
+    }
+    line.textContent = text
+    // 短句优先在标点后折行，不改动原文
     if (!choice && Array.from(text).length <= 22) {
       const index = text.search(/[，？！；]/u) + 1
       if (index > 0 && Array.from(text.slice(index)).length <= 13) {
@@ -64,10 +74,11 @@ export function mountNotice(insets, show) {
         clause.textContent = text.slice(index)
         const start = document.createElement('span')
         start.textContent = text.slice(0, index)
-        message.replaceChildren(start, clause)
+        line.replaceChildren(start, clause)
       }
     }
     message.hidden = !!expanded
+    message.scrollTop = 0
     message.classList.remove('dense')
     if (message.offsetHeight > 61) message.classList.add('dense')
     get('.state').textContent = [
@@ -98,8 +109,7 @@ export function mountNotice(insets, show) {
         actions.lastChild.title = '直接看建议'
         actions.lastChild.setAttribute('aria-label', '直接看建议')
       }
-      if (page.more) add('next', '▼')
-      else if (hasChoice) add('next', '看建议 ›')
+      if (!page.more && hasChoice) add('next', '看建议 ›')
     }
     if (choice && !stage) add('back', '‹ 返回')
     if (stage === 'saved') add('cancel', '取消')
@@ -117,15 +127,13 @@ export function mountNotice(insets, show) {
     const top = below ? innerHeight - below + gap : space - box.offsetHeight - gap
     box.style.top = Math.max(4, Math.min(top, innerHeight - box.offsetHeight - 4)) + 'px'
   }
-  function applyLayout(layout) {
-    ;({ above, below } = layout)
-    document.body.style.setProperty('--below', below + 'px')
-    document.body.style.setProperty('--above', above + 'px')
+  function applyLayout(top, bottom) {
+    above = top
+    below = bottom
+    box.style.maxHeight = (below || above + 86) - 8 + 'px'
     box.classList.toggle('below', !!below)
     position()
   }
-  applyLayout(insets)
-  window.desktop.on('layout', applyLayout)
   new ResizeObserver(position).observe(box)
   window.addEventListener('resize', position)
   window.desktop.on('conflicts', (keys) => {
@@ -143,6 +151,7 @@ export function mountNotice(insets, show) {
     }
   })
   return {
+    position: applyLayout,
     visible: () => !!page,
     hit: (x, y) => {
       const target = document.elementFromPoint(x, y)

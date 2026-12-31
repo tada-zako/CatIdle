@@ -1,0 +1,212 @@
+/* 月历贴着输入栏浮起，保持便签列表和输入栏的原位 */
+#when {
+  --gold: var(--amber, #d0b083);
+  --icon: 15px;
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto;
+  z-index: 3;
+  max-height: calc(100vh - 134px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 11px 13px 12px;
+  border-radius: 17px;
+  border: 1px solid #ddd5ff20;
+  border-top-color: #eee6ff30;
+  background: #302f3a;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  box-shadow:
+    0 10px 28px #100f1c55,
+    0 2px 7px #100f1c36;
+  transform-origin: 93% top;
+  animation: calendar-in 0.18s var(--out);
+}
+@keyframes calendar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+#when button {
+  height: 28px;
+  outline-offset: 0;
+}
+#when .month-bar,
+#when .decide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#when .month {
+  width: 88px;
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 600;
+}
+#when [data-move] {
+  color: var(--sub);
+  width: 28px;
+}
+#when [data-move='-1'] svg {
+  rotate: 90deg;
+}
+#when [data-move='1'] svg {
+  rotate: -90deg;
+}
+#when [data-offset] {
+  width: 44px;
+  color: var(--sub);
+  background: #ffffff0a;
+}
+#when [data-offset='0'] {
+  margin-left: auto;
+}
+#when [data-offset][aria-pressed='true'] {
+  color: var(--rose);
+  background: #e4abb91b;
+}
+#when :is(.week, .days) {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+#when .week {
+  color: var(--dim);
+  margin: 7px 0 2px;
+  font-size: 12px;
+}
+#when .days button {
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+}
+#when .days .faint {
+  color: #858390;
+}
+#when .days [aria-current='date'] {
+  color: var(--rose);
+  box-shadow: inset 0 0 0 1px #e4abb96b;
+}
+#when .days button:hover {
+  background: #ffffff13;
+  color: var(--text);
+}
+#when .days button[aria-pressed='true'] {
+  background: var(--rose);
+  color: #30242e;
+  font-weight: 700;
+  animation: calendar-pick 0.21s var(--spring);
+}
+@keyframes calendar-pick {
+  from {
+    scale: 0.86;
+  }
+}
+#when .alarms {
+  display: grid;
+  grid-template-columns: 1.15fr repeat(3, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid #ffffff14;
+  padding-top: 10px;
+  margin: 9px 0 10px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+#when .alarms button:is(:hover, [aria-pressed='true']) {
+  color: var(--gold);
+  background-color: #d0b08318;
+}
+#when .alarms [data-time=''][aria-pressed='true'] {
+  color: var(--text);
+  background-color: #ffffff10;
+}
+#when .clock {
+  display: flex;
+  align-items: center;
+  padding: 1px 4px 1px 8px;
+  background: var(--inset);
+  border-radius: 9px;
+  color: var(--gold);
+  transition: box-shadow 0.15s;
+}
+#when .clock svg {
+  margin-right: 3px;
+  --icon: 13px;
+}
+#when .clock:focus-within {
+  box-shadow: 0 0 0 1px #d0b08388;
+}
+#when .clock input {
+  font-size: 13px;
+  padding: 0;
+  width: 26px;
+  height: 28px;
+  text-align: center;
+  border: none;
+  border-radius: 7px;
+  background: none;
+}
+#when .clock input::placeholder {
+  font-size: 12px;
+  color: var(--dim);
+}
+#when .clock input:focus {
+  background: #d0b08313;
+  outline: none;
+}
+#when .decide {
+  justify-content: space-between;
+  color: var(--sub);
+  font-size: 12px;
+}
+#when .decide span {
+  white-space: nowrap;
+}
+#when .decide button {
+  height: 31px;
+  font-size: 13px;
+}
+#when .reset {
+  padding-inline: 10px;
+}
+#when .error {
+  color: var(--rose);
+}
+#when .confirm {
+  width: 62px;
+  background: #e4abb924;
+  color: var(--rose);
+}
+#when .confirm:hover:not(:disabled) {
+  background: #e4abb938;
+}
+#when .confirm:disabled {
+  opacity: 0.5;
+}
+
+#when .locked {
+  display: block;
+  margin: 10px 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+@media (max-height: 469px) {
+  #when {
+    padding-block: 8px;
+    max-height: calc(100vh - 116px);
+  }
+  #when .days button {
+    width: 23px;
+    height: 23px;
+  }
+  #when .week {
+    margin-top: 4px;
+  }
+  #when .alarms {
+    padding-top: 7px;
+    margin: 6px 0;
+  }
+}

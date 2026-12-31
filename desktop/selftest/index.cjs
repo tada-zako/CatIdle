@@ -218,6 +218,15 @@ module.exports = async ({
   const noticeText = () => run("document.querySelector('#notice').innerText")
   const capture = async (w, name) => {
     await w.webContents.capturePage(undefined, { stayHidden: true })
+    // 隐藏窗口在截图时才推进合成帧，静态截图取控件动画终态，逐帧检查单独执行
+    if (w !== win || name.includes('wheel')) {
+      await w.webContents.executeJavaScript(`(() => {
+        const root = document.getElementById('wheel') || document.body
+        for (const a of root.getAnimations({subtree:true})) {
+          if (a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()
+        }
+      })()`)
+    }
     await wait(180)
     const image = await w.webContents.capturePage(undefined, { stayHidden: true })
     fs.writeFileSync(path.join(out, name + '.png'), image.toPNG())
@@ -443,6 +452,7 @@ module.exports = async ({
   assert.ok(await setup("document.querySelector('#predict').checked"))
   assert.equal(await setup("document.querySelectorAll('#persona').length"), 1)
   assert.equal(await setup("document.querySelectorAll('[name=style]').length"), 0)
+  await panel('profile')
   const editPersona = async (value) =>
     setup(`(()=>{const box=document.getElementById('persona')
     box.value=${JSON.stringify(value)};box.dispatchEvent(new Event('input',{bubbles:true}))
@@ -451,16 +461,15 @@ module.exports = async ({
     assert.deepEqual(await editPersona(bad), [bad, 'true', true])
   const persona = '叫我店长。先说结论，再告诉我还有什么没有验证。'
   assert.deepEqual(await editPersona(persona), [persona, 'false', false])
+  await panel('pet')
   assert.deepEqual(
     await setup(
-      "[document.querySelector('#greet').checked, document.querySelector('#frequency').value,document.querySelector('#llm').checked]",
+      "window.preferences.get().then(p=>[p.greet, document.querySelector('#frequency [aria-pressed=true]').value,document.querySelector('#llm').checked])",
     ),
     [true, 'low', false],
   )
   for (const freq of ['high', 'off', 'medium']) {
-    await setup(
-      `(()=>{const f=document.querySelector('#frequency'); f.value='${freq}';f.dispatchEvent(new Event('input',{bubbles:true}))})()`,
-    )
+    await setup(`document.querySelector('#frequency [value=${freq}]').click()`)
     assert.equal(await setup("document.getElementById('persona').value"), persona)
   }
   await setup("document.getElementById('apply').click()")
@@ -478,17 +487,25 @@ module.exports = async ({
   assert.equal(local[0].source, 'wheel')
   assert.equal(local[0].phase, 'not_called')
   assert.equal(local[0].display, 'displayed')
-  assert.match(
-    await setup("document.getElementById('memoryInfo').textContent"),
-    new RegExp('本次互动 ' + companion.fixture.recent.view().length + ' '),
-  )
+  const moments = (await setup('window.preferences.memory()')).recent
+  assert.equal(moments.length, companion.fixture.recent.view().length)
+  assert.equal(moments.at(-1).type, 'hello')
   await click('close')
   companion.fixture.history.clear()
   report.offline = { persona: true, frequency: true, requestCount: 0 }
   await shoot(options, 'pet')
+  await panel('profile')
+  await shoot(options, 'profile')
   const beforeSample = companion.fixture.recent.view().map((v) => v.at)
   for (const sample of ['idle', 'greeting']) {
-    await setup(`document.querySelector('[data-sample=${sample}]').click()`)
+    const result = require('../lines.cjs').lines()(
+      sample,
+      undefined,
+      [],
+      require('../chatter.cjs').period(Date.now()),
+    )
+    result.beats[0].cue = sample === 'idle' ? 'nod' : 'peek'
+    companion.deck.enqueue({ kind: 'demo', result })
     await wait(110)
     assert.match(await noticeText(), /演示/)
     await capture(win, 'daily-' + dpi + '-demo-' + sample)
@@ -500,13 +517,12 @@ module.exports = async ({
   )
   assert.equal(companion.fixture.history.view().rows.length, 0)
   assert.equal(companion.fixture.prefs.get().greeted, '')
-  await setup("document.querySelector('[data-sample=chat]').click()")
+  assert.equal(companion.deck.replay('chat'), 'quiet')
   await wait(80)
-  assert.match(await setup("document.querySelector('#replayed').innerText"), /安静跳过/)
+  assert.equal(await setup("document.querySelectorAll('[data-sample]').length"), 0)
   assert.equal(companion.hasNotice(), false)
   if (companion.integration) {
-    // Exercise the real replay buttons with the small pet animating. Check every
-    // delivered compositor frame, including frames before the bubble settles.
+    // 固定样例只从隔离自检注入，逐帧检查小号角色和原生窗口
     win.showInactive()
     const native = mover.bounds()
     const record = process.argv.includes('--pet-replay-frames')
@@ -523,12 +539,13 @@ module.exports = async ({
       tick()
     })()`)
     await wait(150)
+    const center = await run('testPet.p.canvas.clientWidth / 2 / innerWidth')
     win.webContents.beginFrameSubscription((image) => {
       const { width, height } = image.getSize()
       const pixels = image.toBitmap()
       // At the default bottom-right location the torso fills the center near
       // the bottom edge. A stale, shifted or clipped texture leaves it empty.
-      const index = (Math.floor(height * 0.95) * width + Math.floor(width / 2)) * 4
+      const index = (Math.floor(height * 0.95) * width + Math.floor(width * center)) * 4
       if (!(pixels[index + 3] >= 128)) clipped.push(frames)
       if (!isDeepStrictEqual(mover.bounds(), native)) shifted.push(frames)
       if (record) fs.writeFileSync(path.join(dir, frames + '.png'), image.toPNG())
@@ -537,7 +554,7 @@ module.exports = async ({
     try {
       assert.equal(await setup("document.getElementById('persona').value"), persona)
       for (const sample of ['done', 'open', 'story']) {
-        await setup(`document.querySelector('[data-sample=${sample}]').click()`)
+        companion.deck.replay(sample)
         await wait(record ? 750 : 250)
         assert.match(await noticeText(), /演示/)
         assert.deepEqual(mover.bounds(), native)
@@ -635,6 +652,7 @@ module.exports = async ({
     const js = (code) => w.webContents.executeJavaScript(code)
     await wait(160)
     await js(`document.querySelector('nav [data-panel="roots"]').click()
+    document.querySelector('#list [data-id]').click()
     document.querySelector('#path').textContent='D:/Demo/CatIdle'`)
     await shoot(w, stale ? 'stale' : 'normal')
     w.setSize(450, 500)

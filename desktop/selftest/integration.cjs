@@ -113,16 +113,22 @@ module.exports = async function ({
     restart()
     await wait(180)
     let settings = await open()
+    const ui = (code) => settings.webContents.executeJavaScript(code)
+    const openProject = async () => {
+      await ui(`document.getElementById('rootsMenu').click()
+        document.querySelector('#list [data-id="${id}"]').click()`)
+      await wait(100)
+    }
     const read = () =>
       settings.webContents.executeJavaScript(
         "document.querySelector('#status').textContent+document.querySelector('#generation').textContent",
       )
     await wait(200)
+    await openProject()
     assert.match(await read(), /尚未收到/)
     await send(false, 'one')
     await wait(100)
     assert.match(await read(), /UserPromptSubmit/)
-    const ui = (code) => settings.webContents.executeJavaScript(code)
     await ui("document.querySelector('#projectLog').click()")
     await wait(80)
     assert.match(
@@ -147,20 +153,13 @@ module.exports = async function ({
     console.log('Foreground unchanged. Shortcut:', registered ? 'registered' : 'conflict fallback')
     settings = await open()
     await wait(240)
+    await openProject()
     assert.match(await read(), /Stop.*摘要已生成/)
-    assert.match(await ui("document.getElementById('lastSummary').textContent"), /测试摘要/)
+    assert.match((await ui('window.preferences.memory()')).summaries.at(-1).summary, /测试摘要/)
     await ui("document.getElementById('projectMemory').click()")
     await wait(120)
     assert.match(await ui("document.getElementById('memories').innerText"), /测试摘要/)
-    const shot = async (name) => {
-      await settings.webContents.capturePage(undefined, { stayHidden: true })
-      await wait(100)
-      const frame = await settings.webContents.capturePage(undefined, { stayHidden: true })
-      fs.writeFileSync(
-        path.join(out, 'daily-' + (await run('devicePixelRatio')) + '-' + name + '.png'),
-        frame.toPNG(),
-      )
-    }
+    const shot = (name) => capture(settings, name)
     const press = async (selector) => {
       await ui(`document.querySelector('${selector}').click()`)
       await wait(100)
@@ -168,7 +167,7 @@ module.exports = async function ({
     await shot('project-memory')
     await press('[data-memory=edit]')
     await ui(
-      "document.getElementById('memoryText').value='修正过的项目总结。\\n第二段，保留标点！'",
+      "document.getElementById('memoryText').value='修正过的项目总结。\\n第二段，保留标点！';document.getElementById('memoryText').dispatchEvent(new Event('input'))",
     )
     await press('#saveMemory')
     assert.equal(
@@ -178,22 +177,27 @@ module.exports = async function ({
     await press('[data-memory=delete]')
     await press('#confirmMemory')
     assert.equal((await ui('window.preferences.memory()')).summaries.length, 0)
-    await press('[data-layer=notes]')
+    await press('nav [data-panel=profile]')
+    await press('#openMemory')
     await press('#addMemory')
-    await ui("document.getElementById('memoryText').value='喜欢先听结论'")
+    await ui(
+      "document.getElementById('memoryText').value='喜欢先听结论';document.getElementById('memoryText').dispatchEvent(new Event('input'))",
+    )
     await press('#saveMemory')
     await shot('preferences')
     assert.equal((await ui('window.preferences.memory()')).notes[0].text, '喜欢先听结论')
-    await press('[data-layer=recent]')
+    await press('#memoryReturn')
     assert.ok((await ui('window.preferences.memory()')).recent.length > 0)
-    await shot('recent')
+    await shot('profile')
     const todos = fs.readFileSync(path.join(data, 'todos.json'), 'utf8')
-    await press('#forgetLayer')
-    await press('#confirmMemory')
+    // 近期事件不再作为长期记忆的子页显示，原有清除隔离性仍通过同一接口核对
+    await ui(
+      "window.preferences.memory().then(m=>window.preferences.manageMemory({op:'clear',layer:'recent',version:m.revision}))",
+    )
     assert.equal((await ui('window.preferences.memory()')).recent.length, 0)
     assert.equal(fs.readFileSync(path.join(data, 'todos.json'), 'utf8'), todos)
     assert.equal((await ui('window.preferences.history()')).rows.length, 1)
-    await press('#memoryReturn')
+    await openProject()
     await ui("document.querySelector('#projectLog').click()")
     await wait(120)
     const snapshot = await ui('window.preferences.history()')
@@ -248,6 +252,7 @@ module.exports = async function ({
       pic.toPNG(),
     )
     await ui("document.querySelector('#clearLog').click()")
+    await press('#proceed')
     await wait(120)
     assert.match(await ui("document.querySelector('#records').innerText"), /清空后暂无/)
     await ui(
@@ -264,7 +269,7 @@ module.exports = async function ({
     assert.ok(!globalShortcut.isRegistered('Ctrl+Alt+Right'))
     assert.ok(receipts.every((r) => !Object.hasOwn(r, 'question')))
     await ui("document.querySelector('#model').value='demo-small'")
-    await press('nav [data-panel=roots]')
+    await openProject()
     await press('#prompt')
     await press('#apply')
     assert.equal(prefs.get().projects[0].prompt, true)
@@ -288,7 +293,7 @@ module.exports = async function ({
     assert.equal((await ui('window.preferences.memory()')).summaries.at(-1).usedPrompt, true)
     assert.equal((await ui('window.preferences.history()')).rows[0].question, true)
     await click('close')
-    await press('nav [data-panel=roots]')
+    await openProject()
     await press('#prompt')
     await press('#apply')
     assert.equal(prefs.get().projects[0].prompt, false)

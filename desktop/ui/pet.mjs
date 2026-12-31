@@ -41,13 +41,22 @@ async function boot() {
     }
     return false
   }
-  const notice = mountNotice(settings.insets, (cue) => {
+  const notice = mountNotice((cue) => {
     clearTimeout(hideTimer)
     bubble.classList.remove('on')
     playCue(cue)
   })
   const wheel = mountWheel(canvas, send, on)
-  wheel.position(settings.insets)
+  // 右侧留白只给扇形操作，角色、粒子和气泡始终对齐原来的画布
+  function layout({ above, below, width }) {
+    document.body.style.setProperty('--above', above + 'px')
+    document.body.style.setProperty('--below', below + 'px')
+    document.body.style.setProperty('--pet-width', width + 'px')
+    notice.position(above, below)
+    wheel.position()
+  }
+  layout(settings.insets)
+  on('layout', layout)
   on('gesture', (action) => {
     if (!active || down || settings.pass || pet.loop) return
     const r = canvas.getBoundingClientRect()
@@ -84,8 +93,7 @@ async function boot() {
 
     const { x, y } = pointer
     scene.advance(dt, pointer, { follow: settings.follow, dragging: !!down, hover })
-    // Pointer capture keeps the pet interactive throughout a gesture.
-    // Skip the synchronous GPU readback until the button is up.
+    // 指针捕获期间保持可交互，松开前不做同步像素读取
     if (down) return
     const onNotice = notice.hit(x, y)
     const body = !settings.pass && !onNotice && opaque(x, y)

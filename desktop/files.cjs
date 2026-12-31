@@ -10,6 +10,8 @@ module.exports = {
   'desktop/ui/todos.html': 'text/html',
   'desktop/ui/todos.mjs': 'text/javascript',
   'desktop/ui/todos.css': 'text/css',
+  'desktop/ui/schedule.mjs': 'text/javascript',
+  'desktop/ui/schedule.css': 'text/css',
   'desktop/ui/index.html': 'text/html',
   'desktop/ui/style.css': 'text/css',
   'desktop/ui/pet.mjs': 'text/javascript',

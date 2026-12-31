@@ -8,14 +8,50 @@
     />
     <title>CatIdle · 便签</title>
     <link rel="stylesheet" href="todos.css" />
+    <link rel="stylesheet" href="schedule.css" />
   </head>
   <body>
+    <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <g id="star">
+          <path
+            d="M12 2c1.6 6.8 3.2 8.4 10 10-6.8 1.6-8.4 3.2-10 10-1.6-6.8-3.2-8.4-10-10 6.8-1.6 8.4-3.2 10-10Z"
+          />
+        </g>
+        <g id="close"><path d="m6 6 12 12M18 6 6 18" /></g>
+        <g id="plus"><path d="M5 12h14M12 5v14" /></g>
+        <g id="down"><path d="m6 9 6 6 6-6" /></g>
+        <g id="bell">
+          <path
+            d="M12 2v2m6 6a6 6 0 0 0-12 0c0 3-1 5-2 6q-1 1.5 1 1.5h14q2 0 1-1.5c-1-1-2-3-2-6ZM10 20.5q2 2 4 0"
+          />
+        </g>
+        <g id="flag">
+          <path
+            d="m11 3.7-2.4 5-5.4.8a1 1 0 0 0-.6 1.8l4 3.8-.9 5.2a1 1 0 0 0 1.5 1l4.8-2.6 4.8 2.6a1 1 0 0 0 1.5-1l-.9-5.2 4-3.8a1 1 0 0 0-.6-1.8l-5.4-.8-2.4-5a1.1 1.1 0 0 0-2 0Z"
+          />
+        </g>
+        <g id="tick"><path d="m5 12 4.5 4.5L19 7" stroke-width="2.4" /></g>
+        <g id="minus"><path d="M5 12h14" /></g>
+        <g id="pencil"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1ZM14 6l4 4" /></g>
+        <g id="trash"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></g>
+      </defs>
+    </svg>
     <header>
-      <h1><span aria-hidden="true">✦</span> 便签</h1>
+      <h1>我的便签</h1>
       <time id="today"></time>
+      <button id="minimize" title="最小化" aria-label="最小化">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#minus" /></svg>
+      </button>
+      <button id="dismiss" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#close" /></svg>
+      </button>
     </header>
     <section id="editor" aria-label="新建便签">
-      <div class="compose">
+      <div class="write">
+        <button id="save" aria-label="添加便签" title="添加便签" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#plus" /></svg>
+        </button>
         <input
           id="title"
           type="text"
@@ -24,37 +60,123 @@
           placeholder="记一件小事…"
           aria-label="便签内容"
         />
-        <button id="save" class="primary">添加</button>
+        <button id="cancel" hidden title="取消编辑" aria-label="取消编辑">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#close" /></svg>
+        </button>
+        <button id="important" title="标为重要" aria-label="标为重要" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flag" /></svg>
+        </button>
+        <button
+          id="schedule"
+          title="日期与提醒"
+          aria-label="日期与提醒"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="when"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#bell" /></svg>
+        </button>
       </div>
-      <div class="tools">
-        <button id="important" aria-pressed="false">☆ 重要</button>
-        <button id="schedule" aria-expanded="false" aria-controls="when">日期与提醒</button>
-        <button id="cancel" hidden>取消</button>
-        <span id="counter">0 / 200</span>
-      </div>
-      <div id="when" hidden>
-        <label>日期<input id="date" type="date" /></label>
-        <label>提醒<input id="time" type="time" /></label>
-        <button id="clearTime">清除提醒</button>
-        <small id="preview"></small>
+      <div class="info"><span id="stamp"></span><span id="counter" hidden></span></div>
+      <div id="when" role="dialog" aria-label="日期与提醒" hidden>
+        <div class="month-bar">
+          <button type="button" data-move="-1" aria-label="上个月">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#down" /></svg>
+          </button>
+          <span class="month" aria-live="polite"></span>
+          <button type="button" data-move="1" aria-label="下个月">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#down" /></svg>
+          </button>
+          <button type="button" data-offset="0">今天</button>
+          <button type="button" data-offset="1">明天</button>
+        </div>
+        <div class="week" aria-hidden="true">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span
+          ><span>日</span>
+        </div>
+        <div class="days" role="group" aria-label="选择日期"></div>
+        <div class="alarms" role="group" aria-label="提醒时间">
+          <button type="button" data-time="">不提醒</button>
+          <button type="button" data-time="09:00">09:00</button>
+          <button type="button" data-time="14:00">14:00</button>
+          <button type="button" data-time="21:00">21:00</button>
+          <div class="clock">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#bell" /></svg>
+            <input
+              id="hour"
+              aria-label="小时"
+              inputmode="numeric"
+              maxlength="2"
+              autocomplete="off"
+              placeholder="时"
+            />:
+            <input
+              id="minute"
+              aria-label="分钟"
+              inputmode="numeric"
+              maxlength="2"
+              autocomplete="off"
+              placeholder="分"
+            />
+          </div>
+        </div>
+        <span class="locked" hidden>已完成的便签只能改日期，恢复后可设提醒</span>
+        <div class="decide">
+          <button type="button" class="reset" title="清除日期和提醒">重置</button>
+          <span role="status"></span>
+          <button type="button" class="confirm">确定</button>
+        </div>
       </div>
     </section>
-    <div class="status">
+    <div class="group">
+      <div class="note-tabs" role="tablist" aria-label="便签状态">
+        <button id="pendingTab" role="tab" aria-controls="pendingList" aria-selected="true">
+          待办 <span id="left"></span>
+        </button>
+        <button
+          id="doneTab"
+          role="tab"
+          aria-controls="doneList"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          已完成 <span id="count"></span>
+        </button>
+      </div>
+      <button id="due" hidden></button>
+    </div>
+    <div id="pendingList" class="list" role="tabpanel" aria-labelledby="pendingTab">
+      <ul id="active"></ul>
+      <p id="empty" hidden></p>
+    </div>
+    <div id="doneList" class="list" role="tabpanel" aria-labelledby="doneTab" hidden>
+      <ul id="done"></ul>
+      <p id="noHistory" hidden>完成的小事会收在这里。</p>
+    </div>
+    <footer>
       <output id="status" role="status"></output>
       <button id="reload" hidden>重新载入</button>
-    </div>
-    <main>
-      <div class="group">
-        <h2 id="count"></h2>
-        <button id="due" hidden></button>
-      </div>
-      <p id="empty">还没有待办。写一句话，按回车就能记下。</p>
-      <ul id="active"></ul>
-      <details id="archive" hidden>
-        <summary id="finished"></summary>
-        <ul id="done"></ul>
-      </details>
-    </main>
+      <svg class="sketch" aria-hidden="true" viewBox="216 8 120 56">
+        <g class="sleeping" transform="translate(240 11) rotate(-4)">
+          <path
+            d="M6 43q-1-14 12-18l-2-12q0-3 3-1l9 8q7-1 13 2l11-6q3-2 2 2l-2 12q3 5 2 11c26 5 36-6 23-12-9-4-4-14 5-10 21 10 11 38-27 34H22Q6 54 6 43Z"
+          />
+          <path
+            d="M46 24Q60 11 75 19M14 50q-4-6 6-5m13 8q-5-8 6-7M24 40q2 2 3 0 1 2 3 0M4 37l-5-2m7 6-6 1m43-3 6-1m-6 4 5 2"
+            fill="none"
+          />
+          <path
+            class="asleep"
+            d="M16 35q3 4 6 0m10 1q3 4 6 0M-8 27h7l-7 7h7M-17 17h6l-6 6h6"
+            fill="none"
+          />
+          <g class="awake">
+            <path d="M19 34v2m16-2v2" stroke-width="3" />
+            <use href="#star" transform="translate(-15 10) scale(.85)" />
+          </g>
+        </g>
+      </svg>
+    </footer>
     <script type="module" src="./todos.mjs"></script>
   </body>
 </html>

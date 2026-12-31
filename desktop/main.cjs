@@ -255,7 +255,7 @@ function cursor() {
 }
 function beginDrag() {
   if (s.pass || drag) return
-  const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
+  const scale = screen.getDisplayMatching(petBounds()).scaleFactor
   drag = startDrag(mover, scale)
   if (!drag) return
   companion.check()

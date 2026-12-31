@@ -1,9 +1,9 @@
+import { dateKey, relativeDay, mountSchedule } from './schedule.mjs'
+
 const api = window.todos
 const $ = (id) => document.getElementById(id)
-const dateText = (at) => new Date(at).toLocaleDateString('sv-SE')
-const timeText = (at) =>
-  new Date(at).toLocaleTimeString('zh-CN', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
-const when = (at) => dateText(at) + ' ' + timeText(at)
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+const schedule = mountSchedule($('schedule'), modified)
 const ref = ({ id, revision }) => ({ id, revision })
 const el = (tag, text, cls) => {
   const node = document.createElement(tag)
@@ -11,118 +11,156 @@ const el = (tag, text, cls) => {
   if (cls) node.className = cls
   return node
 }
-let data,
-  editing,
-  important = false,
-  changedTime = false,
-  dirty = false,
-  confirmId,
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  const use = document.createElementNS(svg.namespaceURI, 'use')
+  use.setAttribute('href', '#' + name)
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.append(use)
+  return svg
+}
+function button(label, click, cls, symbol) {
+  const b = el('button', symbol ? '' : label, cls)
+  if (symbol) {
+    b.append(icon(symbol))
+    b.title = label
+    b.setAttribute('aria-label', label)
+  }
+  b.onclick = click
+  return b
+}
+let data, editing, original, confirmId, snooze
+let dirty = false,
   busy = false,
   composing = false,
+  important = false,
   seq = 0
+
 function hint(text, error = false) {
   $('status').textContent = text
   $('status').classList.toggle('error', error)
 }
-function expand(show) {
-  $('when').hidden = !show
-  $('schedule').setAttribute('aria-expanded', show)
+function localSchedule(item) {
+  if (!item?.reminder) return { date: item?.date || '', time: '' }
+  const local = new Date(item.reminder.at)
+  const time = [local.getHours(), local.getMinutes()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+  return { date: dateKey(local), time }
+}
+function stamp({ date, time }) {
+  const day =
+    date === relativeDay(0, data.now) ? '今天' : date === relativeDay(1, data.now) ? '明天' : date
+  return time ? day + ' ' + time : day
+}
+function keepReminder({ date, time }) {
+  return !!editing?.reminder && date === original.date && time === original.time
 }
 function preview() {
   const n = Array.from($('title').value).length
+  $('counter').hidden = n <= data.limit - 20
   $('counter').textContent = n + ' / ' + data.limit
   $('counter').classList.toggle('error', n > data.limit)
   $('save').disabled = busy || data.invalid || n > data.limit || !$('title').value.trim()
   $('cancel').hidden = !dirty && !editing
-  $('save').textContent = editing ? '保存' : '添加'
-  $('editor').setAttribute('aria-label', editing ? '编辑便签' : '新建便签')
-  $('important').textContent = important ? '★ 重要' : '☆ 重要'
   $('important').setAttribute('aria-pressed', important)
-  const date = $('date').value,
-    time = $('time').value
-  $('time').disabled = !!editing?.done
-  $('clearTime').disabled = !time
-  $('preview').textContent = time
-    ? date
-      ? '按本地时间提醒 · ' + date + ' ' + time
-      : '还需要选一个日期。'
-    : '只选日期不会收到提醒。'
-  if (time && editing?.reminder && !changedTime)
-    $('preview').textContent =
-      (editing.reminder.shownAt ? '已提醒 · ' : '提醒 · ') + when(editing.reminder.at)
-  $('schedule').textContent = date ? date.slice(5) + (time ? ' ' + time : '') : '日期与提醒'
+  const value = schedule.get()
+  const shown = keepReminder(value) && editing.reminder.shownAt !== null
+  const prefix = !value.date ? '' : !value.time ? '日期 ' : shown ? '已提醒 ' : '提醒 '
+  const label = prefix + stamp(value)
+  $('stamp').textContent = label
+  $('stamp').toggleAttribute('data-alarm', !!value.time)
+  $('schedule').classList.toggle('set', !!value.date)
+  $('schedule').toggleAttribute('data-alarm', !!value.time)
+  $('schedule').title = label || '日期与提醒'
+  $('schedule').setAttribute('aria-label', '日期与提醒 ' + label)
+  return n
 }
 function draft(item) {
   editing = item
-  changedTime = false
   dirty = false
-  $('title').value = item?.text ?? ''
-  $('date').value = item?.date ?? ''
-  $('time').value = item?.reminder ? timeText(item.reminder.at) : ''
   important = !!item?.important
-  expand(!!item?.date)
+  $('title').value = item?.text ?? ''
+  original = localSchedule(item)
+  schedule.set(original, !!item?.done)
+  $('editor').setAttribute('aria-label', item ? '编辑便签' : '新建便签')
+  $('save').title = item ? '保存便签' : '添加便签'
+  $('save').setAttribute('aria-label', $('save').title)
+  $('save')
+    .querySelector('use')
+    .setAttribute('href', item ? '#tick' : '#plus')
   preview()
 }
 function modified() {
+  if (!data) return
   if (editing && !dirty) {
     // 不重建列表或表单，保留输入法组词与光标位置
     for (const button of document.querySelectorAll('li[data-id="' + editing.id + '"] button'))
       button.disabled = true
   }
   dirty = true
-  preview()
+  const length = preview()
   if (data.error) hint(data.error, true)
-  else if ($('save').disabled) hint('请写一行 1～200 字的便签。', true)
-  else hint('尚未保存')
+  else if (length > data.limit) hint('请写一行 1～200 字的便签。', true)
+  else hint(editing ? '正在编辑 · 尚未保存' : '')
 }
-function button(text, click, cls) {
-  const b = el('button', text, cls)
-  b.onclick = click
-  return b
+function edit(item) {
+  if (busy) return
+  if (dirty) return hint('请先保存或取消正在编辑的便签。', true)
+  draft(item)
+  $('title').focus()
+  $('title').select()
+  hint(item.done ? '编辑已完成便签' : '正在编辑')
 }
 function row(item) {
   const li = el('li', '')
   li.dataset.id = item.id
-  const check = button(item.done ? '✓' : '', () => run('toggle', ref(item)), 'check')
+  const check = button(item.done ? '恢复' : '完成', () => run('toggle', ref(item)), 'check', 'tick')
   check.setAttribute('role', 'checkbox')
   check.setAttribute('aria-checked', item.done)
-  check.setAttribute('aria-label', (item.done ? '恢复' : '完成') + '这条便签')
-  const body = el('div', '', 'body'),
-    title = el('p', item.text)
-  if (item.important) title.prepend(el('span', '★ 重要', 'pin'))
-  body.append(title)
+  check.setAttribute('aria-label', check.title + ' ' + item.text)
+  const body = el('div', '', 'body')
+  body.append(el('span', item.text, 'caption'))
   const r = item.reminder
   if (r) {
-    const due = r.at <= data.now
-    body.append(
-      el(
-        'small',
-        (r.shownAt ? '已提醒' : due ? '已到期' : '提醒') + ' · ' + when(r.at),
-        due ? 'late' : '',
-      ),
-    )
-  } else if (item.date) body.append(el('small', item.date))
+    const prefix = r.shownAt !== null ? '已提醒 · ' : r.at <= data.now ? '已到期 · ' : ''
+    const label = el('small', prefix + stamp(localSchedule(item)), 'reminder')
+    label.prepend(icon('bell'))
+    body.append(label)
+  } else if (item.date) body.append(el('small', stamp(localSchedule(item))))
   li.append(check, body)
   if (item.id === confirmId) {
+    li.className = 'confirm'
     li.append(
       button('确定删除', () => run('remove', ref(item)), 'danger'),
-      button('取消', () => {
-        confirmId = null
-        render()
-      }),
+      button(
+        '取消',
+        () => {
+          confirmId = null
+          render()
+        },
+        'dismiss',
+      ),
     )
   } else {
+    const pin = button(
+      '标为重要',
+      () =>
+        run('pin', {
+          ...ref(item),
+          text: item.text,
+          date: item.date || '',
+          time: '',
+          keep: true,
+          important: !item.important,
+        }),
+      'pin',
+      'flag',
+    )
+    pin.setAttribute('aria-pressed', item.important)
     li.append(
-      button('编辑', () => {
-        if (dirty) {
-          hint('请先保存或取消正在编辑的便签。', true)
-          return
-        }
-        draft(item)
-        $('title').focus()
-        $('title').select()
-        hint(item.done ? '编辑已完成便签' : '正在编辑')
-      }),
+      button('编辑', () => edit(item), 'edit', 'pencil'),
       button(
         '删除',
         () => {
@@ -130,35 +168,137 @@ function row(item) {
           render()
         },
         'danger',
+        'trash',
       ),
+      pin,
     )
   }
-  if (editing?.id === item.id && dirty)
+  if (data.invalid || (editing?.id === item.id && dirty))
     li.querySelectorAll('button').forEach((b) => (b.disabled = true))
   return li
 }
-function render() {
-  $('today').textContent = new Date(data.now).toLocaleDateString('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-  })
+
+const dueNow = (item) =>
+  !item.done && item.reminder && item.reminder.at <= data.now && item.reminder.shownAt === null
+function dueButton() {
+  const n = data.items.filter(dueNow).length
+  $('due').hidden = !n
+  $('due').textContent = n + ' 条到期 · ' + ($('pendingList').hidden ? '查看' : '知道了')
+}
+function showDue() {
+  const first = data.items.find(dueNow)
+  if (first)
+    $('active')
+      .querySelector('li[data-id="' + first.id + '"]')
+      ?.scrollIntoView({ block: 'nearest' })
+}
+function selectList(done) {
+  for (const [name, selected] of [
+    ['pending', !done],
+    ['done', done],
+  ]) {
+    const tab = $(name + 'Tab')
+    tab.setAttribute('aria-selected', selected)
+    tab.tabIndex = selected ? 0 : -1
+    $(name + 'List').hidden = !selected
+  }
+  for (const li of $('active').querySelectorAll('.completed')) li.remove()
+  $('empty').hidden = !!$('active').childElementCount
+  if (data) dueButton()
+  if (confirmId) {
+    confirmId = null
+    render()
+  }
+}
+$('pendingTab').onclick = () => selectList(false)
+$('doneTab').onclick = () => selectList(true)
+document.querySelector('.note-tabs').onkeydown = (event) => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const done = event.key === 'End' || (event.key !== 'Home' && event.target === $('pendingTab'))
+  selectList(done)
+  $(done ? 'doneTab' : 'pendingTab').focus()
+}
+function count(id, n) {
+  const value = $(id)
+  if (value.textContent === String(n)) return
+  if (value.textContent && !still.matches)
+    value.animate([{ scale: 0.84 }, { scale: 1.11 }, { scale: 1 }], { duration: 240 })
+  value.textContent = n
+}
+
+// 只对确认落盘的完成动作演出，连续勾选时各行独立收起
+function fold(id) {
+  const li = $('active').querySelector('li[data-id="' + id + '"]')
+  if (!li || $('pendingList').hidden || still.matches || $('active').querySelector('.confirm'))
+    return false
+  const check = li.querySelector('.check')
+  if (li.contains(document.activeElement)) {
+    const buttons = [...$('active').querySelectorAll('.check:enabled')]
+    const i = buttons.indexOf(check)
+    ;(buttons[i + 1] || buttons[i - 1] || $('pendingTab')).focus()
+  }
+  const cat = document.querySelector('.sleeping')
+  clearTimeout(snooze)
+  cat.classList.add('peek')
+  snooze = setTimeout(() => cat.classList.remove('peek'), 1350)
+  li.classList.add('completed')
+  li.inert = true
+  check.disabled = true
+  check.setAttribute('aria-checked', 'true')
+  check.animate([{ scale: 0.78 }, { scale: 1.17 }, { scale: 1 }], { duration: 230 })
+  const animation = li.animate(
+    [
+      { height: li.offsetHeight + 'px', opacity: 1 },
+      { height: '0px', paddingBlock: '0px', opacity: 0 },
+    ],
+    { delay: 340, duration: 150, easing: 'ease-out', fill: 'forwards' },
+  )
+  animation.onfinish = () => {
+    li.remove()
+    $('empty').hidden = !!$('active').childElementCount
+  }
+  return true
+}
+function render(completedId, addedId) {
+  const today = new Date(data.now)
+  $('today').dateTime = dateKey(today)
+  const weekday = today.toLocaleDateString('zh-CN', { weekday: 'short' })
+  $('today').textContent = `${today.getMonth() + 1} 月 ${today.getDate()} 日　${weekday}`
   const active = data.items.filter((v) => !v.done),
     done = data.items.filter((v) => v.done)
-  $('active').replaceChildren(...active.map(row))
+  // 刷新时只还原清单内部的键盘焦点，操作其他行不打断输入和月历
+  const focused = document.activeElement
+  const list = focused.closest('ul')
+  const old = focused.closest('li')
+  const index = old ? [...list.children].indexOf(old) : -1
+  if (!completedId || !fold(completedId)) $('active').replaceChildren(...active.map(row))
   $('done').replaceChildren(...done.map(row))
-  $('archive').hidden = !done.length
-  $('finished').textContent = '已完成 · ' + done.length
-  $('count').textContent = '待办 · ' + active.length
-  $('empty').hidden = !!active.length
+  if (list && !focused.isConnected && !list.parentElement.hidden) {
+    const same = list.querySelector('li[data-id="' + old.dataset.id + '"]')
+    const next = same || list.children[Math.min(index, list.childElementCount - 1)]
+    const control = same?.querySelector('.' + focused.className + ':enabled')
+    ;(
+      control ||
+      next?.querySelector('.check:enabled') ||
+      $(list.parentElement.getAttribute('aria-labelledby'))
+    ).focus()
+  }
+  if (addedId) {
+    const added = document.querySelector('li[data-id="' + addedId + '"]')
+    added?.classList.add('new')
+    added?.scrollIntoView({ block: 'nearest' })
+  }
+  count('left', active.length)
+  count('count', done.length)
+  $('empty').hidden = !!$('active').childElementCount
   $('empty').textContent = data.invalid
     ? '请先恢复便签文件。'
     : done.length
       ? '都划掉啦，休息一会儿吧。'
       : '还没有待办。写一句话，按回车就能记下。'
-  const due = active.filter((i) => i.reminder && i.reminder.at <= data.now && !i.reminder.shownAt)
-  $('due').hidden = !due.length
-  $('due').textContent = due.length + ' 条到期 · 知道了'
+  $('noHistory').hidden = !!done.length
+  dueButton()
   $('reload').hidden = !data.invalid
   if (data.error) hint(data.error, true)
   preview()
@@ -168,43 +308,64 @@ async function refresh(opened = false) {
   const value = await api.get()
   if (ticket !== seq || busy) return
   data = value
+  if (opened && data.ticket) selectList(false)
   render()
   if (opened && data.ticket && document.visibilityState === 'visible') {
+    showDue()
     const id = data.ticket
     requestAnimationFrame(() => {
-      if (data.ticket === id) api.seen(id)
+      if (data.ticket === id && !$('pendingList').hidden && $('when').hidden) api.seen(id)
     })
   }
 }
 async function run(op, input) {
   if (busy) return
-  if (dirty && editing && editing.id === input?.id && ['toggle', 'remove'].includes(op)) {
+  const same = editing && editing.id === input?.id
+  if (dirty && same && ['toggle', 'remove', 'pin'].includes(op)) {
     hint('请先保存或取消正在编辑的便签。', true)
     return
   }
   busy = true
   ++seq
-  document.body.inert = true
+  let completedId, addedId
+  const saving = op === 'save'
+  if (saving) $('editor').inert = true
   try {
-    const value = await api[op](input)
-    data = value
+    const before = data.items
+    data = await api[op === 'pin' ? 'save' : op](input)
     if (data.problem) hint(data.problem, true)
     else {
       confirmId = null
-      if (op === 'save' || (op !== 'reload' && editing && editing.id === input?.id && !dirty))
+      if (op === 'toggle' && data.items.some((v) => v.id === input.id && v.done))
+        completedId = input.id
+      if (saving) {
+        if (input.id) addedId = input.id
+        else {
+          const known = new Set(before.map((item) => item.id))
+          addedId = data.items.find((item) => !known.has(item.id))?.id
+        }
+        selectList(!!editing?.done)
         draft()
+      } else if (same && !dirty) draft()
       hint(
         dirty
           ? '尚未保存'
-          : { toggle: '已更新', remove: '已删除', save: '已保存', reload: '已重新载入' }[op],
+          : {
+              toggle: '已更新',
+              remove: '已删除',
+              save: '已保存',
+              pin: '已更新',
+              reload: '已重新载入',
+            }[op],
       )
     }
   } catch {
     hint('保存失败，输入已保留。请重试。', true)
   } finally {
     busy = false
-    document.body.inert = false
-    if (data) render()
+    $('editor').inert = false
+    render(completedId, addedId)
+    if (saving) $('title').focus()
   }
 }
 function save() {
@@ -213,13 +374,15 @@ function save() {
     modified()
     return
   }
+  const value = schedule.get()
+  const keep = keepReminder(value)
   run('save', {
     ...(editing ? ref(editing) : {}),
     text: $('title').value,
     important,
-    date: $('date').value,
-    time: $('time').value,
-    keep: !!editing?.reminder && !changedTime,
+    date: keep ? editing.date : value.date,
+    time: value.time,
+    keep,
   })
 }
 $('title').oncompositionstart = () => {
@@ -236,30 +399,26 @@ $('title').onkeydown = (e) => {
   }
 }
 $('title').oninput = modified
-$('time').oninput = $('date').oninput = () => {
-  changedTime = true
-  modified()
-}
-$('clearTime').onclick = () => {
-  $('time').value = ''
-  changedTime = true
-  modified()
-}
 $('important').onclick = () => {
   important = !important
   modified()
 }
-$('schedule').onclick = () => expand($('when').hidden)
 $('save').onclick = save
 $('cancel').onclick = () => {
   draft()
   hint('')
   render()
+  $('title').focus()
 }
 $('reload').onclick = () => run('reload')
 $('due').onclick = () => {
-  if (data.ticket) api.seen(data.ticket)
+  if ($('pendingList').hidden) {
+    selectList(false)
+    showDue()
+  } else if (data.ticket) api.seen(data.ticket)
 }
+$('dismiss').onclick = () => window.close()
+$('minimize').onclick = () => api.minimize()
 api.onChange(() => {
   if (!busy) refresh()
 })

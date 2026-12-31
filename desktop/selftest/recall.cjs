@@ -67,7 +67,7 @@ module.exports = async function ({
     await ui(
       "const f=document.getElementById('persona');f.value=" +
         JSON.stringify(persona) +
-        ";f.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('frequency').value='medium';document.getElementById('frequency').dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('apply').click()",
+        ";f.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#frequency [value=medium]').click();document.getElementById('apply').click()",
     )
     const sanitized = persona.replace('Local.Fiction.887', '[已隐去密钥]')
     await until(() => tool().prefs.get().persona === sanitized, '人设未保存或未移除误贴的密钥')
@@ -291,7 +291,7 @@ module.exports = async function ({
     next.summaries,
     [29, 30, 31].map((n) => summary('北区', n)),
   )
-  const w = await app().open()
+  let w = await app().open()
   const ui = (code) => w.webContents.executeJavaScript(code)
   const press = async (q) => {
     await ui('document.querySelector(' + JSON.stringify(q) + ').click()')
@@ -299,17 +299,19 @@ module.exports = async function ({
   }
   await until(() => ui("document.getElementById('persona').value.length>0"), '重启后设置未载入')
   await press('nav [data-panel=roots]')
+  await press('#list [data-id="' + a + '"]')
   await press('#projectMemory')
   await until(
     () => ui("document.querySelectorAll('#memories article').length===30"),
     '汇总数量不正确',
   )
-  assert.equal(await ui("document.querySelector('#memoryScope').value"), a)
+  assert.equal(await ui("document.querySelector('#memory').dataset.rootId"), a)
   assert.match(await ui("document.getElementById('memories').innerText"), /参考过提问/)
   await capture(w, 'x4-memory')
   const corrected = '手工修正第 30 份。\n两行都要保留！'
   await press('#memories article:nth-child(3) [data-memory=edit]')
   await ui('document.getElementById("memoryText").value=' + JSON.stringify(corrected))
+  await ui("document.getElementById('memoryText').dispatchEvent(new Event('input'))")
   await press('#saveMemory')
   assert.equal(
     current()
@@ -317,11 +319,10 @@ module.exports = async function ({
       .at(-3).summary,
     corrected,
   )
-  await ui(
-    "document.getElementById('memoryScope').value=" +
-      JSON.stringify(b) +
-      ";document.getElementById('memoryScope').dispatchEvent(new Event('change'))",
-  )
+  await press('#memoryReturn')
+  await press('#leaveRoot')
+  await press('#list [data-id="' + b + '"]')
+  await press('#projectMemory')
   assert.equal(await ui("document.querySelectorAll('#memories article').length"), 1)
   assert.doesNotMatch(await ui("document.getElementById('memories').innerText"), /北区|手工修正/)
   await capture(w, 'x4-other')
@@ -338,18 +339,33 @@ module.exports = async function ({
       .every((v) => !v.active),
   )
   await configure({ projects: grants(true), todoText: true })
-  await configure({ url: url + '/other' })
-  assert.ok(!tool().prefs.get().llm && !tool().prefs.get().todoText && !tool().prefs.get().cipher)
-  assert.ok(
-    tool()
-      .prefs.get()
-      .projects.every((p) => !p.share && !p.prompt),
-  )
+  const beforeSwitch = tool().prefs.get()
+  // 从真实设置页切到另一个回环路径，确认接收方后才沿用原权限
+  w = await app().open()
+  await until(() => ui("document.getElementById('url').value.length>0"), '服务未载入')
+  await press('nav [data-panel=service]')
+  await ui(`const endpoint=document.getElementById('url')
+    endpoint.value=${JSON.stringify(url + '/other')}
+    endpoint.dispatchEvent(new Event('input',{bubbles:true}))`)
+  await press('#apply')
+  assert.ok(await ui("document.getElementById('decision').open"))
+  assert.equal(tool().prefs.get().url, beforeSwitch.url)
+  await capture(w, 'x4-switch')
+  await press('#proceed')
+  await until(() => tool().prefs.get().url === url + '/other', '新地址未保存')
+  w.close()
+  await wait(80)
+  const afterSwitch = tool().prefs.get()
+  assert.ok(afterSwitch.llm && afterSwitch.todoText && afterSwitch.cipher)
+  assert.equal(afterSwitch.cipher, beforeSwitch.cipher)
+  assert.deepEqual(afterSwitch.projects, beforeSwitch.projects)
   assert.ok(current().summaries.every((v) => !v.active))
-  await request(b, 2)
+  const firstAfterSwitch = await request(b, 2)
+  assert.deepEqual(firstAfterSwitch.summaries, [])
+  assert.deepEqual(firstAfterSwitch.notes, [])
   await configure({ projects: grants(false) })
   const fresh = await request(b, 3)
-  assert.deepEqual(fresh.summaries, [])
+  assert.deepEqual(fresh.summaries, [summary('南区', 2)])
   assert.deepEqual(fresh.notes, [])
   assert.equal(elapsed() + sentBefore, calls.length - offset)
   assert.equal(history().length, 6)
