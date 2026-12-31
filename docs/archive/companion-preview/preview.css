@@ -262,8 +262,8 @@ li:hover .pin, li:focus-within .pin { opacity: 1; }
 li.completed > div { color: var(--dim); text-decoration: line-through; }
 summary { display: flex; align-items: center; cursor: pointer; list-style: none; gap: 8px; padding: 12px 0; }
 summary::-webkit-details-marker { display: none; }
-summary svg { --icon: 15px; transition: transform .18s var(--out); transform: rotate(-90deg); }
-details[open] summary svg { transform: rotate(0); }
+summary svg:last-child { --icon: 15px; transition: transform .18s var(--out); transform: rotate(-90deg); }
+details[open] summary svg:last-child { transform: rotate(0); }
 #empty, #noHistory { margin-top: 16px; color: var(--dim); }
 .sketch {
   position: absolute;

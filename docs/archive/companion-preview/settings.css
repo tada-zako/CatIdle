@@ -191,8 +191,9 @@ button.link { color: var(--rose); --icon: 16px; gap: 3px; }
 .field { display: block; margin-bottom: 4px; }
 .field input { font-size: 13px; }
 #serviceHome .field + small + .field { margin-top: 19px; }
-#sharing summary { font-size: 12px; font-weight: 400; color: var(--dim); }
+#sharing summary { font-size: 12px; font-weight: 400; color: var(--dim); gap: 5px; }
 #sharing summary svg { --icon: 13px; }
+#sharing .warning { --icon: 14px; translate: 0 -.5px; }
 #sharing small { margin: 2px 0 8px; }
 #sharing + .heading-row { margin-top: 10px; }
 .event { padding: 10px 0; }

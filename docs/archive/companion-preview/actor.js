@@ -1,7 +1,7 @@
 // 草稿只使用共享角色和示例动作，不连接桌宠进程
 ;(() => {
-  const playerUrl = '../../packages/core/player.mjs'
-  const modelUrl = '../../assets/models/CatIdle/CatIdle.p2lrt'
+  const playerUrl = '../../../packages/core/player.mjs'
+  const modelUrl = '../../../assets/models/CatIdle/CatIdle.p2lrt'
   const actor = document.getElementById('actor')
   const canvas = document.getElementById('model')
   const effects = document.getElementById('effects')

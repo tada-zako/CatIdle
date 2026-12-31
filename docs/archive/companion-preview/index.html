@@ -45,7 +45,7 @@
     </svg>
 
     <header class="bar">
-      <div class="brand"><img src="../../web/cat.svg" alt=""><img src="../../web/lettering.svg" alt="CatIdle"><span>交互预览</span></div>
+      <div class="brand"><img src="../../../web/cat.svg" alt=""><img src="../../../web/lettering.svg" alt="CatIdle"><span>交互预览</span></div>
       <div class="utilities">
         <div class="swatches" role="group" aria-label="桌面背景">
           <button data-desk="ink" title="深色桌面" aria-label="深色桌面" aria-pressed="true"></button>
@@ -228,7 +228,13 @@
                   <div class="actions"><button id="replaceKey">替换</button><button id="clearKey">清除</button></div>
                 </div>
                 <details id="sharing">
-                  <summary><span aria-hidden="true">⚠︎</span> 发送范围与脱敏<svg><use href="#down"/></svg></summary>
+                  <summary>
+                    <svg class="warning" aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M10.27 4.5a2 2 0 0 1 3.46 0l8.08 14A2 2 0 0 1 20.08 21H3.92a2 2 0 0 1-1.73-3Z M12 9v4"/>
+                      <circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/>
+                    </svg>
+                    发送范围与脱敏<svg aria-hidden="true"><use href="#down"/></svg>
+                  </summary>
                   <small>陪伴和各项目分别授权。桌面端发送前会遮盖已配置的密钥、常见鉴权串和系统路径，仍可能漏掉其他敏感信息。此预览不会发送数据。</small>
                 </details>
                 <div class="pair heading-row"><h2>请求记录</h2><button class="link" id="openLog">查看全部</button></div>
@@ -292,7 +298,7 @@
       <p>右上角可换桌面、减少动效。便签与设置仅在本页试用，刷新后重置。这里使用示例数据，不会读取账号、修改系统设置或发送真实提醒。</p>
       <p id="mode"></p>
       <small>角色原案 <a href="https://space.bilibili.com/4168597">ZipZipPipe</a> · 参考图 <a href="https://x.com/shino_ojisan/status/2135037455304982661">SHINO</a> · CatIdle 非商用二创</small>
-      <details><summary>模型与运行时许可</summary><pre><a href="../../assets/models/README.md">角色与素材使用说明</a> · <a href="../../THIRD_PARTY_NOTICES.md">第三方声明</a></pre></details>
+      <details><summary>模型与运行时许可</summary><pre><a href="../../../assets/models/README.md">角色与素材使用说明</a> · <a href="../../../THIRD_PARTY_NOTICES.md">第三方声明</a></pre></details>
     </dialog>
     <dialog id="decision" aria-labelledby="decisionText">
       <h2 id="decisionText"></h2><p id="decisionInfo"></p>
