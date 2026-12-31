@@ -24,22 +24,24 @@ Download the Windows x64 ZIP from [Releases](https://github.com/tada-zako/CatIdl
 
 These controls are in Chinese and describe the local preview. For the released v0.7.0 build, see the [v0.7.0 guide](https://github.com/tada-zako/CatIdle/blob/v0.7.0/README.md#try-the-desktop-companion).
 
-Hover over Gemini-chan and click the ✦ beside her right ear to open the fan of actions. The star on her hair is a different surprise.
+Hover over Gemini-chan and click the ✦ by her ear to open the fan of actions. Near the right edge of the screen, both the star button and the fan move to the left. The star on her hair is a different surprise.
 
 | What to try | Where to find it |
 | --- | --- |
 | Say hello or tap her head three times | Choose **你好** or **敲头** from the wheel. She remembers recent interactions until you quit. |
 | Set a reminder | Open **便签** from the wheel or tray. Click the bell, choose a date and add a time for a reminder. Click **确定** and press Enter to save. |
 | Change how often she speaks | Right-click → **设置… → 陪伴**. Choose off, occasional, moderate or frequent. Daily greetings are on by default. Upgrades keep your previous choice. |
-| Review memories | Manage general preferences under **人设与记忆**. For project summaries and long-term memories, select a folder under **Codex 接入** and click **查看项目记忆**. |
+| Review memories | Under **人设与记忆**, view recent actions, browse project summaries by folder or edit long-term preferences. **Codex 接入 → 查看项目记忆** opens summaries for the selected folder. |
 
 ### Optional model and Codex features
 
-Configure a Chat Completions endpoint in **模型服务**. Describe your preferred tone and level of detail in **人设与记忆**. Enabling **陪伴 LLM 模式** uses this persona for wheel actions, occasional remarks, greetings and reminders. Ordinary clicks, pats and dragging stay local. **The preview keeps your API key and sharing permissions when you change endpoints. Check the new destination before confirming.**
+Configure a Chat Completions endpoint in **模型服务**. Describe your preferred tone and level of detail in **人设与记忆**. Enabling **陪伴 LLM 模式** uses this persona for wheel actions, occasional remarks, greetings and reminders. Clicks, pats and dragging work offline. Later wheel actions and occasional remarks may send recent interaction data to the model.
+
+**Save only an endpoint you trust.** The preview keeps your API key and sharing permissions when you change endpoints. Subsequent requests use the new destination without another prompt.
 
 Codex notifications are enabled per project under **Codex 接入**. Hooks require Node.js on the Codex PATH and your approval in Codex. Sharing replies lets the model summarize them in bubbles and sometimes suggest a next step you can copy. The app saves up to 30 summaries per project and reuses up to three. Prompt sharing and reminder text are separate, opt-in permissions. Optional read-only alerts tell you when your weekly Codex quota reaches an adjustable threshold, set to 30% remaining by default.
 
-See the [desktop guide in Chinese](docs/desktop.zh-CN.md) for authorization, storage and removal instructions.
+Project-specific preferences and milestones are hidden in this preview. CatIdle still stores them and can reuse them in authorized requests for the same project. See the [desktop guide in Chinese](docs/desktop.zh-CN.md) for authorization, storage and removal instructions.
 
 ## Interactions and Menu
 
