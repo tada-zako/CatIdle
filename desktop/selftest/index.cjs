@@ -39,7 +39,7 @@ module.exports = async ({
     const r=p.canvas.getBoundingClientRect()
     render()
     return {parameters:p.parameters.length,meshes:p.meshes.length,clips:p.clipNames,
-     head:opaque(r.width/2,r.top+r.height*.42),corner:opaque(1,r.top+1),air:opaque(40,20),alpha:p.gl.getContextAttributes().alpha}
+     head:opaque(r.left+r.width/2,r.top+r.height*.42),corner:opaque(r.left+1,r.top+1),air:opaque(40,20),alpha:p.gl.getContextAttributes().alpha}
   })()`)
   console.log(JSON.stringify(report))
   assert.equal(report.parameters, 49)
@@ -172,7 +172,7 @@ module.exports = async ({
   await wait(80)
   assert.equal(await run('testPet.pet.action.kind'), 'wink')
   await run(`(()=>{const canvas=testPet.p.canvas; for(const name of ['pointerdown','pointerup'])
-    canvas.dispatchEvent(new PointerEvent(name,{button:0,pointerId:1,clientX:119,clientY:246}))})()`)
+    canvas.dispatchEvent(new PointerEvent(name,{button:0,pointerId:1,clientX:canvas.offsetLeft+119,clientY:246}))})()`)
   await wait(120)
   await run('testPet.draw()')
   assert.ok(
@@ -335,10 +335,11 @@ module.exports = async ({
       return top + 18
     }
     const hitY = await verify('line')
-    assert.equal(await point(45, hitY), false)
+    const hitX = await run("document.querySelector('#notice').getBoundingClientRect().left+39")
+    assert.equal(await point(hitX, hitY), false)
     assert.equal(await point(1, 1), true)
     change('pass')
-    assert.equal(await point(45, hitY), true)
+    assert.equal(await point(hitX, hitY), true)
     change('pass')
     await click('next')
     assert.match(await noticeText(), /请验证高 DPI/)
@@ -392,9 +393,9 @@ module.exports = async ({
       )
     }
     await click('cancel')
-    assert.equal(await point(45, hitY), false)
+    assert.equal(await point(hitX, hitY), false)
     await click('close')
-    assert.equal(await point(45, hitY), true)
+    assert.equal(await point(hitX, hitY), true)
     assert.ok(await run("document.querySelector('#notice').hidden"))
     assert.equal(await point(35, 20), true)
     for (let i = 0; i < 6; i++) {
@@ -539,7 +540,9 @@ module.exports = async ({
       tick()
     })()`)
     await wait(150)
-    const center = await run('testPet.p.canvas.clientWidth / 2 / innerWidth')
+    const center = await run(
+      '(testPet.p.canvas.offsetLeft + testPet.p.canvas.clientWidth / 2) / innerWidth',
+    )
     win.webContents.beginFrameSubscription((image) => {
       const { width, height } = image.getSize()
       const pixels = image.toBitmap()

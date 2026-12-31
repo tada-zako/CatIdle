@@ -19,7 +19,7 @@ module.exports = async function ({
   const history = companion.fixture.history
   const open = async () => {
     const [x, y] = await run(
-      '(()=>{testPet.draw();const r=testPet.p.canvas.getBoundingClientRect();return [r.width/2,r.top+r.height*.42]})()',
+      '(()=>{testPet.draw();const r=testPet.p.canvas.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height*.42]})()',
     )
     assert.equal(await point(x, y), false)
     assert.ok(await run("!document.getElementById('star').hidden"))
@@ -33,7 +33,7 @@ module.exports = async function ({
     await run("document.querySelector('#fold').click()")
     await wait(70)
     await run(
-      'testPet.step({x:testPet.p.canvas.clientWidth/2,y:testPet.p.canvas.offsetTop+testPet.p.canvas.clientHeight*.42})',
+      'testPet.step({x:testPet.p.canvas.offsetLeft+testPet.p.canvas.clientWidth/2,y:testPet.p.canvas.offsetTop+testPet.p.canvas.clientHeight*.42})',
     )
     await capture(win, 'daily-' + dpi + '-' + h + '-entry')
     const free = await run(`(()=>{

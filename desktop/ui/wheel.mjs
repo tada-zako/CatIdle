@@ -1,6 +1,6 @@
 const rad = (angle) => (angle * Math.PI) / 180
 
-// 从预览的近耳扇形开始，越靠右越向左上方展开，圆形命中区直径始终是 42
+// 优先使用近耳扇形，工作区太窄时向上收拢，圆形命中区直径始终是 42
 const fans = [
   { radius: 84, start: -42, step: 34 },
   { radius: 110, start: -60, step: 25 },
@@ -14,29 +14,38 @@ export function mountWheel(canvas, send, on) {
   const close = document.getElementById('fold')
   const items = [...ring.querySelectorAll('[data-wheel]')]
   const todos = ring.querySelector('[data-wheel=todos]')
-  let ticket, handle, press
+  let ticket, handle, press, hub
 
   function point(button, x, y) {
     button.style.left = x + 'px'
     button.style.top = y + 'px'
   }
-  function position() {
-    // 小号画布左右有额外留白，按实际模型高度定位，避开发饰和耳尖
+  function position(offset) {
+    hub = offset
+    // 横向坐标以角色为准，贴右边时镜像整组位置，图标和文字仍保持正向
     const h = canvas.clientHeight
     const top = canvas.offsetTop
-    const x = canvas.clientWidth / 2 + Math.max(h * 0.26, h * 0.16 + 26)
-    const y = top + Math.min(30, Math.max(23, h * 0.087))
+    const side = Math.sign(hub)
+    const x = canvas.offsetLeft + canvas.clientWidth / 2 + hub
+    // 向上移 16px，贴顶时给最上方的按钮及焦点描边留足间距
+    const y = Math.max(fans[0].radius + 25, top + Math.min(14, Math.max(7, h * 0.087 - 16)))
+    const room = side > 0 ? innerWidth - x : x
     point(star, x, y)
     point(close, x, y)
-    const fan = fans.find(({ radius, start, step }) =>
-      y >= radius + 25 && x + radius * Math.sin(rad(start + 4 * step)) <= innerWidth - 25,
+    const fan = fans.find(
+      ({ radius, start, step }) =>
+        y >= radius + 25 && radius * Math.sin(rad(start + 4 * step)) <= room - 25,
     )
-    // 右边和上方同时受限时，沿画布上方至少 86px 的留白排成浅弧
-    const center = Math.min(innerWidth - 117, Math.max(117, x - 52))
+    // 两侧和上方同时受限时，沿画布上方至少 86px 的留白排成浅弧
+    const step = Math.min(46, (innerWidth - 48) / 4)
+    const edge = 2 * step + 24
+    const center = Math.min(innerWidth - edge, Math.max(edge, x - side * 52))
     items.forEach((b, i) => {
       const angle = fan && rad(fan.start + i * fan.step)
-      const bx = fan ? x + Math.sin(angle) * fan.radius : center + (i - 2) * 46
-      const by = fan ? y - Math.cos(angle) * fan.radius : top - 26 - 27 * Math.sin(i * Math.PI / 4)
+      const bx = fan ? x + side * Math.sin(angle) * fan.radius : center + side * (i - 2) * step
+      // 极窄工作区将浅弧上下错开，保持相邻圆形按钮的间距
+      const rise = step < 42 ? (i % 2) * 36 : 27 * Math.sin((i * Math.PI) / 4)
+      const by = fan ? y - Math.cos(angle) * fan.radius : top - 26 - rise
       point(b, bx, by)
       const direction = Math.atan2(bx - x, y - by)
       const dx = Math.sin(direction)
@@ -47,8 +56,8 @@ export function mountWheel(canvas, send, on) {
       const tx = bx + 51 * dx
       const ty = by + 43 * dy
       const outside = fan && tx >= 27 && tx <= innerWidth - 27 && ty >= 17
-      const labelX = outside ? tx : fan ? x - 8 : center
-      const labelY = outside ? ty : fan ? y - 42 : top - 14
+      const labelX = outside ? tx : fan ? x - side * 8 : center
+      const labelY = outside ? ty : fan ? y - 42 : step < 42 ? top + 15 : top - 14
       b.style.setProperty('--label-x', labelX - bx + 'px')
       b.style.setProperty('--label-y', labelY - by + 'px')
     })
@@ -132,7 +141,7 @@ export function mountWheel(canvas, send, on) {
     true,
   )
   window.addEventListener('blur', cancel)
-  window.addEventListener('resize', position)
+  window.addEventListener('resize', () => position(hub))
   return {
     position,
     cancel,
@@ -149,7 +158,7 @@ export function mountWheel(canvas, send, on) {
         handle = undefined
         if (!ticket) star.hidden = false
       } else if (!handle && (!star.hidden || ticket)) {
-        handle = setTimeout(cancel, ticket ? 600 : 850)
+        handle = setTimeout(cancel, ticket ? 600 : 320)
       }
       return hit
     },

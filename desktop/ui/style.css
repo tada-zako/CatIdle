@@ -4,6 +4,9 @@ body {
   --above: 0px;
   --below: 0px;
   --pet-width: 100%;
+  --pet-left: 0px;
+  --speech-width: min(100%, var(--pet-width));
+  --speech-left: clamp(0px, var(--pet-left), 100% - var(--speech-width));
   --rose: #e4abb9;
   --amber: #e1bc88;
   --text: #f2eef1;
@@ -45,7 +48,7 @@ svg {
 .symbols { position: absolute; width: 0; height: 0; }
 canvas {
   position: absolute;
-  left: 0;
+  left: var(--pet-left);
   bottom: var(--below);
   width: var(--pet-width);
   height: calc(100% - 86px - var(--above) - var(--below));
@@ -87,13 +90,15 @@ canvas:active { cursor: grabbing; }
   fill: #302e36;
   rotate: -7deg;
 }
+.mirrored .heart { left: auto; right: 15px; rotate: 7deg; }
 #notice.below .heart { bottom: auto; top: -9px; }
 #speech {
   position: absolute;
   z-index: 1;
   top: var(--above);
+  left: var(--speech-left);
   height: 86px;
-  width: var(--pet-width);
+  width: var(--speech-width);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -118,11 +123,11 @@ body:has(#notice:not([hidden])) #speech, body.choosing #speech { display: none; 
 #notice {
   z-index: 2;
   position: absolute;
-  left: calc(var(--pet-width) / 2);
+  left: calc(var(--speech-left) + var(--speech-width) / 2);
   translate: -50% 0;
   display: flex;
   flex-direction: column;
-  width: min(312px, var(--pet-width) - 12px);
+  width: min(312px, var(--speech-width) - 12px);
   padding: 9px 12px;
   animation: appear .16s var(--out);
   scrollbar-width: thin;
@@ -130,7 +135,7 @@ body:has(#notice:not([hidden])) #speech, body.choosing #speech { display: none; 
 @keyframes appear { from { opacity: .3; transform: translateY(4px); } }
 #notice.casual {
   width: max-content;
-  max-width: min(240px, var(--pet-width) - 12px);
+  max-width: min(240px, var(--speech-width) - 12px);
   font: 400 15px/1.46 var(--round);
   letter-spacing: .035em;
 }
@@ -190,6 +195,7 @@ body:has(#notice:not([hidden])) #speech, body.choosing #speech { display: none; 
 #notice.casual:not(:hover,:focus-within) > button { opacity: 0; }
 #notice .message, #notice .target {
   overflow: auto;
+  scrollbar-gutter: stable;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
   scrollbar-color: #ffffff3b transparent;
@@ -258,11 +264,15 @@ body:has(#notice:not([hidden])) #speech, body.choosing #speech { display: none; 
 #markers {
   position: absolute;
   top: calc(var(--above) + 102px);
-  left: 6px;
+  left: calc(var(--speech-left) + 6px);
   display: grid;
   gap: 4px;
   pointer-events: none;
   z-index: 3;
+}
+.mirrored #markers {
+  left: auto;
+  right: calc(100% - var(--speech-left) - var(--speech-width) + 6px);
 }
 #markers > * {
   background: #302e36ed;

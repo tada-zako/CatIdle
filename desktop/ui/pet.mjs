@@ -47,13 +47,15 @@ async function boot() {
     playCue(cue)
   })
   const wheel = mountWheel(canvas, send, on)
-  // 右侧留白只给扇形操作，角色、粒子和气泡始终对齐原来的画布
-  function layout({ above, below, width }) {
+  // 轮盘换边只改变窗口留白，角色与特效沿用同一个画布原点
+  function layout({ above, below, left, width, hub }) {
     document.body.style.setProperty('--above', above + 'px')
     document.body.style.setProperty('--below', below + 'px')
+    document.body.style.setProperty('--pet-left', left + 'px')
     document.body.style.setProperty('--pet-width', width + 'px')
+    document.body.classList.toggle('mirrored', hub < 0)
     notice.position(above, below)
-    wheel.position()
+    wheel.position(hub)
   }
   layout(settings.insets)
   on('layout', layout)
@@ -68,10 +70,10 @@ async function boot() {
       pet.react('shake')
     } else if (action === 'love') {
       pet.react('shy')
-      if (settings.sparkles) sparks.burst(true, r.width * 0.52, r.top + r.height * 0.39)
+      if (settings.sparkles) sparks.burst(true, r.left + r.width * 0.52, r.top + r.height * 0.39)
     } else if (action === 'hello') {
       pet.react('wink')
-      if (settings.sparkles) sparks.burst(false, r.width * 0.62, r.top + r.height * 0.29)
+      if (settings.sparkles) sparks.burst(false, r.left + r.width * 0.62, r.top + r.height * 0.29)
     } else if (action === 'bye') pet.react('nod')
   })
   function frame(now) {
@@ -116,7 +118,7 @@ async function boot() {
       !pet.loop &&
       !down &&
       Math.hypot(value.x - mouse.x, value.y - mouse.y) > 3 &&
-      Math.abs(value.x - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
+      Math.abs(value.x - canvas.offsetLeft - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
       Math.abs(value.y - canvas.offsetTop - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
     )
       activeUntil = performance.now() + 260

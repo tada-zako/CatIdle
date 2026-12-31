@@ -19,10 +19,12 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
             b.getBoundingClientRect(),
           )
           const box = rect('#notice')
+          const fold = rect('#fold')
           const fit = (b) =>
             b.x >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight
           return {
             buttons: buttons.length,
+            mirrored: fold.x + fold.width / 2 < canvas.left + canvas.width / 2,
             visible: buttons.every(fit),
             separate: buttons.every(
               (b) =>
@@ -85,6 +87,7 @@ module.exports = async function ({ win, mover, edge, reset, run, click, capture,
       const b = await geometry()
       assert.deepEqual(b.buffer, b.expected, JSON.stringify({ where, height, b }))
       assert.equal(b.buttons, 6)
+      assert.equal(b.mirrored, where === 'bottom-right')
       assert.ok(b.visible && b.separate, JSON.stringify({ where, height, b }))
       // 近耳扇形可进入画布透明区域，每个圆心都要避开角色并能命中按钮
       assert.ok(b.clear, JSON.stringify({ where, height, b }))
