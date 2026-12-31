@@ -51,6 +51,7 @@ export const appFiles = [
     'quota.cjs',
     'files.cjs',
     'window.cjs',
+    'glass.cjs',
     'drag.cjs',
     'icon.cjs',
     'preload.cjs',

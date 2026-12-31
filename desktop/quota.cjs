@@ -6,7 +6,7 @@ const { quotaClient } = require('./quota-client.cjs')
 const WEEK = 7 * 24 * 60
 const POLL = 5 * 60 * 1000
 const TTL = 15 * 60 * 1000
-const THRESHOLD = 30
+const DEFAULT_THRESHOLD = 30
 
 // 多额度视图的键能确认归属，旧版单项必须明确声明 limitId
 function weekly(snapshot, now = Date.now(), push = false) {
@@ -108,6 +108,7 @@ function quota({
   timeout,
 }) {
   const saved = receipts(data)
+  let threshold = DEFAULT_THRESHOLD
   let enabled = false,
     ready = false,
     disposed = false
@@ -159,14 +160,15 @@ function quota({
     signal()
   }
   function offer() {
-    if (last.remaining > THRESHOLD) return withdraw()
+    if (last.remaining > threshold) return withdraw()
     const { reset, remaining } = last
     if (!cycle || cycle.owner !== owner || cycle.reset !== reset) {
       const tag =
         reset === null
           ? null
           : createHash('sha256')
-              .update(JSON.stringify([owner, 'codex', reset, THRESHOLD]))
+              // 保持旧版回执的标识不变，调整提醒线不重复提醒
+              .update(JSON.stringify([owner, 'codex', reset, DEFAULT_THRESHOLD]))
               .digest('hex')
       cycle = { owner, reset, tag }
     }
@@ -338,8 +340,14 @@ function quota({
   return {
     view,
     refresh,
-    set(value) {
-      if (disposed || enabled === value) return
+    set(value, limit = DEFAULT_THRESHOLD) {
+      if (disposed || (enabled === value && threshold === limit)) return
+      threshold = limit
+      if (enabled === value) {
+        if (view().valid) offer()
+        signal()
+        return
+      }
       enabled = value
       if (!enabled) {
         disconnect()

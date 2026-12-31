@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 const call = (action, data) => ipcRenderer.invoke('todos', action, data)
 contextBridge.exposeInMainWorld('todos', {
+  minimize: () => call('minimize'),
   get: () => call('get'),
   save: (value) => call('save', value),
   toggle: (ref) => call('toggle', ref),

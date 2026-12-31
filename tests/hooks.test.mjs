@@ -122,14 +122,15 @@ test('X9 误贴密钥不会保存在人设，清除或更换后只在当前进�
       persona: '不要再发 ' + token + (mode === 'replace' ? 'XYZ' : ''),
       ...change,
     })
-    assert.equal(p.view().hasKey, mode === 'replace')
-    assert.equal(p.secret.hide('请先看' + token + '谢谢'), '请先看[已隐去密钥]谢谢')
+    assert.equal(p.view().hasKey, mode !== 'forget')
+    const active = mode === 'endpoint' ? await p.secret() : ''
+    assert.equal(p.secret.hide('请先看' + token + '谢谢', active), '请先看[已隐去密钥]谢谢')
     assert.equal(p.get().persona, '不要再发 [已隐去密钥]')
     assert.doesNotMatch(
       fs.readFileSync(path.join(root, 'companion.json'), 'utf8'),
       /Local\.Fiction|XYZ|tags|salt/,
     )
-    if (mode !== 'replace') assert.equal(await p.secret(), '')
+    if (mode !== 'replace') assert.equal(await p.secret(), mode === 'endpoint' ? token : '')
   }
 })
 test('migrate v1 only on write, reject forged grants, switch endpoints, detach independently', async (t) => {
@@ -168,8 +169,11 @@ test('migrate v1 only on write, reject forged grants, switch endpoints, detach i
   for (const projects of [[x, x], [x], [x, { ...y, id: 'unknown' }], [x, { ...y, path: 'fake' }]])
     await assert.rejects(p.apply({ ...v, projects }))
   await p.apply({ ...v, auto: false, url: 'https://other.invalid/test' })
-  assert.equal(p.view().hasKey, false)
-  assert.ok(p.view().projects.every((p) => !p.share))
+  assert.equal(p.view().hasKey, true)
+  assert.deepEqual(
+    p.view().projects.map((p) => p.share),
+    [x.share, y.share],
+  )
   await p.apply({ ...form(p), key: 'replacement', projects: [x, y] })
   assert.ok(p.view().projects[0].share)
   assert.equal(p.view().hasKey, true)
@@ -322,7 +326,7 @@ test('logging and startup greeting persist independently of grants', async (t) =
   assert.equal(q.greetOnce('2026-01-01'), false)
   assert.equal(q.greetOnce('2026-01-02'), true)
 })
-test('C0 首次配置保留启用意图，换服务清除外发，频率和模型许可相互独立', async (t) => {
+test('C0 首次配置保留启用意图，换服务保留密钥与外发，频率和模型许可相互独立', async (t) => {
   const root = temp(t)
   const p = preferences(root, storage)
   const id = p.attach(folder(root, 'demo'))
@@ -352,7 +356,7 @@ test('C0 首次配置保留启用意图，换服务清除外发，频率和模�
   const q = restored.view()
   assert.deepEqual(
     [q.llm, q.todoText, q.hasKey, q.projects[0].share, q.projects[0].prompt],
-    [false, false, false, false, false],
+    [true, true, true, true, true],
   )
   assert.equal(q.frequency, 'off')
   for (const data of [

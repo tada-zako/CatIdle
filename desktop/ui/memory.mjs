@@ -1,11 +1,12 @@
 const $ = (id) => document.getElementById(id)
-const time = (at) =>
+const time = (at, seconds = false) =>
   new Date(at).toLocaleString('zh-CN', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    second: seconds ? '2-digit' : undefined,
     hour12: false,
   })
 const names = {
@@ -16,40 +17,82 @@ const names = {
   greeting: '问候',
   reminder: '便签提醒',
 }
-const rules = {
-  recent: '本次运行最近 12 次互动。退出即清空，不保存便签内容。',
-  summaries: '每个项目最多保存 30 份总结原文，后续请求只用本项目最近 3 份可用记录。',
-  notes: '每个范围最多 50 条。搭话和问候最多用 4 条通用记录。手工修正后不会被自动改写。',
-}
+const layers = { recent: '短期记忆', summaries: '项目记忆', notes: '长期记忆' }
 function element(tag, text) {
   const node = document.createElement(tag)
   node.textContent = text
   return node
 }
-export function mountMemory(api, roots, current, compact) {
+
+export function mountMemory(api, { roots, current, compact, show, openRoot }) {
   let data,
-    layer = 'recent',
+    layer,
     scope,
+    browse,
     editing,
     confirm,
     busy = false,
     seq = 0
-  const buttons = [...document.querySelectorAll('[data-layer]')]
   const area = $('memories')
-  const scopes = $('memoryScope')
+  const picker = $('memoryScope')
+  const drafts = new Map()
+  const draftKey = () => (scope || '') + ':' + layer
+  const detachedName = (id) => '已移除的项目 · ' + id.slice(-8)
+
   function summary() {
-    if (!data) return
-    const last = data.summaries.findLast((v) => v.rootId === current()?.id)
-    $('lastSummary').textContent = last ? last.summary : '还没有可用的项目总结。'
-    $('memoryInfo').textContent =
-      data.error ||
-      '本次互动 ' +
-        data.recent.length +
-        ' · 总结 ' +
-        data.summaries.length +
-        ' · 长期 ' +
-        data.notes.length
+    $('recentInfo').textContent = data.recent.length + ' 条'
+    $('summariesInfo').textContent = data.summaries.length + ' 份'
+    $('memoryInfo').textContent = data.error || data.notes.length + ' 条'
     $('memoryInfo').classList.toggle('warn', !!data.error)
+    // 已移除目录只能由仍在本机的项目总结进入，不能从其他记录推断目录
+    const projects = new Map(
+      roots().map((p) => [p.id, { name: compact(p), path: p.path, count: 0 }]),
+    )
+    for (const { rootId } of data.summaries) {
+      if (!projects.has(rootId)) projects.set(rootId, { name: detachedName(rootId), count: 0 })
+      projects.get(rootId).count++
+    }
+    $('retiredList').replaceChildren()
+    for (const [id, project] of projects) {
+      if (project.path) continue
+      const button = element('button', project.name)
+      button.className = 'row jump compact'
+      button.onclick = () => open('summaries', id)
+      $('retiredList').append(button)
+    }
+    $('retired').hidden = !$('retiredList').childElementCount
+    return projects
+  }
+  function directories(projects) {
+    // 清空已移除项目后留在当前范围，防止下一次操作误落到别的目录
+    if (scope && !projects.has(scope)) projects.set(scope, { name: detachedName(scope), count: 0 })
+    const choices = []
+    const names = new Set()
+    const duplicates = new Set()
+    for (const { name } of projects.values()) {
+      if (names.has(name)) duplicates.add(name)
+      names.add(name)
+    }
+    for (const [id, project] of projects) {
+      const name = duplicates.has(project.name) && project.path ? project.path : project.name
+      const option = new Option(name + ' · ' + project.count + ' 份', id)
+      option.title = project.path || project.name
+      choices.push(option)
+      if (!scope && project.count) scope = id
+    }
+    scope ??= choices[0]?.value
+    picker.replaceChildren(...choices)
+    picker.hidden = !choices.length
+    picker.value = scope || ''
+    picker.title = projects.get(scope)?.path || ''
+  }
+  function rule(project) {
+    if (layer === 'recent') return '只保留最近 12 次互动的时间与动作，不含便签正文。退出后清空。'
+    if (layer === 'notes')
+      return '最多 50 条。问候与搭话最多参考 4 条，通用偏好也可用于已授权项目。'
+    if (!scope) return '在「Codex 接入」中添加工作目录后，可在这里查看项目总结。'
+    if (!project?.path) return '原目录已移除，项目总结仅在本机保留，不会发往模型服务。'
+    return '保留本项目最近 30 次总结，后续请求只参考最近 3 次可用记录。撤权或换服务后不再引用。'
   }
   function status(text, error = false) {
     $('memoryStatus').textContent = text
@@ -61,118 +104,135 @@ export function mountMemory(api, roots, current, compact) {
     $('memoryText').value = ''
     status('')
   }
+  function leave() {
+    if (busy) return false
+    if (editing) drafts.set(draftKey(), { input: editing, value: $('memoryText').value })
+    reset()
+    return true
+  }
   function render() {
     if (!data) return
-    summary()
+    const projects = summary()
     if ($('memory').hidden) return
-    const recent = layer === 'recent',
-      notes = layer === 'notes'
-    for (const button of buttons)
-      button.setAttribute('aria-pressed', button.dataset.layer === layer)
-    const projects = roots().map((p) => new Option(compact(p), p.id))
-    const ids = new Set(projects.map((p) => p.value))
-    for (const v of [...data.summaries, ...data.notes]) {
-      if (!v.rootId || ids.has(v.rootId)) continue
-      ids.add(v.rootId)
-      projects.push(new Option('已移除的项目 · ' + v.rootId.slice(-8), v.rootId))
-    }
-    if (notes) projects.unshift(new Option('通用 · 日常陪伴', ''))
-    scopes.replaceChildren(...projects)
-    scopes.hidden = recent || !projects.length
-    if (scope && ids.has(scope)) scopes.value = scope
-    scope = recent ? undefined : scopes.value || undefined
-    const rows = data[layer].filter((v) => v.rootId === scope).reverse()
-    $('memoryRule').textContent = rules[layer]
-    $('memoryError').textContent = data.error
-    $('reloadMemory').hidden = !data.invalid
-    $('addMemory').hidden = !notes || !!scope || data.invalid
-    $('forgetLayer').disabled = !rows.length
-    $('forgetLayer').textContent = recent ? '清空互动' : notes ? '清空此范围' : '清空此项目'
+    if (browse) directories(projects)
+    $('memory').dataset.rootId = scope || ''
+    const notes = layer === 'notes'
+    const recent = layer === 'recent'
+    const rows =
+      layer === 'summaries'
+        ? data.summaries.filter((v) => v.rootId === scope).reverse()
+        : data[layer].slice().reverse()
+    $('memoryRule').textContent = rule(projects.get(scope))
+    $('memoryError').textContent = recent ? '' : data.error
+    $('reloadMemory').hidden = recent || !data.invalid
+    $('addMemory').hidden = !notes || data.invalid
+    $('addMemory').disabled = rows.length >= 50
+    $('forgetLayer').hidden = !rows.length || (!recent && data.invalid)
     area.replaceChildren()
-    if (!rows.length)
-      area.append(element('p', recent ? '摸摸头，或从轮盘和我打个招呼吧。' : '这里还没有记录。'))
+    if (!rows.length) area.append(element('p', '这里还没有记忆。'))
     for (const row of rows) {
       const item = document.createElement('article')
       if (recent) {
-        item.className = 'moment'
+        item.className = 'pair'
         item.append(
-          element('small', time(row.at)),
-          element('p', row.event + (row.count > 1 ? ' · 第 ' + row.count + ' 次' : '')),
+          element('span', row.event + (row.count > 1 ? ' · 第 ' + row.count + ' 次' : '')),
+          element('small', time(row.at, true)),
         )
-      } else {
-        const tags = [
-          time(row.at),
-          names[row.source],
-          row.kind === 'preference' ? '偏好' : row.kind === 'milestone' ? '重要节点' : '总结',
-          row.edited ? '已手改' : '',
-          row.usedPrompt ? '参考过提问' : '',
-          row.usedTodoText ? '参考过便签正文' : '',
-          row.active ? '' : '仅本地留存',
-        ]
-        item.append(
-          element('small', tags.filter(Boolean).join(' · ')),
-          element('p', row.summary ?? row.text),
-        )
-        for (const [op, name] of [
-          ['edit', '修正'],
-          ['promote', '标为通用'],
-          ['delete', '删除'],
-        ]) {
-          if (op === 'promote' && (!scope || row.kind !== 'preference')) continue
-          const button = element('button', name)
-          button.dataset.memory = op
-          if (op === 'delete') button.className = 'danger'
-          button.onclick = () => begin(op, row)
-          item.append(button)
-        }
+        area.append(item)
+        continue
+      }
+      const tags = [
+        time(row.at),
+        names[row.source],
+        row.kind === 'preference' ? '偏好' : row.kind === 'milestone' ? '重要节点' : '总结',
+        row.edited ? '已手改' : '',
+        row.usedPrompt ? '参考过提问' : '',
+        row.usedTodoText ? '参考过便签正文' : '',
+        row.active ? '' : '仅本地留存',
+      ]
+      const actions = document.createElement('div')
+      actions.className = 'actions'
+      item.append(
+        element('small', tags.filter(Boolean).join(' · ')),
+        element('p', row.summary ?? row.text),
+        actions,
+      )
+      for (const [op, name] of [
+        ['edit', '修正'],
+        ['delete', '忘记'],
+      ]) {
+        const button = element('button', name)
+        button.dataset.memory = op
+        if (op === 'delete') button.className = 'danger'
+        button.onclick = () => begin(op, row)
+        actions.append(button)
       }
       area.append(item)
     }
     lock()
   }
   function lock() {
-    const locked = !!editing || !!confirm || busy
-    for (const node of [...buttons, scopes, $('forgetLayer'), $('addMemory'), area])
-      node.inert = locked
+    const stale = !!data && !!(editing || confirm) && (editing || confirm).version !== data.revision
+    if (stale) status('记忆已有变化，输入仍保留。请取消并重新查看。', true)
+    $('saveMemory').disabled = busy || stale || !$('memoryText').value.trim()
+    $('confirmMemory').disabled = busy || stale
+    picker.disabled = busy || !!confirm
+    $('memoryReturn').disabled = busy
+    for (const node of [$('forgetLayer'), $('addMemory'), area])
+      node.inert = busy || !!editing || !!confirm || !data || (layer !== 'recent' && data.invalid)
+  }
+  function edit(input, value) {
+    editing = input
+    $('memoryLabel').textContent =
+      input.op === 'add'
+        ? '通用偏好 · 一行，最多 120 字'
+        : layer === 'summaries'
+          ? '修正项目总结 · 最多 325 字'
+          : '修正记忆 · 一行，最多 120 字'
+    $('memoryEdit').hidden = false
+    $('memoryText').value = value
+    $('memoryText').focus()
+    lock()
   }
   function begin(op, row) {
-    if (editing || confirm || busy) return
+    if (!data || editing || confirm || busy) return
     const input = { op, layer, rootId: scope, id: row?.id, version: data.revision }
+    status('')
     if (op === 'edit' || op === 'add') {
-      editing = input
-      $('memoryLabel').textContent =
-        op === 'add'
-          ? '通用偏好 · 日常与已授权项目可用'
-          : layer === 'summaries'
-            ? '修正项目总结'
-            : '修正记忆'
-      $('memoryEdit').hidden = false
-      $('memoryText').value = row?.summary ?? row?.text ?? ''
-      $('memoryText').focus()
+      edit(input, row?.summary ?? row?.text ?? '')
     } else {
       confirm = input
       $('verifyMemory').hidden = false
       $('memoryQuestion').textContent =
-        op === 'promote'
-          ? '让日常和其他已授权项目也能参考这条偏好？原有正文许可仍然有效。'
+        layer === 'recent'
+          ? '清空本次运行的短期记忆？如果刚说过「拜拜」，安静时段也会结束。其他记忆和便签将保留。'
           : op === 'delete'
-            ? '删除这条记忆？此操作无法撤销。'
-            : '清空当前范围内的全部记录？其他层、便签和请求记录将保留。'
+            ? '忘记这条记忆？此操作无法撤销。'
+            : '清空当前范围内的' +
+              (layer === 'notes' ? '长期记忆' : '项目总结') +
+              '？其他记忆、便签和请求记录将保留。'
+      $('cancelMemory').focus()
+      lock()
     }
-    status('')
-    lock()
     $(editing ? 'memoryEdit' : 'verifyMemory').scrollIntoView({ block: 'nearest' })
+  }
+  function receive(next) {
+    // 在渲染入口排除旧的项目长期记录，通用长期记忆与目录总结始终分开
+    data = { ...next, notes: next.notes.filter((entry) => !entry.rootId) }
+    render()
   }
   async function refresh() {
     const ticket = ++seq
-    const next = await api.memory()
-    if (ticket !== seq || busy) return
-    if ((editing || confirm) && next.revision !== data.revision) {
-      status('记忆已有变化，输入仍保留。请取消并重新查看。', true)
-      return
+    try {
+      const next = await api.memory()
+      if (ticket !== seq || busy) return
+      receive(next)
+    } catch {
+      if (ticket === seq) {
+        $('memoryInfo').textContent = '无法读取'
+        status('无法读取记忆，请重新打开。', true)
+      }
     }
-    data = next
-    render()
   }
   async function save(input) {
     if (!input || busy) return
@@ -185,9 +245,9 @@ export function mountMemory(api, roots, current, compact) {
         status(next.problem, true)
         return
       }
-      data = next
+      drafts.delete(draftKey())
       reset()
-      render()
+      receive(next)
       status('记忆已更新')
     } catch {
       status('保存失败，请重试。', true)
@@ -196,41 +256,46 @@ export function mountMemory(api, roots, current, compact) {
       lock()
     }
   }
-  async function open(id) {
-    document.querySelector('nav [data-panel=pet]').click()
-    $('pet').hidden = true
-    $('memory').hidden = false
-    $('memoryReturn').textContent = id ? '‹ 项目' : '‹ 陪伴'
-    $('memoryReturn').dataset.panel = id ? 'roots' : 'pet'
-    if (!editing && !confirm) {
-      layer = id ? 'summaries' : 'recent'
-      scope = id
-      reset()
-    }
-    await refresh()
-  }
-  for (const b of buttons)
-    b.onclick = () => {
-      layer = b.dataset.layer
-      scope = undefined
-      reset()
-      render()
-    }
-  scopes.onchange = () => {
-    scope = scopes.value || undefined
-    reset()
+  function choose(id) {
+    if (!leave()) return
+    scope = id
     render()
+    const draft = drafts.get(draftKey())
+    if (draft) edit(draft.input, draft.value)
   }
-  $('openMemory').onclick = () => open()
-  $('projectMemory').onclick = () => open(current()?.id)
+  function open(kind, id) {
+    if (!show(id ? 'roots' : 'profile', 'memory')) return
+    layer = kind
+    browse = kind === 'summaries' && !id
+    const project = roots().find((p) => p.id === id)
+    $('memory').dataset.layer = kind
+    $('memoryName').textContent = id && !project ? detachedName(id) : layers[kind]
+    $('memoryReturn').textContent = project ? compact(project) : id ? '全部工作目录' : '人设与记忆'
+    $('memoryReturn').onclick = () => (id ? openRoot(id) : show('profile'))
+    picker.hidden = true
+    picker.replaceChildren()
+    choose(id)
+    refresh()
+  }
+  for (const button of document.querySelectorAll('#profile [data-layer]'))
+    button.onclick = () => open(button.dataset.layer)
+  $('projectMemory').onclick = () => {
+    if (current()) open('summaries', current().id)
+  }
+  picker.onchange = () => {
+    if (browse && picker.value) choose(picker.value)
+  }
   $('forgetLayer').onclick = () => begin('clear')
   $('addMemory').onclick = () => begin('add')
+  $('memoryText').oninput = lock
   $('saveMemory').onclick = () => save({ ...editing, text: $('memoryText').value })
   $('confirmMemory').onclick = () => save(confirm)
   $('reloadMemory').onclick = () => save({ op: 'reload' })
   $('cancelEdit').onclick = $('cancelMemory').onclick = () => {
     if (!busy) {
+      drafts.delete(draftKey())
       reset()
+      render()
       refresh()
     }
   }
@@ -240,8 +305,8 @@ export function mountMemory(api, roots, current, compact) {
   api.onRecent((recent) => {
     if (!data) return
     data.recent = recent
-    if (layer === 'recent' && !editing && !confirm && !busy) render()
-    else summary()
+    $('recentInfo').textContent = recent.length + ' 条'
+    if (layer === 'recent' && !$('memory').hidden && !busy) render()
   })
-  return { summary, refresh }
+  return { leave, refresh }
 }

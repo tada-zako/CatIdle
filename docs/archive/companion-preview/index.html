@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CatIdle · 陪伴交互预览</title>
+    <link rel="stylesheet" href="preview.css">
+    <link rel="stylesheet" href="interactions.css">
+    <link rel="stylesheet" href="schedule.css">
+    <link rel="stylesheet" href="settings.css">
+    <script defer src="schedule.js"></script>
+    <script defer src="preview.js"></script>
+    <script defer src="settings.js"></script>
+    <script defer src="actor.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <g id="folder"><path d="M3 7V5.5A1.5 1.5 0 0 1 4.5 4H9l3 3h7.5A1.5 1.5 0 0 1 21 8.5V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></g>
+        <g id="star"><path d="M12 2c1.6 6.8 3.2 8.4 10 10-6.8 1.6-8.4 3.2-10 10-1.6-6.8-3.2-8.4-10-10 6.8-1.6 8.4-3.2 10-10Z"/></g>
+        <g id="play"><path d="M7 5.9a1 1 0 0 1 1.5-.9l10.2 6.1a1 1 0 0 1 0 1.8L8.5 19a1 1 0 0 1-1.5-.9Z"/></g>
+        <g id="pause"><path d="M8 5v14m8-14v14" stroke-width="2.6"/></g>
+        <g id="help"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1-1.5 2.4m0 3h.01"/></g>
+        <g id="close"><path d="m6 6 12 12M18 6 6 18"/></g>
+        <g id="plus"><path d="M5 12h14M12 5v14"/></g>
+        <g id="down"><path d="m6 9 6 6 6-6"/></g>
+        <g id="bell"><path d="M12 2v2m6 6a6 6 0 0 0-12 0c0 3-1 5-2 6q-1 1.5 1 1.5h14q2 0 1-1.5c-1-1-2-3-2-6ZM10 20.5q2 2 4 0"/></g>
+        <g id="flag"><path d="m11 3.7-2.4 5-5.4.8a1 1 0 0 0-.6 1.8l4 3.8-.9 5.2a1 1 0 0 0 1.5 1l4.8-2.6 4.8 2.6a1 1 0 0 0 1.5-1l-.9-5.2 4-3.8a1 1 0 0 0-.6-1.8l-5.4-.8-2.4-5a1.1 1.1 0 0 0-2 0Z"/></g>
+        <g id="tick"><path d="m5 12 4.5 4.5L19 7" stroke-width="2.4"/></g>
+        <g id="gear"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></g>
+        <g id="fan"><circle cx="5" cy="10" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="19" cy="10" r="2"/><circle cx="12" cy="17.5" r="2.5"/></g>
+        <g id="chat"><path d="M8 19h8a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v5a5 5 0 0 0 1.6 3.6L4 21l4-2Z"/><path d="M8.5 11.5h.1m3.4 0h.1m3.4 0h.1" stroke-width="2.4"/></g>
+        <g id="hello">
+          <path d="M7 15c1-1 2-4 5-4s4 3 5 4c3 3.6.7 6.5-2 5.7-2.4-.8-3.6-.8-6 0C6.3 21.5 4 18.6 7 15Z"/>
+          <ellipse cx="4.1" cy="10" rx="1.65" ry="2.2" transform="rotate(-25 4.1 10)"/>
+          <ellipse cx="9.1" cy="5.5" rx="1.75" ry="2.4"/>
+          <ellipse cx="14.9" cy="5.5" rx="1.75" ry="2.4"/>
+          <ellipse cx="19.9" cy="10" rx="1.65" ry="2.2" transform="rotate(25 19.9 10)"/>
+        </g>
+        <g id="love"><path d="M12 20.5S2.5 15 2.5 9.1a5.2 5.2 0 0 1 9.5-3 5.2 5.2 0 0 1 9.5 3C21.5 15 12 20.5 12 20.5Z"/></g>
+        <g id="todos"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5L13.5 21H7a3 3 0 0 1-3-3Z"/><path d="M13.5 21v-4a2.5 2.5 0 0 1 2.5-2.5h4M8.5 8h7m-7 4h3"/></g>
+        <g id="bonk"><path d="m7.5 7 4.7-4.7 9.5 9.5-4.7 4.7Z M11 10.5l-7.5 7.6a1.8 1.8 0 0 0 2.5 2.5l7.5-7.6M4.8 5.5 3 3.7M16 19v2m3.5-3 1.5 1.5"/></g>
+        <g id="bye"><path d="M10 3a9.2 9.2 0 1 0 11 11A8 8 0 0 1 10 3Z"/><path d="M17 3v6m-3-3h6"/></g>
+      </defs>
+    </svg>
+
+    <header class="bar">
+      <div class="brand"><img src="../../../web/cat.svg" alt=""><img src="../../../web/lettering.svg" alt="CatIdle"><span>交互预览</span></div>
+      <div class="utilities">
+        <div class="swatches" role="group" aria-label="桌面背景">
+          <button data-desk="ink" title="深色桌面" aria-label="深色桌面" aria-pressed="true"></button>
+          <button data-desk="rose" title="浅色桌面" aria-label="浅色桌面" aria-pressed="false"></button>
+          <button data-desk="lake" title="夜景桌面" aria-label="夜景桌面" aria-pressed="false"></button>
+        </div>
+        <button id="motion" aria-label="减少动效" title="减少动效" aria-pressed="false"><svg><use href="#pause"/></svg></button>
+        <button id="guide" aria-label="预览说明" title="预览说明"><svg><use href="#help"/></svg></button>
+      </div>
+    </header>
+
+    <main>
+      <div id="window">
+        <button id="dismiss" aria-label="关闭窗口"><svg><use href="#close"/></svg></button>
+
+        <section id="notes" aria-label="便签">
+          <div class="heading">
+            <h1>我的便签</h1>
+            <time id="today"></time>
+          </div>
+          <form id="composer" novalidate>
+            <div class="write">
+              <button type="submit" id="add" aria-label="添加便签" title="添加便签"><svg><use href="#plus"/></svg></button>
+              <input id="text" required autocomplete="off" placeholder="记一件小事…" aria-label="便签内容">
+              <button type="button" id="important" title="标为重要" aria-label="标为重要" aria-pressed="false"><svg><use href="#flag"/></svg></button>
+              <button type="button" id="schedule" title="日期与提醒" aria-label="日期与提醒" aria-expanded="false" aria-controls="when"><svg><use href="#bell"/></svg></button>
+            </div>
+            <span id="stamp" hidden></span>
+            <output role="status" id="feedback"></output>
+          </form>
+          <div class="note-tabs" role="tablist" aria-label="便签状态">
+            <button id="pendingTab" role="tab" aria-controls="pendingList" aria-selected="true">待办 <span id="left"></span></button>
+            <button id="doneTab" role="tab" aria-controls="doneList" aria-selected="false" tabindex="-1">已完成 <span id="count"></span></button>
+          </div>
+          <div id="pendingList" class="list" role="tabpanel" aria-labelledby="pendingTab">
+            <ul id="active"></ul>
+            <p id="empty" hidden>都划掉啦，休息一会儿吧。</p>
+          </div>
+          <div id="doneList" class="list" role="tabpanel" aria-labelledby="doneTab" hidden>
+            <ul id="done"></ul>
+            <p id="noHistory" hidden>完成的小事会收在这里。</p>
+          </div>
+          <svg class="sketch" aria-hidden="true" viewBox="216 8 120 56">
+            <g class="sleeping" transform="translate(240 11) rotate(-4)">
+              <path d="M6 43q-1-14 12-18l-2-12q0-3 3-1l9 8q7-1 13 2l11-6q3-2 2 2l-2 12q3 5 2 11c26 5 36-6 23-12-9-4-4-14 5-10 21 10 11 38-27 34H22Q6 54 6 43Z"/>
+              <path d="M46 24Q60 11 75 19M14 50q-4-6 6-5m13 8q-5-8 6-7M24 40q2 2 3 0 1 2 3 0M4 37l-5-2m7 6-6 1m43-3 6-1m-6 4 5 2" fill="none"/>
+              <path class="asleep" d="M16 35q3 4 6 0m10 1q3 4 6 0M-8 27h7l-7 7h7M-17 17h6l-6 6h6" fill="none"/>
+              <g class="awake">
+                <path d="M19 34v2m16-2v2" stroke-width="3"/>
+                <use href="#star" transform="translate(-15 10) scale(.85)"/>
+              </g>
+            </g>
+          </svg>
+        </section>
+
+        <section id="settings" aria-label="设置" hidden>
+          <div class="heading"><h1>设置</h1></div>
+          <div class="menus" role="tablist" aria-label="设置分类">
+            <button id="dailyMenu" role="tab" aria-controls="daily" aria-selected="true">陪伴</button>
+            <button id="personaMenu" role="tab" aria-controls="persona" aria-selected="false" tabindex="-1">人设与记忆</button>
+            <button id="codexMenu" role="tab" aria-controls="codex" aria-selected="false" tabindex="-1">Codex 接入</button>
+            <button id="serviceMenu" role="tab" aria-controls="service" aria-selected="false" tabindex="-1">模型服务</button>
+          </div>
+          <div class="options">
+            <div id="daily" role="tabpanel" aria-labelledby="dailyMenu">
+              <div id="dailyHome">
+                <label class="row">
+                  <span>陪伴 LLM 模式<small id="dailyHint"></small></span>
+                  <input type="checkbox" id="llm" checked>
+                </label>
+                <button class="link" id="goService" hidden>去配置模型服务</button>
+                <label class="row">
+                  <span>发送到期便签正文<small id="todoHint"></small></span>
+                  <input type="checkbox" id="todoText">
+                </label>
+                <div class="row frequency">
+                  <span>主动搭话</span>
+                  <div class="choices" id="freq" role="group" aria-label="主动搭话频率">
+                    <button aria-pressed="false">关</button>
+                    <button aria-pressed="true">偶尔</button>
+                    <button aria-pressed="false">适中</button>
+                    <button aria-pressed="false">常常</button>
+                  </div>
+                  <small id="pace" aria-live="polite"></small>
+                </div>
+                <label class="row">
+                  <span>猜下一句<small>下一步明确时，给一条建议</small></span>
+                  <input type="checkbox" id="suggest" checked>
+                </label>
+                <label class="row">
+                  <span>自动翻页<small>长对白自动往下读，悬停暂停</small></span>
+                  <input type="checkbox" id="autoRead">
+                </label>
+                <button class="row jump" id="openKeys">后台快捷键<span>关闭</span></button>
+              </div>
+              <div id="keysPage" hidden>
+                <button class="return" data-back="daily">陪伴</button>
+                <h2>后台快捷键</h2>
+                <div class="choices" id="keys" role="group" aria-label="快捷键前缀">
+                  <button aria-pressed="true">关闭</button>
+                  <button aria-pressed="false">Ctrl+Alt</button>
+                  <button aria-pressed="false">Ctrl+Shift</button>
+                  <button aria-pressed="false">Alt+Shift</button>
+                </div>
+                <div id="keyList"></div>
+                <small>聚焦气泡后也可按 Tab 采纳。预览不会注册系统快捷键。</small>
+              </div>
+            </div>
+            <div id="persona" role="tabpanel" aria-labelledby="personaMenu" hidden>
+              <div id="personaHome">
+                <div class="pair"><label for="voice">猫猫人设</label><small id="letters"></small></div>
+                <textarea rows="3" id="voice" maxlength="2000" spellcheck="false">叫我店长吧，说话轻一点。忙的时候陪我发会儿呆。讲代码时先说结果，细节留到我问起再说。</textarea>
+                <small>日常对白与 Codex 口述共用。想听多细，也可以写在这里。</small>
+                <button class="row jump" data-memory="recent" data-layer="recent"><span>短期记忆<small>本次运行中的轻点、拖动和轮盘互动</small></span><span id="recentInfo"></span></button>
+                <button class="row jump" data-memory="summary" data-layer="summaries"><span>项目记忆<small>按工作目录查看项目总结</small></span><span id="summariesInfo"></span></button>
+                <button class="row jump" data-memory="long" data-layer="notes"><span>长期记忆<small>补充、修正或忘记通用偏好</small></span><span id="memoryInfo"></span></button>
+              </div>
+              <div id="memoryPage" hidden>
+                <button class="return" id="leaveMemory">人设与记忆</button>
+                <div class="pair"><h2 id="memoryName"></h2><div class="actions">
+                  <button id="clearLong" hidden>清空</button><button class="link" id="memoryAction"></button>
+                </div></div>
+                <label id="scope" hidden><select id="memoryScope" aria-label="工作目录"></select><svg><use href="#down"/></svg></label>
+                <small id="memoryHint"></small>
+                <div id="memoryRows"></div>
+                <div id="editMemory" hidden>
+                  <textarea rows="3" id="memoryText" maxlength="500" placeholder="写下想让我记住的事…" aria-label="记忆内容"></textarea>
+                  <div class="actions"><button id="cancelMemory">取消</button><button class="link" id="saveMemory">记住</button></div>
+                </div>
+              </div>
+            </div>
+            <div id="codex" role="tabpanel" aria-labelledby="codexMenu" hidden>
+              <div id="codexHome">
+                <label class="row">
+                  <span>周额度提醒<small>只读查询，与工作目录和模型服务无关</small></span>
+                  <input type="checkbox" id="guard" checked>
+                </label>
+                <div class="quota">
+                  <div class="pair">
+                    <label for="threshold">剩余 <output id="limit" for="threshold"></output> 时提醒</label>
+                    <small>本周剩余 62% · 示例</small>
+                  </div>
+                  <input id="threshold" type="range" min="5" max="95" step="5" value="30">
+                </div>
+                <div class="pair heading-row">
+                  <h2>工作目录</h2>
+                  <button class="link" id="addProject"><svg><use href="#plus"/></svg>添加目录</button>
+                </div>
+                <div id="roots"></div>
+                <small id="emptyRoots" hidden>添加一个示例目录，在一轮结束时收到消息。</small>
+                <details id="globalAccess">
+                  <summary>统一接入<svg><use href="#down"/></svg></summary>
+                  <label class="row"><span>为已添加的目录统一接入<small id="unifiedHint"></small></span><input id="unified" type="checkbox"></label>
+                </details>
+              </div>
+              <div id="projectPage" hidden>
+                <button class="return" data-back="codex">全部工作目录</button>
+                <h2 id="rootName"></h2><small id="rootPath"></small>
+                <label class="row"><span>接收轮次<small>在一轮结束时提醒我</small></span><input type="checkbox" id="receive"></label>
+                <label class="row"><span>允许发送最终回复<small id="target"></small></span><input type="checkbox" id="share"></label>
+                <label class="row"><span>同时发送本轮提问<small id="promptHint"></small></span><input type="checkbox" id="includePrompt"></label>
+                <button class="row jump compact" id="projectMemory">查看项目记忆</button>
+                <button class="row jump compact" id="projectLog">查看此项目记录<span>前往模型服务 ↗</span></button>
+                <details id="diagnostics">
+                  <summary>接入与诊断<svg><use href="#down"/></svg></summary>
+                  <small id="diagnosis"></small>
+                  <div class="actions"><button id="changeAccess"></button><button class="link" id="detach">撤销接入</button></div>
+                </details>
+              </div>
+            </div>
+            <div id="service" role="tabpanel" aria-labelledby="serviceMenu" hidden>
+              <div id="serviceHome">
+                <label class="field">服务地址
+                  <input id="endpoint" spellcheck="false" autocomplete="off" value="https://api.example.com/v1/chat/completions">
+                </label>
+                <small>完整的 Chat Completions 地址，支持 HTTPS 和本机 HTTP</small>
+                <label class="field">模型名称<input id="modelId" maxlength="150" value="cat-mini" autocomplete="off" spellcheck="false"></label>
+                <div class="row">
+                  <span>API 密钥<small id="keyState">已设置示例密钥</small></span>
+                  <div class="actions"><button id="replaceKey">替换</button><button id="clearKey">清除</button></div>
+                </div>
+                <details id="sharing">
+                  <summary>
+                    <svg class="warning" aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M10.27 4.5a2 2 0 0 1 3.46 0l8.08 14A2 2 0 0 1 20.08 21H3.92a2 2 0 0 1-1.73-3Z M12 9v4"/>
+                      <circle cx="12" cy="17" r="1.15" fill="currentColor" stroke="none"/>
+                    </svg>
+                    发送范围与脱敏<svg aria-hidden="true"><use href="#down"/></svg>
+                  </summary>
+                  <small>陪伴和各项目分别授权。桌面端发送前会遮盖已配置的密钥、常见鉴权串和系统路径，仍可能漏掉其他敏感信息。此预览不会发送数据。</small>
+                </details>
+                <div class="pair heading-row"><h2>请求记录</h2><button class="link" id="openLog">查看全部</button></div>
+                <div id="recentLog"></div>
+              </div>
+              <div id="logPage" hidden>
+                <button class="return" id="leaveLog">模型服务</button>
+                <h2>请求记录</h2>
+                <label class="row">
+                  <span>记录调用情况<small>保留本次运行最近 100 条，不保存正文。关闭即清空。</small></span>
+                  <input type="checkbox" id="logging" checked>
+                </label>
+                <div id="filters">
+                  <label><span class="sr">按项目筛选</span><select id="byProject"></select><svg><use href="#down"/></svg></label>
+                  <label><span class="sr">按来源筛选</span><select id="bySource"></select><svg><use href="#down"/></svg></label>
+                  <label><span class="sr">按状态筛选</span><select id="byStatus"></select><svg><use href="#down"/></svg></label>
+                </div>
+                <div id="logRows"></div>
+              </div>
+            </div>
+          </div>
+          <div class="save"><output id="state">仅在本页预览，刷新后重置</output><button id="apply" disabled>保存设置</button></div>
+        </section>
+      </div>
+
+      <section id="pet" aria-label="桌宠">
+        <div id="actor" tabindex="0" role="button" aria-label="摸摸她">
+          <img id="portrait" src="cat.webp" draggable="false" alt="">
+          <canvas id="model"></canvas><canvas id="effects"></canvas>
+        </div>
+        <div id="hub">
+          <button id="open" aria-label="互动轮盘" title="展开轮盘" aria-expanded="false" aria-controls="orbit">
+            <svg><use href="#star"/></svg><svg><use href="#close"/></svg>
+          </button>
+          <div id="orbit" role="group" aria-label="互动动作" hidden></div>
+        </div>
+        <div id="speech" hidden>
+          <button id="line" aria-describedby="pageHint"><span id="words" aria-live="polite"></span></button>
+          <svg class="heart"><use href="#love"/></svg>
+          <span id="pageHint" class="sr"></span>
+          <button id="hideSpeech" aria-label="关闭气泡"><svg><use href="#close"/></svg></button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="预览场景">
+        <button id="wheel" aria-pressed="false"><svg><use href="#fan"/></svg>轮盘</button>
+        <button id="bubble" aria-pressed="true"><svg><use href="#chat"/></svg>气泡</button>
+        <span aria-hidden="true"></span>
+        <button id="showNotes" aria-pressed="true"><svg><use href="#todos"/></svg>便签</button>
+        <button id="showSettings" aria-pressed="false"><svg><use href="#gear"/></svg>设置</button>
+      </nav>
+    </footer>
+    <dialog>
+      <h2>交互预览</h2>
+      <button id="back" aria-label="关闭说明"><svg><use href="#close"/></svg></button>
+      <p>点右耳旁的星星开合轮盘。便签上有粉点表示还有待办，琥珀点表示今天有到期项、未来 24 小时内有提醒或已经逾期。</p>
+      <p>在便签中点铃铛选日期和提醒。切到「已完成」可以恢复事项，旧提醒不会重发。</p>
+      <p>气泡下方有小三角时，点气泡读下一句。点最后一句或按 Esc 收起。勾掉一条便签，再选「你好」试试。</p>
+      <p>右上角可换桌面、减少动效。便签与设置仅在本页试用，刷新后重置。这里使用示例数据，不会读取账号、修改系统设置或发送真实提醒。</p>
+      <p id="mode"></p>
+      <small>角色原案 <a href="https://space.bilibili.com/4168597">ZipZipPipe</a> · 参考图 <a href="https://x.com/shino_ojisan/status/2135037455304982661">SHINO</a> · CatIdle 非商用二创</small>
+      <details><summary>模型与运行时许可</summary><pre><a href="../../../assets/models/README.md">角色与素材使用说明</a> · <a href="../../../THIRD_PARTY_NOTICES.md">第三方声明</a></pre></details>
+    </dialog>
+    <dialog id="decision" aria-labelledby="decisionText">
+      <h2 id="decisionText"></h2><p id="decisionInfo"></p>
+      <form method="dialog" class="actions"><button value="cancel" autofocus>取消</button><button value="ok" class="link" id="proceed">确定</button></form>
+    </dialog>
+  </body>
+</html>

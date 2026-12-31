@@ -14,7 +14,7 @@ const {
 const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os')
-const { settings, fit, petFrame, pick } = require('./window.cjs')
+const { settings, fit, petSize, modelBounds, petFrame, pick } = require('./window.cjs')
 const { nativeMover, startDrag } = require('./drag.cjs')
 const smoke = process.argv.includes('--pet-smoke')
 const data = smoke
@@ -45,7 +45,7 @@ let companion,
   visible = true,
   ready = false,
   sleeping = false
-// The saved bounds describe the original pet + quote area, independent of notifications.
+// 存档只记录角色与语录的基准框，不含为轮盘和通知预留的空间
 let baseBounds, frame
 let wheelId
 function wheel(action = 'close') {
@@ -69,11 +69,13 @@ function wheel(action = 'close') {
 }
 function petBounds() {
   const { x, y } = win.getBounds()
-  // Avoid feeding fractional-DPI rounding back into the stored pet position.
+  // 避免把非整数缩放下的窗口取整误差写回存档
   if (Math.abs(x - frame.bounds.x) < 3 && Math.abs(y - frame.bounds.y) < 3) return baseBounds
-  return { ...baseBounds, x, y: y + frame.insets.above }
+  return { ...baseBounds, x: x + frame.insets.left, y: y + frame.insets.above }
 }
-function layout(base, area = screen.getDisplayMatching(base).workArea) {
+// 跨屏时只用角色所在位置判定屏幕，避免透明留白改变目标工作区
+const petDisplay = (base) => screen.getDisplayMatching(modelBounds(base))
+function layout(base, area = petDisplay(base).workArea) {
   baseBounds = base
   frame = petFrame(base, area)
   const current = win.getBounds()
@@ -129,11 +131,11 @@ function change(k) {
 }
 function resize(h) {
   const b = petBounds(),
-    area = screen.getDisplayMatching(b).workArea
+    area = petDisplay(b).workArea
   s.height = settings({ height: h }).height
   const r = fit(s, area, b)
   s.height = r.height - 86
-  layout(r)
+  layout(r, area)
   persist()
   refresh()
 }
@@ -255,7 +257,7 @@ function cursor() {
 }
 function beginDrag() {
   if (s.pass || drag) return
-  const scale = screen.getDisplayMatching(win.getBounds()).scaleFactor
+  const scale = petDisplay(petBounds()).scaleFactor
   drag = startDrag(mover, scale)
   if (!drag) return
   companion.check()
@@ -273,7 +275,8 @@ function endDrag() {
   drag = null
   if (moved) {
     const b = petBounds()
-    layout(fit({ ...s, x: b.x, y: b.y }, screen.getDisplayMatching(b).workArea))
+    const area = petDisplay(b).workArea
+    layout(fit({ ...s, x: b.x, y: b.y }, area), area)
     persist()
   }
   pointerPolicy()
@@ -310,7 +313,7 @@ async function start() {
   const area = (
     s.x == null
       ? screen.getPrimaryDisplay()
-      : screen.getDisplayMatching({ x: s.x, y: s.y, width: 240, height: s.height })
+      : petDisplay({ x: s.x, y: s.y, ...petSize(s.height) })
   ).workArea
   const icon = trayImage()
   baseBounds = fit(s, area)
@@ -487,7 +490,7 @@ async function start() {
         const box = where === 'short' ? { ...area, height: height + 182 } : area
         const far = where === 'bottom-right'
         s.height = height
-        const x = box.x + (far ? box.width : 0)
+        const x = box.x + (far ? box.width : -box.width)
         const y = box.y + (far ? box.height : 0)
         layout(fit({ height, x, y }, box), box)
         return { height: box.height, x: frame.bounds.x, y: frame.bounds.y }

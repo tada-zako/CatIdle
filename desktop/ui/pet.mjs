@@ -41,13 +41,24 @@ async function boot() {
     }
     return false
   }
-  const notice = mountNotice(settings.insets, (cue) => {
+  const notice = mountNotice((cue) => {
     clearTimeout(hideTimer)
     bubble.classList.remove('on')
     playCue(cue)
   })
   const wheel = mountWheel(canvas, send, on)
-  wheel.position(settings.insets)
+  // 轮盘换边只改变窗口留白，角色与特效沿用同一个画布原点
+  function layout({ above, below, left, width, hub }) {
+    document.body.style.setProperty('--above', above + 'px')
+    document.body.style.setProperty('--below', below + 'px')
+    document.body.style.setProperty('--pet-left', left + 'px')
+    document.body.style.setProperty('--pet-width', width + 'px')
+    document.body.classList.toggle('mirrored', hub < 0)
+    notice.position(above, below)
+    wheel.position(hub)
+  }
+  layout(settings.insets)
+  on('layout', layout)
   on('gesture', (action) => {
     if (!active || down || settings.pass || pet.loop) return
     const r = canvas.getBoundingClientRect()
@@ -59,10 +70,10 @@ async function boot() {
       pet.react('shake')
     } else if (action === 'love') {
       pet.react('shy')
-      if (settings.sparkles) sparks.burst(true, r.width * 0.52, r.top + r.height * 0.39)
+      if (settings.sparkles) sparks.burst(true, r.left + r.width * 0.52, r.top + r.height * 0.39)
     } else if (action === 'hello') {
       pet.react('wink')
-      if (settings.sparkles) sparks.burst(false, r.width * 0.62, r.top + r.height * 0.29)
+      if (settings.sparkles) sparks.burst(false, r.left + r.width * 0.62, r.top + r.height * 0.29)
     } else if (action === 'bye') pet.react('nod')
   })
   function frame(now) {
@@ -84,8 +95,7 @@ async function boot() {
 
     const { x, y } = pointer
     scene.advance(dt, pointer, { follow: settings.follow, dragging: !!down, hover })
-    // Pointer capture keeps the pet interactive throughout a gesture.
-    // Skip the synchronous GPU readback until the button is up.
+    // 指针捕获期间保持可交互，松开前不做同步像素读取
     if (down) return
     const onNotice = notice.hit(x, y)
     const body = !settings.pass && !onNotice && opaque(x, y)
@@ -108,7 +118,7 @@ async function boot() {
       !pet.loop &&
       !down &&
       Math.hypot(value.x - mouse.x, value.y - mouse.y) > 3 &&
-      Math.abs(value.x - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
+      Math.abs(value.x - canvas.offsetLeft - canvas.clientWidth / 2) < canvas.clientHeight * 1.4 &&
       Math.abs(value.y - canvas.offsetTop - canvas.clientHeight / 2) < canvas.clientHeight * 1.4
     )
       activeUntil = performance.now() + 260

@@ -19,7 +19,7 @@ module.exports = async function ({
   const history = companion.fixture.history
   const open = async () => {
     const [x, y] = await run(
-      '(()=>{testPet.draw();const r=testPet.p.canvas.getBoundingClientRect();return [r.width/2,r.top+r.height*.42]})()',
+      '(()=>{testPet.draw();const r=testPet.p.canvas.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height*.42]})()',
     )
     assert.equal(await point(x, y), false)
     assert.ok(await run("!document.getElementById('star').hidden"))
@@ -33,7 +33,7 @@ module.exports = async function ({
     await run("document.querySelector('#fold').click()")
     await wait(70)
     await run(
-      'testPet.step({x:innerWidth/2,y:testPet.p.canvas.offsetTop+testPet.p.canvas.clientHeight*.42})',
+      'testPet.step({x:testPet.p.canvas.offsetLeft+testPet.p.canvas.clientWidth/2,y:testPet.p.canvas.offsetTop+testPet.p.canvas.clientHeight*.42})',
     )
     await capture(win, 'daily-' + dpi + '-' + h + '-entry')
     const free = await run(`(()=>{
@@ -45,13 +45,17 @@ module.exports = async function ({
   }
   await capture(win, 'daily-' + dpi + '-' + h + '-wheel' + (below ? '-below' : ''))
   const placement = await run(`(()=>{
-    const r=testPet.p.canvas.getBoundingClientRect()
+    testPet.draw()
     const buttons=[...document.querySelectorAll('#wheel button')].map(b=>b.getBoundingClientRect())
-    return buttons.map(b=>({x:b.x+b.width/2,y:b.y+b.height/2,inside:b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,above:b.bottom<=r.top,below:b.top>=r.bottom,overlap:buttons.some(c=>c!==b&&c.x<b.right&&c.right>b.x&&c.y<b.bottom&&c.bottom>b.y)}))
+    return buttons.map(b=>{
+      const x=b.x+b.width/2, y=b.y+b.height/2
+      const overlap=buttons.some(c=>c!==b && Math.hypot(c.x+c.width/2-x,c.y+c.height/2-y)<(c.width+b.width)/2)
+      return {x,y,inside:b.x>=0&&b.y>=0&&b.right<=innerWidth&&b.bottom<=innerHeight,overlap,clear:!testPet.opaque(x,y)}
+    })
   })()`)
   assert.equal(placement.length, 6)
   assert.ok(
-    placement.every((b) => b.inside && !b.overlap && (below ? b.below : b.above)),
+    placement.every((b) => b.inside && !b.overlap && b.clear),
     JSON.stringify(placement),
   )
   for (const { x, y } of placement) assert.equal(await point(x, y), false)

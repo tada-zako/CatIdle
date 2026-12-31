@@ -4,6 +4,7 @@
 
 | 阶段 | 记录 | 主要内容 |
 | --- | --- | --- |
+| v0.7.3 | [界面改版记录](ui-v0.7.3.md) · [交互原型](companion-preview/README.md) | 轮盘、气泡、便签与设置，含窗口圆角的复现、修复和验证记录 |
 | 日用候选版 | [计划](plan-daily.md) · [执行报告](execution-daily.md) · [验收表](handoff-daily.md) | 互动轮盘、便签、三层记忆、五类模型请求和周额度提醒。C0～C7、X1～X10 的证据在这里 |
 | v0.6 | [计划](plan-v0.6.md) · [接入实验](integration-v0.6.md) · [报告](execution-v0.6.md) | 自适应口述、请求记录、统一接入和显示缩放 |
 | v0.5 / v0.5.1 | [计划](plan-v0.5.md) · [报告](execution-v0.5.md) | 多目录授权、设置、菜单和窗口回归 |
