@@ -4,12 +4,15 @@
 
 ## 大圆角与毛玻璃
 
-已确认小圆角试用版无外围残留。本轮只调整设置和便签外角，目标为恢复 22 个逻辑像素，同时保留真实的背景模糊、原有布局和可调整大小的窗口。先用条纹底图对比整窗，检查尺寸变化、缩放和遮罩。若合成条件不满足，保留已确认的系统圆角方案。试用包使用独立目录。
+- `4290b8b` 为设置和便签恢复 22 个逻辑像素的圆角，保留实时背景模糊和顶部微光。系统外阴影会在透明角露出小三角，大圆角模式已关闭该阴影。使用 Windows 11 原生合成画刷，依赖现有 Koffi，不新增编译步骤。关闭硬件加速、启用减少透明度或合成初始化失败时回到已确认的系统圆角。旧系统保留原有不透明底。
+- 最新试用入口为 `dist/companion-ui-rounded/CatIdle-Pet-0.7.0-win-x64/CatIdle.exe`，同一输出目录有 ZIP 和校验文件。构建时设置 `$env:CATIDLE_OUTPUT='companion-ui-rounded'` 后执行 `npm run build`。与旧版共用用户数据，启动前退出旧版并备份。
+- 本地条纹背景整窗对照在 `smoke/frame-curves100`、`frame-curves133`、`frame-curves150` 和 `frame-curves200`。两个面板都显示大圆角。复核了缩小后的边角、四边和四角的缩放命中、确认遮罩与日历弹层。关闭硬件加速的回退见 `smoke/frame-curvesfallback`。未用真实鼠标跨屏拖动。临时取图逻辑已移除。
+- 42 项相关测试通过。解压包 71 个应用文件与随包指南均与源码一致，三进程重启和约 133% 缩放集成自检通过，报告见本地 `smoke/rounded-package-133/result.json`。
 
-## 窗口外层修复
+## 已确认的小圆角对照版
 
 - `1209198` 修复设置和便签外的矩形毛玻璃。前轮只核对了网页截图和窗口区域。在条纹底图上复现时，100% 缩放下设置内容宽 490，窗口宽 506，左右和底部各有 8 像素额外材质。现在启用毛玻璃时内容铺满原生窗口，Windows 统一处理材质、内容与弹窗遮罩的外角。原先 22 像素的外角改为较小的系统圆角，内层控件未改。
-- 本轮入口为 `dist/companion-ui-frame/CatIdle-Pet-0.7.0-win-x64/CatIdle.exe`，同一输出目录有 ZIP 和校验文件。使用 `$env:CATIDLE_OUTPUT='companion-ui-frame'` 后执行 `npm run build`。旧包仍在，普通启动前请退出旧版并备份共用的用户数据。
+- 对照版入口为 `dist/companion-ui-frame/CatIdle-Pet-0.7.0-win-x64/CatIdle.exe`，同一输出目录有 ZIP 和校验文件。
 - Windows 11 隔离整窗对照见本地 `smoke/frame-baseline` 与 `smoke/frame-fixed100`、`frame-fixed133`、`frame-fixed150`、`frame-fixed200`、`frame-fixed200-note`。四档缩放下两窗内容区与窗口边界一致。复核了缩小、确认框、月历，以及四条边和四角的缩放命中。未模拟真实鼠标拖边或跨屏操作。临时取图逻辑已移除。
 - 42 项相关测试通过。解压包 70 个应用文件和随包指南与源码一致，三进程重启与约 133% 缩放集成自检通过，见本地 `smoke/panel-package-133/result.json`。
 
