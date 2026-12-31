@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>CatIdle · 陪伴交互预览</title>
     <link rel="stylesheet" href="preview.css">
+    <link rel="stylesheet" href="experiment.css">
     <script defer src="preview.js"></script>
     <script defer src="actor.js"></script>
   </head>
@@ -41,6 +42,10 @@
 
     <header class="bar">
       <div class="brand"><img src="../../web/cat.svg" alt=""><img src="../../web/lettering.svg" alt="CatIdle"><span>交互预览</span></div>
+      <div id="compare" role="group" aria-label="对比预览" hidden>
+        <button id="baseline" aria-pressed="false">第二版</button>
+        <button id="trial" aria-pressed="true">实验版</button>
+      </div>
       <div class="utilities">
         <div class="swatches" role="group" aria-label="桌面背景">
           <button data-desk="ink" title="深色桌面" aria-label="深色桌面" aria-pressed="true"></button>
@@ -163,7 +168,7 @@
     <dialog>
       <h2>交互预览</h2>
       <button id="back" aria-label="关闭说明"><svg><use href="#close"/></svg></button>
-      <p>点右耳旁的星星展开或收起动作。下方「扇形」和「竖排」可直接对比两种位置。悬停或用 Tab 聚焦图标能看见动作名称。</p>
+      <p id="menuHelp">点右耳旁的星星展开或收起动作。下方「扇形」和「竖排」可直接对比两种位置。悬停或用 Tab 聚焦图标能看见动作名称。</p>
       <p>气泡下方有小三角时，点气泡读下一句。点最后一句或按 Esc 收起。勾掉一条便签，再选「你好」试试。</p>
       <p>右上角可换桌面、减少动效。便签与设置仅在本页试用，刷新后重置。问候使用固定台词，不会接入个人数据、模型服务或真实提醒。</p>
       <p id="mode"></p>

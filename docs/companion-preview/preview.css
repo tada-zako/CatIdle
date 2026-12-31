@@ -358,6 +358,7 @@ textarea:focus { border-color: #e4abb95e; }
 #orbit button:active svg { transform: translateY(1px) scale(.94); }
 #orbit button:active { transform: none; }
 #orbit[data-layout="fan"] button {
+  --angle: calc(var(--slot) * 30deg - 30deg);
   width: 42px;
   height: 42px;
   left: calc(sin(var(--angle)) * var(--radius) - 21px);

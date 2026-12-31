@@ -3,6 +3,7 @@ const dialog = document.querySelector('dialog')
 const narrow = matchMedia('(max-width: 819px)')
 const pressed = (el, on) => el.setAttribute('aria-pressed', on)
 const still = () => document.body.classList.contains('still')
+const experimenting = () => document.body.classList.contains('trial')
 const svgNS = 'http://www.w3.org/2000/svg'
 
 function sizeIcon(svg) {
@@ -92,6 +93,7 @@ function quiet() {
 function wheel(open, nextLayout = layout) {
   layout = nextLayout
   orbit.dataset.layout = layout
+  orbit.inert = !open
   orbit.hidden = !open
   $('open').setAttribute('aria-expanded', open)
   $('open').title = open ? '收起轮盘' : '展开轮盘'
@@ -155,7 +157,26 @@ $('bubble').onclick = () => {
 }
 let previous,
   knocks = 0
-say(whisper, null, false)
+// 对比时只切换样式，保留草稿、对白页码和同一份模型
+if (
+  document.body.hasAttribute('data-comparison') ||
+  new URLSearchParams(location.search).has('experiment')
+) {
+  document.title = 'CatIdle · 第二版与实验版'
+  $('compare').hidden = false
+  document.querySelector('[data-menu="stack"]').hidden = true
+  $('menuHelp').textContent =
+    '顶部切换第二版和实验版。点右耳旁的星星开合扇形轮盘，悬停查看动作名。试试勾掉一条便签，或换到夜景桌面观察面板的透光。'
+  function compare(trial) {
+    document.body.classList.toggle('trial', trial)
+    pressed($('baseline'), !trial)
+    pressed($('trial'), trial)
+  }
+  $('baseline').onclick = () => compare(false)
+  $('trial').onclick = () => compare(true)
+  compare(true)
+  wheel(true)
+} else say(whisper, null, false)
 $('actor').onclick = () => {
   previous = 'touch'
   say('嘘，有颗小星星\n掉在我头发里了。')
@@ -186,7 +207,7 @@ for (const [i, action] of Object.keys(actions).entries()) {
   label.textContent = actions[action]
   b.dataset.action = action
   b.setAttribute('aria-label', actions[action])
-  b.style.setProperty('--angle', (i - 1) * 30 + 'deg')
+  b.style.setProperty('--slot', i)
   b.style.setProperty('--delay', i * 14 + 'ms')
   b.append(icon(action), label)
   b.onclick = () => choose(action)
@@ -232,10 +253,15 @@ function drawList(added) {
     check.setAttribute('aria-checked', !!item.done)
     check.append(icon('tick'))
     const text = document.createElement('div')
-    text.textContent = item.text
+    const caption = document.createElement('span')
+    caption.textContent = item.text
+    text.append(caption)
     if (item.date) {
       const stamp = document.createElement('small')
-      if (item.time) stamp.append(icon('bell'))
+      if (item.time) {
+        stamp.className = 'reminder'
+        stamp.append(icon('bell'))
+      }
       stamp.append(due(item.date, item.time))
       text.append(stamp)
     }
@@ -271,7 +297,22 @@ function drawList(added) {
         check.animate([{ scale: 0.78 }, { scale: 1.17 }, { scale: 1 }], { duration: 230 })
         peek()
       }
-      setTimeout(() => drawList(), still() ? 0 : 270)
+      if (experimenting() && !still()) {
+        // 划线回弹后再合起整行，多行便签按实测高度收起
+        const fold = row.animate(
+          [
+            { height: row.offsetHeight + 'px', opacity: 1 },
+            { height: '0px', paddingBlock: '0px', opacity: 0 },
+          ],
+          { delay: 340, duration: 150, easing: 'ease-out', fill: 'forwards' },
+        )
+        fold.onfinish = () => {
+          if (!row.isConnected) return
+          // 连续划掉几项时，等最后一行收好再刷新，避免打断后一项的动画
+          row.hidden = true
+          if (!$('active').querySelector('.completed:not([hidden])')) drawList()
+        }
+      } else setTimeout(() => drawList(), still() ? 0 : 270)
     }
     $(item.done ? 'done' : 'active').append(row)
   }

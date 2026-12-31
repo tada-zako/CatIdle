@@ -2,6 +2,8 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const here = import.meta.url
+const experiment = process.argv.includes('--experiment')
+const output = experiment ? 'dist/CatIdle-experiment.html' : 'dist/CatIdle-preview.html'
 const read = (path) => readFileSync(new URL(path, here), 'utf8')
 const data = (mime, bytes) => 'data:' + mime + ';base64,' + bytes.toString('base64')
 const asset = (path, mime) => data(mime, readFileSync(new URL(path, here)))
@@ -33,7 +35,10 @@ const credits = [
   .replaceAll('<', '&lt;')
 
 const html = read('index.html')
-  .replace(/<link rel="stylesheet"[^>]+>/, () => '<style>' + read('preview.css') + '</style>')
+  .replace('<body>', experiment ? '<body data-comparison>' : '<body>')
+  .replace(/<link rel="stylesheet" href="(preview|experiment)\.css">/g, (_, name) =>
+    name === 'experiment' && !experiment ? '' : '<style>' + read(name + '.css') + '</style>',
+  )
   .replace(/\s*<script defer src="[^"]+"><\/script>/g, '')
   .replace(/<pre>[\s\S]*?<\/pre>/, () => '<pre>' + credits + '</pre>')
   .replace(/night\.webp|cat\.webp/g, (path) => asset(path, 'image/webp'))
@@ -44,5 +49,5 @@ const html = read('index.html')
   )
 
 mkdirSync(new URL('../../dist/', here), { recursive: true })
-writeFileSync(new URL('../../dist/CatIdle-preview.html', here), html)
-console.log('dist/CatIdle-preview.html')
+writeFileSync(new URL('../../' + output, here), html)
+console.log(output)
